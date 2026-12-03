@@ -238,12 +238,12 @@ export class Dashboard {
 
     return Math.ceil(v / 4) * 4;
   }
-
+  
   goToPage(route: string): void {
     this.router.navigate([route]);
     this.searchQuery = '';
   }
-
+  
   toggleProfileMenu(): void {
     this.showProfileMenu = !this.showProfileMenu;
   }
