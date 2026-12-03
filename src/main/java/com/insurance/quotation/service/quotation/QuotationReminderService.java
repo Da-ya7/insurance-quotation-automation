@@ -1,4 +1,3 @@
-
 package com.insurance.quotation.service.quotation;
 
 import java.time.LocalDateTime;
@@ -49,6 +48,24 @@ public class QuotationReminderService {
             @Value("${quotation.response.response-deadline-minutes:10}")
             int responseDeadlineMinutes) {
 
+        if (reminderAfterMinutes < 1) {
+            throw new IllegalArgumentException(
+                    "Quotation reminder delay must be at least 1 minute."
+            );
+        }
+
+        if (responseDeadlineMinutes < 1) {
+            throw new IllegalArgumentException(
+                    "Quotation response deadline must be at least 1 minute."
+            );
+        }
+
+        if (reminderAfterMinutes >= responseDeadlineMinutes) {
+            throw new IllegalArgumentException(
+                    "Reminder delay must be shorter than response deadline."
+            );
+        }
+
         this.quotationRepository = quotationRepository;
         this.outboundMailer = outboundMailer;
         this.transactionTemplate =
@@ -77,7 +94,8 @@ public class QuotationReminderService {
         List<Quotation> pendingQuotations =
                 quotationRepository
                         .findByResponseStatusAndClosedAtIsNullAndSentAtIsNotNull(
-                                "PENDING");
+                                "PENDING"
+                        );
 
         log.info(
                 "Found {} quotations eligible for response processing",
@@ -91,112 +109,19 @@ public class QuotationReminderService {
 
             try {
 
-                if (!"SENT".equalsIgnoreCase(quotation.getStatus())) {
+                Integer result = transactionTemplate.execute(
+                        transactionStatus ->
+                                processLockedQuotation(candidate.getId())
+                );
+
+                if (result == null) {
                     continue;
                 }
 
-                if (!"PENDING".equalsIgnoreCase(
-                        quotation.getResponseStatus())) {
-                    continue;
-                }
-
-                if (quotation.getClosedAt() != null
-                        || quotation.getSentAt() == null
-                        || quotation.getPdfPath() == null
-                        || quotation.getPdfPath().isBlank()) {
-                    continue;
-                }
-
-                Integer reminderCount =
-                        quotation.getReminderCount() != null
-                                ? quotation.getReminderCount()
-                                : 0;
-
-                // STEP 1:
-                // Send reminder exactly 5 minutes after original quotation email.
-                if (reminderCount == 0) {
-
-                    LocalDateTime reminderDueAt =
-                            quotation.getSentAt()
-                                    .plusMinutes(reminderAfterMinutes);
-
-                    LocalDateTime now = LocalDateTime.now();
-
-                    log.info(
-                            "Quotation {}: original email sent at {}, "
-                                    + "reminder due at {}, current time {}",
-                            quotation.getQuotationNumber(),
-                            quotation.getSentAt(),
-                            reminderDueAt,
-                            now
-                    );
-
-                    if (!now.isBefore(reminderDueAt)) {
-
-                        boolean sent =
-                                sendReminderEmail(quotation);
-
-                        if (sent) {
-
-                            quotation.setReminderSentAt(
-                                    LocalDateTime.now());
-
-                            quotation.setReminderCount(1);
-
-                            quotationRepository.save(quotation);
-
-                            remindersSent++;
-
-                            log.info(
-                                    "Reminder successfully sent for quotation {} "
-                                            + "at {}",
-                                    quotation.getQuotationNumber(),
-                                    quotation.getReminderSentAt()
-                            );
-                        }
-                    }
-
-                    // Never close in the same processing step as reminder.
-                    continue;
-                }
-
-                if (quotation.getReminderSentAt() != null) {
-
-                    LocalDateTime closureDueAt =
-                            quotation.getReminderSentAt()
-                                    .plusMinutes(closeAfterReminderMinutes);
-
-                    LocalDateTime now = LocalDateTime.now();
-
-                    log.info(
-                            "Quotation {}: reminder sent at {}, "
-                                    + "closure due at {}, current time {}",
-                            quotation.getQuotationNumber(),
-                            quotation.getReminderSentAt(),
-                            closureDueAt,
-                            now
-                    );
-
-                    if (!now.isBefore(closureDueAt)
-                            && "PENDING".equalsIgnoreCase(
-                                    quotation.getResponseStatus())
-                            && quotation.getClosedAt() == null) {
-
-                        quotation.setClosedAt(now);
-                        quotation.setClosureReason("NO_RESPONSE");
-
-                        quotationRepository.save(quotation);
-
-                        quotationClosedEmail(quotation);
-
-                        quotationsClosed++;
-
-                        log.info(
-                                "Quotation {} closed due to no response at {}",
-                                quotation.getQuotationNumber(),
-                                now
-                        );
-                    }
+                if (result == REMINDER_SENT) {
+                    remindersSent++;
+                } else if (result == QUOTATION_CLOSED) {
+                    quotationsClosed++;
                 }
 
             } catch (RuntimeException e) {
@@ -248,7 +173,7 @@ public class QuotationReminderService {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime sentAt = quotation.getSentAt();
 
-        // Calculate automatic closure from the original sent timestamp.
+        // Calculate automatic closure from the original quotation sent time.
         LocalDateTime closureDueAt =
                 sentAt.plusMinutes(responseDeadlineMinutes);
 
@@ -265,7 +190,7 @@ public class QuotationReminderService {
                 !now.isBefore(closureDueAt)
         );
 
-        // STEP 1: Close unanswered quotations after 10 minutes.
+        // STEP 1: Close unanswered quotations after the response deadline.
         if (!now.isBefore(closureDueAt)) {
 
             quotation.setClosedAt(now);
@@ -288,7 +213,7 @@ public class QuotationReminderService {
             return QUOTATION_CLOSED;
         }
 
-        // STEP 2: Send one reminder after 5 minutes.
+        // STEP 2: Send one reminder after the configured reminder delay.
         Integer reminderCount =
                 quotation.getReminderCount() != null
                         ? quotation.getReminderCount()
@@ -335,8 +260,7 @@ public class QuotationReminderService {
         return NO_ACTION;
     }
 
-    private boolean sendReminderEmail(
-            Quotation quotation) {
+    private boolean sendReminderEmail(Quotation quotation) {
 
         String email = getClientEmail(quotation);
 
@@ -393,8 +317,7 @@ public class QuotationReminderService {
         }
     }
 
-    private void quotationClosedEmail(
-            Quotation quotation) {
+    private void quotationClosedEmail(Quotation quotation) {
 
         String email = getClientEmail(quotation);
 
@@ -442,8 +365,7 @@ public class QuotationReminderService {
         }
     }
 
-    private String getClientEmail(
-            Quotation quotation) {
+    private String getClientEmail(Quotation quotation) {
 
         if (quotation == null
                 || quotation.getQuotationRequest() == null) {
