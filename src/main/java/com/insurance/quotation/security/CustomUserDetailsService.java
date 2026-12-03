@@ -1,4 +1,7 @@
+
 package com.insurance.quotation.security;
+
+import java.util.Locale;
 
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -21,12 +24,27 @@ public class CustomUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String email)
             throws UsernameNotFoundException {
 
-        User user = userRepository.findByEmail(email)
+        if (email == null || email.isBlank()) {
+            throw new UsernameNotFoundException(
+                    "User email cannot be empty"
+            );
+        }
+
+        String normalizedEmail =
+                email.trim().toLowerCase(Locale.ROOT);
+
+        User user = userRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() ->
                         new UsernameNotFoundException(
-                                "User not found with email: " + email
+                                "User not found with email: " + normalizedEmail
                         )
                 );
+
+        if (user.getRole() == null) {
+            throw new UsernameNotFoundException(
+                    "User role is not assigned for: " + normalizedEmail
+            );
+        }
 
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getEmail())

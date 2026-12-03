@@ -1,5 +1,5 @@
-<div class="cf-page">
 
+<div class="cf-page">
   <!-- HEADER -->
   <header class="cf-header">
     <div class="cf-header-inner">
@@ -10,7 +10,6 @@
           <small>Insurance Quotation Automation System</small>
         </div>
       </div>
-
       <div class="cf-header-secure">
         <span class="cf-secure-icon">✓</span>
         <span>Secure Application</span>
@@ -39,7 +38,6 @@
   </section>
 
   <main class="cf-main">
-
     <!-- LOADING -->
     @if (loading()) {
       <div class="cf-card cf-center">
@@ -57,97 +55,21 @@
     }
 
     <!-- QUOTATION RESULT -->
-    <!-- @if (result(); as r) {
-      <div class="cf-card cf-result"
-           [class.cf-result-ok]="r.status === 'QUOTATION_SENT'">
-
-        <div class="cf-result-icon">
-          {{ r.status === 'QUOTATION_SENT' ? '✓' : 'i' }}
-        </div>
-
-        @if (r.status === 'QUOTATION_SENT') {
-          <span class="cf-eyebrow">APPLICATION COMPLETED</span>
-          <h2>
-            {{ type() === 'TRAVEL'
-              ? 'Travel quotation submitted successfully!'
-              : 'Quotation submitted successfully!' }}
-          </h2>
-        } @else {
-          <span class="cf-eyebrow">APPLICATION UPDATE</span>
-          <h2>Almost there</h2>
-        }
-
-        <p>{{ r.message }}</p>
-
-        <div class="cf-result-details">
-          <div>
-            <small>Applicant</small>
-            <strong>{{ a.name }}</strong>
-          </div>
-
-          <div>
-            <small>Insurance type</small>
-            <strong>
-              {{ type() === 'TRAVEL'
-                ? 'Travel Insurance'
-                : (form()?.label || type()) }}
-            </strong>
-          </div>
-
-          @if (type() === 'TRAVEL') {
-            <div>
-              <small>Travellers</small>
-              <strong>{{ values['travellers'] }}</strong>
-            </div>
-          }
-        </div>
-
-        @if (r.quotationNumber) {
-          <div class="cf-qno">
-            <small>Quotation number</small>
-            <b>{{ r.quotationNumber }}</b>
-          </div>
-        }
-
-        @if (r.blockedFields?.length) {
-          <div class="cf-alert cf-alert-warn">
-            These saved details were not changed:
-            {{ r.blockedFields!.join(', ') }}
-          </div>
-        }
-
-        @if (r.status === 'QUOTATION_SENT') {
-          <p class="cf-success-note">
-            ✓ Your submission has been completed successfully.
-          </p>
-        }
-      </div>
-    } -->
-
-    <!-- QUOTATION RESULT -->
     @if (result(); as r) {
-
       @if (r.status === 'QUOTATION_SENT') {
-
         <section class="cf-card cf-completion-card">
-
-          <!-- SUCCESS HEADER -->
           <div class="cf-completion-header">
             <div class="cf-completion-icon">
               <span>✓</span>
             </div>
-
             <span class="cf-completion-label">APPLICATION COMPLETED</span>
-
             <h2>Application Submitted Successfully!</h2>
-
             <p>
               Your {{ type() === 'TRAVEL' ? 'travel insurance' : 'insurance' }}
               quotation request has been completed.
             </p>
           </div>
 
-          <!-- QUOTATION NUMBER -->
           @if (r.quotationNumber) {
             <div class="cf-completion-reference">
               <span>YOUR QUOTATION REFERENCE</span>
@@ -156,9 +78,7 @@
             </div>
           }
 
-          <!-- APPLICATION SUMMARY -->
           <div class="cf-completion-summary">
-
             <div class="cf-completion-section-heading">
               <span class="cf-summary-icon">▤</span>
               <div>
@@ -166,14 +86,11 @@
                 <p>Details of your submitted application</p>
               </div>
             </div>
-
             <div class="cf-completion-details">
-
               <div class="cf-completion-detail">
                 <span>Applicant Name</span>
                 <strong>{{ a.name }}</strong>
               </div>
-
               <div class="cf-completion-detail">
                 <span>Insurance Type</span>
                 <strong>
@@ -182,33 +99,27 @@
                     : (form()?.label || type()) }}
                 </strong>
               </div>
-
               @if (type() === 'TRAVEL') {
                 <div class="cf-completion-detail">
                   <span>Number of Travellers</span>
                   <strong>{{ values['travellers'] }}</strong>
                 </div>
               }
-
               <div class="cf-completion-detail">
                 <span>Quotation Number</span>
                 <strong>{{ r.quotationNumber || 'Processing' }}</strong>
               </div>
-
             </div>
           </div>
 
-          <!-- EMAIL CONFIRMATION -->
           <div class="cf-completion-email">
             <div class="cf-email-icon">✉</div>
-
             <div>
               <h3>Email Confirmation</h3>
               <p>{{ r.message }}</p>
             </div>
           </div>
 
-          <!-- FINAL SUCCESS MESSAGE -->
           <div class="cf-completion-footer">
             <span class="cf-footer-check">✓</span>
             <strong>Your submission has been completed successfully.</strong>
@@ -220,20 +131,12 @@
               {{ r.blockedFields!.join(', ') }}
             </div>
           }
-
         </section>
-
       } @else {
-
-        <!-- NON-SUCCESS RESULT: EXISTING BEHAVIOUR -->
         <div class="cf-card cf-result">
-
           <div class="cf-result-icon">i</div>
-
           <span class="cf-eyebrow">APPLICATION UPDATE</span>
-
           <h2>Almost there</h2>
-
           <p>{{ r.message }}</p>
 
           <div class="cf-result-details">
@@ -241,7 +144,6 @@
               <small>Applicant</small>
               <strong>{{ a.name }}</strong>
             </div>
-
             <div>
               <small>Insurance type</small>
               <strong>
@@ -250,7 +152,6 @@
                   : (form()?.label || type()) }}
               </strong>
             </div>
-
             @if (type() === 'TRAVEL') {
               <div>
                 <small>Travellers</small>
@@ -272,7 +173,6 @@
               {{ r.blockedFields!.join(', ') }}
             </div>
           }
-
         </div>
       }
     }
@@ -285,21 +185,18 @@
           <h2>What would you like to insure?</h2>
           <p>Select an insurance category to begin your application.</p>
         </div>
-
         <div class="cf-types">
           @for (t of types(); track t.code) {
             <button
               type="button"
               class="cf-type"
               (click)="pick(t.code)">
-
               <span class="cf-type-content">
                 <span class="cf-type-name">{{ t.label }}</span>
                 <span class="cf-type-description">
                   Apply for {{ t.label.toLowerCase() }}
                 </span>
               </span>
-
               <span class="cf-type-go">→</span>
             </button>
           }
@@ -315,7 +212,6 @@
             <span class="cf-section-kicker">APPLICATION PROCESS</span>
             <h2>Complete your application</h2>
           </div>
-
           <span class="cf-progress-label">
             @if (unlocked()) {
               Step 2 of 2
@@ -326,7 +222,6 @@
         </div>
 
         <div class="cf-progress-steps">
-
           <div class="cf-progress-step"
                [class.cf-progress-active]="!unlocked()"
                [class.cf-progress-done]="unlocked()">
@@ -349,7 +244,6 @@
             <span class="cf-progress-number">2</span>
             <span>Application details</span>
           </div>
-
         </div>
       </section>
     }
@@ -357,7 +251,6 @@
     <!-- STEP 1: PHONE VERIFICATION -->
     @if (form() && !result() && !unlocked() && matchingClients().length === 0) {
       <section class="cf-card cf-verification-card">
-
         <div class="cf-card-heading">
           <span class="cf-heading-icon">01</span>
           <div>
@@ -372,12 +265,10 @@
             <strong>Welcome back{{ link()!.client?.name
               ? ', ' + link()!.client!.name
               : '' }}.</strong>
-
             <p>
               Your verification code will be sent to your registered
               mobile number.
             </p>
-
             <b>{{ link()!.client?.phoneMasked }}</b>
 
             @if (link()!.missingFields.length) {
@@ -393,7 +284,6 @@
           <label class="cf-phone-label">
             Mobile number
             <span class="cf-required-label">Required</span>
-
             <div class="cf-phone-group">
               <select
                 class="cf-input cf-phone-code"
@@ -402,7 +292,6 @@
                 name="otpPhoneCallingCode"
                 autocomplete="off"
                 [disabled]="busy() || otpSent()">
-
                 @for (c of countries(); track c.code) {
                   @if (getCallingCode(c)) {
                     <option [value]="getCallingCode(c)">
@@ -446,7 +335,6 @@
               <strong>Enter your verification code</strong>
               <small>Enter the 6-digit code sent to your mobile.</small>
             </div>
-
             <label>
               6-digit OTP
               <input
@@ -460,7 +348,6 @@
                 placeholder="• • • • • •"
                 [disabled]="busy()" />
             </label>
-
             <button
               type="button"
               class="cf-btn cf-btn-primary cf-btn-full"
@@ -488,14 +375,12 @@
           <span>🔒</span>
           Your mobile number is used for verification and customer identification.
         </div>
-
       </section>
     }
 
     <!-- STEP 2: SELECT EXISTING CUSTOMER -->
     @if (form() && !result() && !unlocked() && matchingClients().length > 1) {
       <section class="cf-card cf-verification-card">
-
         <div class="cf-card-heading">
           <span class="cf-heading-icon">02</span>
           <div>
@@ -520,17 +405,14 @@
               class="cf-type"
               (click)="selectExistingClient(client)"
               [disabled]="busy()">
-
               <span class="cf-type-content">
                 <span class="cf-type-name">
                   {{ client.name || 'Customer' }}
                 </span>
-
                 <span class="cf-type-description">
                   Client ID: {{ client.clientCode }}
                 </span>
               </span>
-
               <span class="cf-type-go">→</span>
             </button>
           }
@@ -550,13 +432,11 @@
           <span>🔒</span>
           Your selected customer details will be loaded securely.
         </div>
-
       </section>
     }
 
     <!-- STEP 3: APPLICATION FORM -->
     @if (form() && !result() && unlocked()) {
-
       <form (ngSubmit)="submit()" autocomplete="off">
 
         <!-- AUTOFILL PREVENTION -->
@@ -566,7 +446,6 @@
             name="username"
             autocomplete="username"
             tabindex="-1" />
-
           <input
             type="password"
             name="password"
@@ -613,10 +492,8 @@
               </div>
 
               <div class="cf-grid">
-
                 @for (f of applicantFields(); track f.fieldName) {
                   <label [class.cf-wide]="f.fieldName === 'phone'">
-
                     {{ f.displayLabel }}
 
                     @if (f.isMandatory) {
@@ -631,7 +508,6 @@
                           [name]="'callingCode_' + f.fieldName"
                           autocomplete="off"
                           [disabled]="true">
-
                           @for (c of countries(); track c.code) {
                             @if (getCallingCode(c)) {
                               <option [value]="getCallingCode(c)">
@@ -657,17 +533,14 @@
                     @else if (f.fieldName === 'countryOfResidence') {
                       <!-- SEARCHABLE COUNTRY OF RESIDENCE -->
                       <div class="cf-custom-dropdown">
-
                         <button
                           type="button"
                           class="cf-dropdown-trigger"
                           (click)="toggleCountryDropdown('countryOfResidence')"
                           [disabled]="busy()">
-
                           <span>
                             {{ countryInputValue('countryOfResidence') || 'Search country of residence' }}
                           </span>
-
                           <span class="cf-dropdown-arrow">
                             {{ isCountryDropdownOpen('countryOfResidence') ? '▲' : '▼' }}
                           </span>
@@ -675,22 +548,24 @@
 
                         @if (isCountryDropdownOpen('countryOfResidence')) {
                           <div class="cf-dropdown-panel">
-
                             <input
+                              id="country-search-countryOfResidence"
                               class="cf-dropdown-search"
                               type="search"
                               [ngModel]="getCountrySearch('countryOfResidence')"
                               (ngModelChange)="setCountrySearch('countryOfResidence', $event)"
+                              (keydown)="onCountryDropdownKeydown($event, 'countryOfResidence')"
                               name="search_countryOfResidence"
                               placeholder="Type country name or code..."
                               autocomplete="off"
                               aria-label="Search country of residence" />
 
                             <div class="cf-dropdown-options">
-                              @for (c of filteredCountries('countryOfResidence'); track c.code) {
+                              @for (c of filteredCountries('countryOfResidence'); track c.code; let i = $index) {
                                 <button
                                   type="button"
                                   class="cf-dropdown-option"
+                                  [class.cf-dropdown-option-active]="activeCountryIndex['countryOfResidence'] === i"
                                   (click)="selectCountry('countryOfResidence', c)">
                                   {{ c.name }}
                                 </button>
@@ -700,7 +575,6 @@
                                 </div>
                               }
                             </div>
-
                           </div>
                         }
                       </div>
@@ -714,7 +588,6 @@
                         [name]="f.fieldName"
                         autocomplete="off"
                         [required]="f.isMandatory">
-
                         <option value="">Select gender</option>
                         <option value="Male">Male</option>
                         <option value="Female">Female</option>
@@ -739,7 +612,6 @@
                     }
                   </label>
                 }
-
               </div>
             </section>
           }
@@ -765,10 +637,8 @@
             }
 
             <div class="cf-grid">
-
               @for (f of governmentIdFields(); track f.fieldName) {
                 <label [class.cf-wide]="f.fieldName === 'identityNumber'">
-
                   {{ f.displayLabel }}
 
                   @if (f.isMandatory) {
@@ -778,17 +648,14 @@
                   <!-- ID ISSUING COUNTRY -->
                   @if (f.fieldName === 'identityCountry') {
                     <div class="cf-custom-dropdown">
-
                       <button
                         type="button"
                         class="cf-dropdown-trigger"
                         (click)="toggleCountryDropdown('identityCountry')"
                         [disabled]="busy()">
-
                         <span>
                           {{ countryInputValue('identityCountry') || 'Search issuing country' }}
                         </span>
-
                         <span class="cf-dropdown-arrow">
                           {{ isCountryDropdownOpen('identityCountry') ? '▲' : '▼' }}
                         </span>
@@ -796,22 +663,24 @@
 
                       @if (isCountryDropdownOpen('identityCountry')) {
                         <div class="cf-dropdown-panel">
-
                           <input
+                            id="country-search-identityCountry"
                             class="cf-dropdown-search"
                             type="search"
                             [ngModel]="getCountrySearch('identityCountry')"
                             (ngModelChange)="setCountrySearch('identityCountry', $event)"
+                            (keydown)="onCountryDropdownKeydown($event, 'identityCountry')"
                             name="search_identityCountry"
                             placeholder="Type country name or code..."
                             autocomplete="off"
                             aria-label="Search ID issuing country" />
 
                           <div class="cf-dropdown-options">
-                            @for (c of filteredCountries('identityCountry'); track c.code) {
+                            @for (c of filteredCountries('identityCountry'); track c.code; let i = $index) {
                               <button
                                 type="button"
                                 class="cf-dropdown-option"
+                                [class.cf-dropdown-option-active]="activeCountryIndex['identityCountry'] === i"
                                 (click)="selectCountry('identityCountry', c)">
                                 {{ c.name }}
                               </button>
@@ -821,7 +690,6 @@
                               </div>
                             }
                           </div>
-
                         </div>
                       }
                     </div>
@@ -830,17 +698,14 @@
                   <!-- IDENTITY DOCUMENT TYPE -->
                   @else if (isIdentityTypeField(f.fieldName)) {
                     <div class="cf-custom-dropdown">
-
                       <button
                         type="button"
                         class="cf-dropdown-trigger"
                         (click)="toggleIdentityTypeDropdown()"
                         [disabled]="!a.identityCountry || busy()">
-
                         <span>
                           {{ identityTypeInputValue() || 'Search identity document type' }}
                         </span>
-
                         <span class="cf-dropdown-arrow">
                           {{ isIdentityTypeDropdownOpen() ? '▲' : '▼' }}
                         </span>
@@ -848,21 +713,24 @@
 
                       @if (isIdentityTypeDropdownOpen()) {
                         <div class="cf-dropdown-panel">
-
                           <input
+                            id="identity-type-search"
                             class="cf-dropdown-search"
                             type="search"
-                            [(ngModel)]="identityTypeSearch"
+                            [ngModel]="identityTypeSearch"
+                            (ngModelChange)="setIdentityTypeSearch($event)"
+                            (keydown)="onIdentityTypeDropdownKeydown($event)"
                             name="search_identityType"
                             placeholder="Type document type..."
                             autocomplete="off"
                             aria-label="Search identity document type" />
 
                           <div class="cf-dropdown-options">
-                            @for (t of filteredIdentityTypes(); track t.code) {
+                            @for (t of filteredIdentityTypes(); track t.code; let i = $index) {
                               <button
                                 type="button"
                                 class="cf-dropdown-option"
+                                [class.cf-dropdown-option-active]="activeIdentityTypeIndex === i"
                                 (click)="selectIdentityType(t)">
                                 {{ t.label }}
                               </button>
@@ -872,7 +740,6 @@
                               </div>
                             }
                           </div>
-
                         </div>
                       }
                     </div>
@@ -910,7 +777,6 @@
                   }
                 </label>
               }
-
             </div>
           </section>
 
@@ -931,10 +797,8 @@
             }
 
             <div class="cf-grid">
-
               @for (f of travelFields(); track f.fieldName) {
                 <label>
-
                   {{ f.displayLabel }}
 
                   @if (f.isMandatory) {
@@ -944,17 +808,14 @@
                   <!-- SEARCHABLE COUNTRY FIELDS -->
                   @if (isSearchableCountryField(f.fieldName)) {
                     <div class="cf-custom-dropdown">
-
                       <button
                         type="button"
                         class="cf-dropdown-trigger"
                         (click)="toggleCountryDropdown(f.fieldName)"
                         [disabled]="busy()">
-
                         <span>
                           {{ countryInputValue(f.fieldName) || 'Search country' }}
                         </span>
-
                         <span class="cf-dropdown-arrow">
                           {{ isCountryDropdownOpen(f.fieldName) ? '▲' : '▼' }}
                         </span>
@@ -962,22 +823,24 @@
 
                       @if (isCountryDropdownOpen(f.fieldName)) {
                         <div class="cf-dropdown-panel">
-
                           <input
+                            [id]="'country-search-' + f.fieldName"
                             class="cf-dropdown-search"
                             type="search"
                             [ngModel]="getCountrySearch(f.fieldName)"
                             (ngModelChange)="setCountrySearch(f.fieldName, $event)"
+                            (keydown)="onCountryDropdownKeydown($event, f.fieldName)"
                             [name]="'search_' + f.fieldName"
                             placeholder="Type country name or code..."
                             autocomplete="off"
                             [attr.aria-label]="'Search ' + f.displayLabel" />
 
                           <div class="cf-dropdown-options">
-                            @for (c of filteredCountries(f.fieldName); track c.code) {
+                            @for (c of filteredCountries(f.fieldName); track c.code; let i = $index) {
                               <button
                                 type="button"
                                 class="cf-dropdown-option"
+                                [class.cf-dropdown-option-active]="activeCountryIndex[f.fieldName] === i"
                                 (click)="selectCountry(f.fieldName, c)">
                                 {{ c.name }}
                               </button>
@@ -987,7 +850,6 @@
                               </div>
                             }
                           </div>
-
                         </div>
                       }
                     </div>
@@ -1023,10 +885,16 @@
                       [name]="f.fieldName"
                       autocomplete="off"
                       [required]="f.isMandatory"
-                      [min]="f.fieldName === 'travellers' ? 1 : null"
+                      [min]="f.fieldName === 'travelEndDate' ? minTravelEndDate() : (f.fieldName === 'travellers' ? 1 : null)"
                       [max]="f.fieldName === 'travellers' ? 20 : null"
                       [step]="f.fieldName === 'travellers' ? 1 : null"
                       [placeholder]="f.helpText || ''" />
+
+                    @if (f.fieldName === 'travelEndDate' && isTravelEndDateInvalid()) {
+                      <small class="cf-error">
+                        Travel End Date must be at least one day after Travel Start Date.
+                      </small>
+                    }
                   }
 
                   @if (f.helpText) {
@@ -1041,7 +909,6 @@
                   }
                 </label>
               }
-
             </div>
           </section>
 
@@ -1058,7 +925,6 @@
             </div>
 
             <div class="cf-grid">
-
               <label>
                 Full name <i class="cf-req">*</i>
                 <input
@@ -1150,20 +1016,15 @@
 
               <label>
                 Country of residence
-
-                <!-- SEARCHABLE COUNTRY OF RESIDENCE -->
                 <div class="cf-custom-dropdown">
-
                   <button
                     type="button"
                     class="cf-dropdown-trigger"
                     (click)="toggleCountryDropdown('countryOfResidence')"
                     [disabled]="busy()">
-
                     <span>
                       {{ countryInputValue('countryOfResidence') || 'Search country of residence' }}
                     </span>
-
                     <span class="cf-dropdown-arrow">
                       {{ isCountryDropdownOpen('countryOfResidence') ? '▲' : '▼' }}
                     </span>
@@ -1171,22 +1032,24 @@
 
                   @if (isCountryDropdownOpen('countryOfResidence')) {
                     <div class="cf-dropdown-panel">
-
                       <input
+                        id="country-search-countryOfResidence"
                         class="cf-dropdown-search"
                         type="search"
                         [ngModel]="getCountrySearch('countryOfResidence')"
                         (ngModelChange)="setCountrySearch('countryOfResidence', $event)"
+                        (keydown)="onCountryDropdownKeydown($event, 'countryOfResidence')"
                         name="search_countryOfResidence_nonTravel"
                         placeholder="Type country name or code..."
                         autocomplete="off"
                         aria-label="Search country of residence" />
 
                       <div class="cf-dropdown-options">
-                        @for (c of filteredCountries('countryOfResidence'); track c.code) {
+                        @for (c of filteredCountries('countryOfResidence'); track c.code; let i = $index) {
                           <button
                             type="button"
                             class="cf-dropdown-option"
+                            [class.cf-dropdown-option-active]="activeCountryIndex['countryOfResidence'] === i"
                             (click)="selectCountry('countryOfResidence', c)">
                             {{ c.name }}
                           </button>
@@ -1196,12 +1059,10 @@
                           </div>
                         }
                       </div>
-
                     </div>
                   }
                 </div>
               </label>
-
             </div>
           </section>
 
@@ -1220,22 +1081,17 @@
             </div>
 
             <div class="cf-grid">
-
               <label>
                 Issuing country
-
                 <div class="cf-custom-dropdown">
-
                   <button
                     type="button"
                     class="cf-dropdown-trigger"
                     (click)="toggleCountryDropdown('identityCountry')"
                     [disabled]="busy()">
-
                     <span>
                       {{ countryInputValue('identityCountry') || 'Search issuing country' }}
                     </span>
-
                     <span class="cf-dropdown-arrow">
                       {{ isCountryDropdownOpen('identityCountry') ? '▲' : '▼' }}
                     </span>
@@ -1243,22 +1099,24 @@
 
                   @if (isCountryDropdownOpen('identityCountry')) {
                     <div class="cf-dropdown-panel">
-
                       <input
+                        id="country-search-identityCountry"
                         class="cf-dropdown-search"
                         type="search"
                         [ngModel]="getCountrySearch('identityCountry')"
                         (ngModelChange)="setCountrySearch('identityCountry', $event)"
+                        (keydown)="onCountryDropdownKeydown($event, 'identityCountry')"
                         name="search_identityCountry_nonTravel"
                         placeholder="Type country name or code..."
                         autocomplete="off"
                         aria-label="Search ID issuing country" />
 
                       <div class="cf-dropdown-options">
-                        @for (c of filteredCountries('identityCountry'); track c.code) {
+                        @for (c of filteredCountries('identityCountry'); track c.code; let i = $index) {
                           <button
                             type="button"
                             class="cf-dropdown-option"
+                            [class.cf-dropdown-option-active]="activeCountryIndex['identityCountry'] === i"
                             (click)="selectCountry('identityCountry', c)">
                             {{ c.name }}
                           </button>
@@ -1268,7 +1126,6 @@
                           </div>
                         }
                       </div>
-
                     </div>
                   }
                 </div>
@@ -1276,19 +1133,15 @@
 
               <label>
                 ID type
-
                 <div class="cf-custom-dropdown">
-
                   <button
                     type="button"
                     class="cf-dropdown-trigger"
                     (click)="toggleIdentityTypeDropdown()"
                     [disabled]="!a.identityCountry || busy()">
-
                     <span>
                       {{ identityTypeInputValue() || 'Search identity document type' }}
                     </span>
-
                     <span class="cf-dropdown-arrow">
                       {{ isIdentityTypeDropdownOpen() ? '▲' : '▼' }}
                     </span>
@@ -1296,21 +1149,24 @@
 
                   @if (isIdentityTypeDropdownOpen()) {
                     <div class="cf-dropdown-panel">
-
                       <input
+                        id="identity-type-search"
                         class="cf-dropdown-search"
                         type="search"
-                        [(ngModel)]="identityTypeSearch"
+                        [ngModel]="identityTypeSearch"
+                        (ngModelChange)="setIdentityTypeSearch($event)"
+                        (keydown)="onIdentityTypeDropdownKeydown($event)"
                         name="search_identityType_nonTravel"
                         placeholder="Type document type..."
                         autocomplete="off"
                         aria-label="Search identity document type" />
 
                       <div class="cf-dropdown-options">
-                        @for (t of filteredIdentityTypes(); track t.code) {
+                        @for (t of filteredIdentityTypes(); track t.code; let i = $index) {
                           <button
                             type="button"
                             class="cf-dropdown-option"
+                            [class.cf-dropdown-option-active]="activeIdentityTypeIndex === i"
                             (click)="selectIdentityType(t)">
                             {{ t.label }}
                           </button>
@@ -1320,7 +1176,6 @@
                           </div>
                         }
                       </div>
-
                     </div>
                   }
                 </div>
@@ -1338,7 +1193,6 @@
                     ? 'e.g. ' + idExample()
                     : (link()?.client?.identityNumberMasked ?? '')" />
               </label>
-
             </div>
           </section>
 
@@ -1375,7 +1229,6 @@
               </div>
             </section>
           }
-
         }
 
         <!-- SUBMIT -->
@@ -1385,7 +1238,6 @@
             <p>Review your information before requesting your quotation.</p>
             <small>🔒 Your information is handled securely.</small>
           </div>
-
           <button
             type="submit"
             class="cf-btn cf-btn-primary cf-submit-btn"
@@ -1393,10 +1245,8 @@
             {{ busy() ? 'Please wait...' : 'Get my quotation →' }}
           </button>
         </section>
-
       </form>
     }
-
   </main>
 
   <!-- FOOTER -->
@@ -1407,5 +1257,4 @@
       <span>Secure online application</span>
     </div>
   </footer>
-
 </div>

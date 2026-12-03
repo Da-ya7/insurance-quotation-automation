@@ -95,11 +95,33 @@ public class FormSubmissionService {
         return submit(form, null);
     }
 
-    // Deliberately NOT @Transactional as a whole, so that a failure
-    // status can still be saved after something goes wrong.
+    /**
+     * Chatbot submission.
+     * Customer OTP is not required for this integration.
+     */
+    public SubmissionResult submitFromChatbot(
+            QuotationFormRequest form) {
+
+        return submitInternal(form, null, true);
+    }
+
+    /**
+     * Existing public form and form-link submissions.
+     * Their OTP requirements remain unchanged.
+     */
     public SubmissionResult submit(
             QuotationFormRequest form,
             String token) {
+
+        return submitInternal(form, token, false);
+    }
+
+    // Deliberately NOT @Transactional as a whole, so that a failure
+    // status can still be saved after something goes wrong.
+    private SubmissionResult submitInternal(
+            QuotationFormRequest form,
+            String token,
+            boolean chatbotRequest) {
 
         if (form == null || form.getApplicant() == null) {
             throw new IllegalArgumentException(
@@ -140,33 +162,36 @@ public class FormSubmissionService {
         TravellerForm applicant = form.getApplicant();
 
         // ============================================================
-        // 1. MANDATORY OTP SECURITY CHECK
+        // 1. PHONE AND OTP SECURITY CHECK
         // ============================================================
 
         String submittedPhone = applicant.getPhone();
 
         if (submittedPhone == null || submittedPhone.isBlank()) {
             throw new IllegalArgumentException(
-                    "A verified phone number is required.");
+                    "A phone number is required.");
         }
 
         boolean otpOk;
 
         if (link != null) {
             otpOk = otp.isVerified(link.token());
+        } else if (chatbotRequest) {
+            // Chatbot server authentication is handled separately
+            // by the integration controller API key.
+            // It is NOT customer OTP verification.
+            otpOk = false;
         } else {
             otpOk = otp.isPhoneVerified(
                     form.getVerificationToken(),
                     submittedPhone);
         }
 
-        if (!otpOk) {
+        if (!otpOk && !chatbotRequest) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Please verify your phone number before submitting the form.");
         }
-
-        // No client creation or profile update is allowed before OTP check.
 
         if (applicant.getEmail() == null
                 || applicant.getEmail().isBlank()) {
@@ -227,8 +252,8 @@ public class FormSubmissionService {
 
             applied = clientMasterService.findOrCreateAndApply(
                     details,
-                    "FORM",
-                    "CUSTOMER_FORM",
+                    chatbotRequest ? "CHATBOT" : "FORM",
+                    chatbotRequest ? "CHATBOT_API" : "CUSTOMER_FORM",
                     otpOk);
         }
 
@@ -314,7 +339,6 @@ public class FormSubmissionService {
             row.setQuotationRequest(request);
             row.setTravellerNumber(number++);
 
-            // Name remains mandatory.
             String travellerName = trimToNull(t.getName());
 
             if (travellerName == null) {
@@ -324,7 +348,6 @@ public class FormSubmissionService {
 
             row.setName(travellerName);
 
-            // Date of birth is optional.
             row.setDateOfBirth(t.getDateOfBirth());
             row.setAgeAtSubmission(null);
 
@@ -335,7 +358,6 @@ public class FormSubmissionService {
                                 LocalDate.now()).getYears());
             }
 
-            // These fields are controlled by Master Data.
             row.setPassportNumber(
                     trimToNull(t.getPassportNumber()));
 
@@ -348,7 +370,6 @@ public class FormSubmissionService {
             row.setCountryOfResidence(
                     trimToNull(t.getCountryOfResidence()));
 
-            // Email remains mandatory in the current database schema.
             String travellerEmail = trimToNull(t.getEmail());
 
             if (travellerEmail == null) {
@@ -359,7 +380,6 @@ public class FormSubmissionService {
             row.setEmail(
                     travellerEmail.toLowerCase(Locale.ROOT));
 
-            // Phone remains mandatory in the current database schema.
             String travellerPhone = trimToNull(t.getPhone());
 
             if (travellerPhone == null) {
@@ -387,13 +407,6 @@ public class FormSubmissionService {
         // ============================================================
         // 5. DYNAMIC MASTER DATA FIELD MAPPING
         // ============================================================
-
-        /*
-         * Get only active fields applicable to TRAVEL.
-         *
-         * ValidationService handles policy-specific configuration,
-         * mandatory checks, data-type validation and persistence.
-         */
 
         List<RequiredField> configuredFields =
                 validationService.getApplicableFields("TRAVEL");
@@ -447,7 +460,8 @@ public class FormSubmissionService {
             consumeNewCustomerOtpIfRequired(
                     link,
                     form,
-                    applicant);
+                    applicant,
+                    chatbotRequest);
 
             Long id = request.getId();
 
@@ -519,7 +533,8 @@ public class FormSubmissionService {
             consumeNewCustomerOtpIfRequired(
                     link,
                     form,
-                    applicant);
+                    applicant,
+                    chatbotRequest);
 
             return new SubmissionResult(
                     request.getId(),
@@ -543,7 +558,6 @@ public class FormSubmissionService {
 
         String standardValue = switch (fieldName) {
 
-            // Applicant details
             case "name" ->
                     client.getName();
 
@@ -575,7 +589,6 @@ public class FormSubmissionService {
             case "countryOfResidence" ->
                     applicant.getCountryOfResidence();
 
-            // Government identity
             case "identityCountry" ->
                     applicant.getIdentityCountry();
 
@@ -585,14 +598,12 @@ public class FormSubmissionService {
             case "identityNumber" ->
                     applicant.getIdentityNumber();
 
-            // Passport details
             case "passportCountry" ->
                     applicant.getPassportCountry();
 
             case "passportNumber" ->
                     applicant.getPassportNumber();
 
-            // Travel details
             case "originCountry", "departureCountry" ->
                     form.getDepartureCountry();
 
@@ -624,15 +635,6 @@ public class FormSubmissionService {
                     null;
         };
 
-        /*
-         * Standard fields use their structured DTO values first.
-         * Other fields are read from the dynamic fields map.
-         *
-         * Government identity number is deliberately excluded from
-         * the dynamic fallback to avoid bypassing the applicant's
-         * identity-protection flow.
-         */
-
         if ("identityNumber".equals(fieldName)) {
             return standardValue;
         }
@@ -645,9 +647,12 @@ public class FormSubmissionService {
     private void consumeNewCustomerOtpIfRequired(
             FormLinkService.FormLink link,
             QuotationFormRequest form,
-            TravellerForm applicant) {
+            TravellerForm applicant,
+            boolean chatbotRequest) {
 
-        if (link != null) {
+        if (link != null || chatbotRequest
+                || form.getVerificationToken() == null
+                || form.getVerificationToken().isBlank()) {
             return;
         }
 

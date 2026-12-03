@@ -21,15 +21,28 @@
     </div>
   </div>
 
+  <!-- GENERAL ERROR -->
   <p class="x-banner x-error" *ngIf="errorMessage">
     {{ errorMessage }}
+  </p>
+
+  <!-- APPROVAL SUCCESS -->
+  <p class="x-banner x-success" *ngIf="approvalMessage">
+    {{ approvalMessage }}
+  </p>
+
+  <!-- APPROVAL ERROR -->
+  <p class="x-banner x-error" *ngIf="approvalError">
+    {{ approvalError }}
   </p>
 
   <!-- SUMMARY CARDS -->
   <div class="summary-cards" *ngIf="summary">
 
-    <div class="summary-card clickable"
-      [class.active]="responseFilter === ''"
+    <!-- TOTAL REQUESTS -->
+    <div
+      class="summary-card clickable"
+      [class.active]="responseFilter === '' && !approvalFilter"
       (click)="filterResponse('')">
       <div class="card-icon total-icon">&#9635;</div>
       <div class="card-info">
@@ -39,25 +52,59 @@
       </div>
     </div>
 
-    <div class="summary-card clickable"
+    <!-- ACCEPTED -->
+    <div
+      class="summary-card clickable"
       [class.active]="responseFilter === 'ACCEPTED'"
       (click)="filterResponse('ACCEPTED')">
       <div class="card-icon accepted-icon">&#10003;</div>
       <div class="card-info">
-        <span>Accepted</span>
+        <span>Client Accepted</span>
         <strong>{{ acceptedCount }}</strong>
         <small>Accepted by clients</small>
       </div>
     </div>
 
-    <div class="summary-card clickable"
+    <!-- REJECTED -->
+    <div
+      class="summary-card clickable"
       [class.active]="responseFilter === 'REJECTED'"
       (click)="filterResponse('REJECTED')">
       <div class="card-icon rejected-icon">&#215;</div>
       <div class="card-info">
-        <span>Rejected</span>
+        <span>Client Rejected</span>
         <strong>{{ rejectedCount }}</strong>
         <small>Rejected by clients</small>
+      </div>
+    </div>
+
+    <!-- USER ACCEPTED -->
+    <div
+      class="summary-card clickable"
+      [class.active]="approvalFilter === 'APPROVED'"
+      (click)="filterApproval('APPROVED')">
+
+      <div class="card-icon accepted-icon">✓</div>
+
+      <div class="card-info">
+        <span>User Accepted</span>
+        <strong>{{ userAcceptedCount }}</strong>
+        <small>Approved by Admin or Approver</small>
+      </div>
+    </div>
+
+    <!-- USER REJECTED -->
+    <div
+      class="summary-card clickable"
+      [class.active]="approvalFilter === 'REJECTED'"
+      (click)="filterApproval('REJECTED')">
+
+      <div class="card-icon rejected-icon">×</div>
+
+      <div class="card-info">
+        <span>User Rejected</span>
+        <strong>{{ userRejectedCount }}</strong>
+        <small>Rejected by Admin or Approver</small>
       </div>
     </div>
 
@@ -93,8 +140,13 @@
         <h2>Quotation Request List</h2>
         <p>
           Track and manage insurance quotation requests
+
           <span *ngIf="responseFilter">
             &#183; {{ responseLabel }}
+          </span>
+
+          <span *ngIf="approvalFilter">
+            · {{ approvalFilter === 'APPROVED' ? 'User Accepted' : 'User Rejected' }}
           </span>
         </p>
       </div>
@@ -161,11 +213,10 @@
 
         <tbody>
 
-          <!-- EACH CLIENT AND ITS INLINE DETAILS -->
-          <ng-container *ngFor="let request of paginatedRequests">
-
-            <!-- CLIENT ROW -->
-            <tr [class.x-row-selected]="request.id === selectedId">
+          <!-- REQUEST ROWS -->
+          <tr
+            *ngFor="let request of paginatedRequests"
+            [class.x-row-selected]="request.id === selectedId">
 
               <td>
                 <span class="request-id">{{ request.reference }}</span>
@@ -174,21 +225,28 @@
                 </small>
               </td>
 
-              <td>
-                <div class="client-cell">
-                  <div class="client-avatar"
-                    [ngClass]="avatarColor(request.clientId)">
-                    {{ initials(request.clientName, request.clientEmail) }}
-                  </div>
-                  <div class="client-details">
-                    <strong>
-                      {{ request.clientCode }} &#183;
-                      {{ request.clientName || 'Name not provided' }}
-                    </strong>
-                    <span>{{ request.clientEmail }}</span>
-                  </div>
+            <!-- CLIENT -->
+            <td>
+              <div class="client-cell">
+
+                <div
+                  class="client-avatar"
+                  [ngClass]="avatarColor(request.clientId)">
+                  {{ initials(request.clientName, request.clientEmail) }}
                 </div>
-              </td>
+
+                <div class="client-details">
+                  <strong>
+                    {{ request.clientCode }}
+                    ·
+                    {{ request.clientName || 'Name not provided' }}
+                  </strong>
+
+                  <span>{{ request.clientEmail }}</span>
+                </div>
+
+              </div>
+            </td>
 
               <td>
                 {{ request.insuranceType || '-' }}
@@ -213,26 +271,32 @@
                 </div>
               </td>
 
-              <td>
-                <span class="response-badge"
-                  [ngClass]="getResponseDisplayStatus(request)">
-                  <span class="response-dot"></span>
-                  {{ getResponseDisplayLabel(request) }}
-                </span>
+            <!-- CLIENT RESPONSE -->
+            <td>
+              <span
+                class="response-badge"
+                [ngClass]="getResponseStatus(request)">
 
-                <small class="sub" *ngIf="getRequestSentAt(request)">
-                  Sent: {{ getRequestSentAt(request) | date:'medium' }}
-                </small>
-                <small class="sub" *ngIf="request.responseAt">
-                  Responded: {{ request.responseAt | date:'medium' }}
-                </small>
-                <small class="sub" *ngIf="request.closedAt">
-                  Closed: {{ request.closedAt | date:'medium' }}
-                </small>
-                <small class="tat-value" *ngIf="getRequestSentAt(request)">
-                  TAT: {{ getRequestTat(request) }}
-                </small>
-              </td>
+                <span class="response-dot"></span>
+
+                {{
+                  getResponseStatus(request) === 'ACCEPTED'
+                    ? 'Accepted'
+                    : getResponseStatus(request) === 'REJECTED'
+                      ? 'Rejected'
+                      : getResponseStatus(request) === 'CLOSED'
+                        ? (
+                            request.closureReason === 'NO_RESPONSE'
+                              ? 'Closed – No Response'
+                              : 'Closed'
+                          )
+                        : getResponseStatus(request) === 'NOT_SENT'
+                          ? 'Not sent'
+                          : 'Pending'
+                }}
+
+              </span>
+            </td>
 
               <td>
                 <button type="button" class="view-btn"
@@ -260,11 +324,56 @@
                       </p>
                     </div>
 
-                    <button type="button" class="x-btn x-sm"
-                      (click)="closeDetail()">
-                      Close
-                    </button>
-                  </div>
+    <!-- PAGINATION -->
+    <div class="table-footer">
+
+      <span>
+        Showing
+        <strong>{{ showingFrom }}–{{ showingTo }}</strong>
+        of
+        <strong>{{ filteredRequests.length }}</strong>
+        requests
+      </span>
+
+      <div class="pagination">
+
+        <button
+          type="button"
+          (click)="previousPage()"
+          [disabled]="currentPage === 0">
+          Previous
+        </button>
+
+        <button
+          type="button"
+          (click)="nextPage()"
+          [disabled]="currentPage + 1 >= totalPages">
+          Next
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- REQUEST DETAILS PANEL -->
+  <div
+    class="x-panel detail-panel"
+    id="request-detail"
+    *ngIf="selectedId !== null">
+
+    <!-- DETAIL HEADER -->
+    <div class="detail-head">
+      <h3>Request details {{ detail?.reference }}</h3>
+
+      <button
+        type="button"
+        class="x-btn x-sm"
+        (click)="closeDetail()">
+        Close
+      </button>
+    </div>
 
                   <p class="x-banner x-error" *ngIf="detailError">
                     {{ detailError }}
@@ -276,36 +385,40 @@
 
                   <ng-container *ngIf="detail as d">
 
-                    <div class="request-detail-grid">
+      <!-- REQUEST STATUS -->
+      <span
+        class="x-badge"
+        [ngClass]="groupClass(d.statusGroup)">
+        {{ d.statusLabel }}
+      </span>
 
-                      <!-- LEFT PANEL: CLIENT AND REQUEST DETAILS -->
-                      <section class="request-info-panel">
+      <!-- CLIENT -->
+      <h4>Client</h4>
 
-                        <div class="tracking-section-title">
-                          <h4>Request information</h4>
-                          <span class="x-badge"
-                            [ngClass]="groupClass(d.statusGroup)">
-                            {{ d.statusLabel }}
-                          </span>
-                        </div>
+      <dl class="x-kv">
 
-                        <h4>Client</h4>
-                        <dl class="x-kv">
-                          <dt>Client</dt>
-                          <dd>
-                            {{ d.clientCode }} &#183;
-                            {{ d.clientName || 'Name not provided' }}
-                          </dd>
-                          <dt>Email</dt>
-                          <dd>{{ d.clientEmail }}</dd>
-                          <dt>Phone</dt>
-                          <dd>{{ d.clientPhone || '-' }}</dd>
-                        </dl>
+        <dt>Client</dt>
+        <dd>
+          {{ d.clientCode }}
+          ·
+          {{ d.clientName || 'Name not provided' }}
+        </dd>
 
-                        <h4>Request</h4>
-                        <dl class="x-kv">
-                          <dt>Insurance type</dt>
-                          <dd>{{ d.insuranceType || '-' }}</dd>
+        <dt>Email</dt>
+        <dd>{{ d.clientEmail }}</dd>
+
+        <dt>Phone</dt>
+        <dd>{{ d.clientPhone || '-' }}</dd>
+
+      </dl>
+
+      <!-- REQUEST -->
+      <h4>Request</h4>
+
+      <dl class="x-kv">
+
+        <dt>Insurance type</dt>
+        <dd>{{ d.insuranceType || '-' }}</dd>
 
                           <dt>Policy type</dt>
                           <dd>{{ d.policyType || '-' }}</dd>
@@ -337,104 +450,156 @@
                           </dd>
                         </dl>
 
-                        <!-- SUBMITTED FIELDS -->
-                        <ng-container *ngIf="fieldEntries.length">
-                          <h4>Submitted fields</h4>
-                          <dl class="x-kv">
-                            <ng-container *ngFor="let f of fieldEntries">
-                              <dt>{{ f.key }}</dt>
-                              <dd>{{ f.value }}</dd>
-                            </ng-container>
-                          </dl>
-                        </ng-container>
+      <!-- SUBMITTED FIELDS -->
+      <ng-container *ngIf="fieldEntries.length">
 
-                        <!-- TRAVELLERS -->
-                        <ng-container *ngIf="d.travellerDetails?.length">
-                          <h4>Travellers</h4>
-                          <div class="scroll-x">
-                            <table class="x-table">
-                              <thead>
-                                <tr>
-                                  <th>#</th>
-                                  <th>Name</th>
-                                  <th>DOB / Age</th>
-                                  <th>Passport</th>
-                                  <th>Gender</th>
-                                  <th>Nationality</th>
-                                  <th>Medical</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                <tr *ngFor="let t of d.travellerDetails">
-                                  <td>{{ t.number }}</td>
-                                  <td>
-                                    {{ t.name }}
-                                    <div class="x-muted">
-                                      {{ t.email }} {{ t.phone }}
-                                    </div>
-                                  </td>
-                                  <td>
-                                    {{ t.dateOfBirth }}
-                                    <span *ngIf="t.age !== null">({{ t.age }})</span>
-                                  </td>
-                                  <td>{{ t.passportNumber }}</td>
-                                  <td>{{ t.gender }}</td>
-                                  <td>
-                                    {{ t.nationality }}
-                                    <div class="x-muted">{{ t.countryOfResidence }}</div>
-                                  </td>
-                                  <td>{{ t.preExistingMedicalConditions || '-' }}</td>
-                                </tr>
-                              </tbody>
-                            </table>
-                          </div>
-                        </ng-container>
+        <h4>Submitted fields</h4>
 
-                        <!-- MISSING INFORMATION -->
-                        <h4>Missing information</h4>
-                        <p class="x-muted" *ngIf="!d.missing?.length">
-                          Nothing missing.
-                        </p>
-                        <div *ngIf="d.missing?.length">
-                          <span class="x-badge"
-                            *ngFor="let m of d.missing"
-                            [ngClass]="statusClass(m.status)"
-                            style="margin:2px 6px 2px 0">
-                            {{ m.field }} &#183; {{ statusLabel(m.status) }}
-                          </span>
-                        </div>
+        <dl class="x-kv">
+          <ng-container *ngFor="let f of fieldEntries">
+            <dt>{{ f.key }}</dt>
+            <dd>{{ f.value }}</dd>
+          </ng-container>
+        </dl>
 
-                        <!-- EMAILS -->
-                        <h4>Emails</h4>
-                        <p class="x-muted" *ngIf="!d.emails?.length">
-                          No linked emails.
-                        </p>
-                        <div class="scroll-x" *ngIf="d.emails?.length">
-                          <table class="x-table">
-                            <tbody>
-                              <tr *ngFor="let e of d.emails">
-                                <td>{{ e.subject }}</td>
-                                <td>
-                                  <span class="x-badge" [ngClass]="kindClass(e.kind)">
-                                    {{ e.kindLabel || kindLabel(e.kind) }}
-                                  </span>
-                                </td>
-                                <td>{{ shortDate(e.receivedAt) }}</td>
-                                <td>
-                                  <span class="x-badge" [ngClass]="statusClass(e.status)">
-                                    {{ statusLabel(e.status) }}
-                                  </span>
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </div>
+      </ng-container>
 
-                        <!-- QUOTATION VERSIONS -->
-                        <h4>Quotation versions</h4>
-                        <p class="x-muted" *ngIf="!d.quotations?.length">
-                          No quotation generated yet.
-                        </p>
+      <!-- TRAVELLERS -->
+      <ng-container *ngIf="d.travellerDetails?.length">
+
+        <h4>Travellers</h4>
+
+        <div class="scroll-x">
+
+          <table class="x-table">
+
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>DOB / Age</th>
+                <th>Passport</th>
+                <th>Gender</th>
+                <th>Nationality</th>
+                <th>Medical</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr *ngFor="let t of d.travellerDetails">
+
+                <td>{{ t.number }}</td>
+
+                <td>
+                  {{ t.name }}
+                  <div class="x-muted">
+                    {{ t.email }}
+                    {{ t.phone }}
+                  </div>
+                </td>
+
+                <td>
+                  {{ t.dateOfBirth }}
+                  <span *ngIf="t.age !== null">
+                    ({{ t.age }})
+                  </span>
+                </td>
+
+                <td>{{ t.passportNumber }}</td>
+                <td>{{ t.gender }}</td>
+
+                <td>
+                  {{ t.nationality }}
+                  <div class="x-muted">
+                    {{ t.countryOfResidence }}
+                  </div>
+                </td>
+
+                <td>
+                  {{ t.preExistingMedicalConditions || '-' }}
+                </td>
+
+              </tr>
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </ng-container>
+
+      <!-- MISSING INFORMATION -->
+      <h4>Missing information</h4>
+
+      <p
+        class="x-muted"
+        *ngIf="!d.missing?.length">
+        Nothing missing.
+      </p>
+
+      <div *ngIf="d.missing?.length">
+
+        <span
+          class="x-badge"
+          *ngFor="let m of d.missing"
+          [ngClass]="statusClass(m.status)"
+          style="margin:2px 6px 2px 0">
+
+          {{ m.field }}
+          ·
+          {{ statusLabel(m.status) }}
+
+        </span>
+
+      </div>
+
+      <!-- EMAILS -->
+      <h4>Emails</h4>
+
+      <p
+        class="x-muted"
+        *ngIf="!d.emails?.length">
+        No linked emails.
+      </p>
+
+      <table class="x-table" *ngIf="d.emails?.length">
+
+        <tbody>
+          <tr *ngFor="let e of d.emails">
+
+            <td>{{ e.subject }}</td>
+
+            <td>
+              <span
+                class="x-badge"
+                [ngClass]="kindClass(e.kind)">
+                {{ e.kindLabel || kindLabel(e.kind) }}
+              </span>
+            </td>
+
+            <td>{{ shortDate(e.receivedAt) }}</td>
+
+            <td>
+              <span
+                class="x-badge"
+                [ngClass]="statusClass(e.status)">
+                {{ statusLabel(e.status) }}
+              </span>
+            </td>
+
+          </tr>
+        </tbody>
+
+      </table>
+
+      <!-- QUOTATION VERSIONS AND CLIENT RESPONSE TRACKING -->
+      <h4>Quotation versions</h4>
+
+      <p
+        class="x-muted"
+        *ngIf="!d.quotations?.length">
+        No quotation generated yet.
+      </p>
 
                         <div class="scroll-x" *ngIf="d.quotations?.length">
                           <table class="x-table">
@@ -457,78 +622,120 @@
                               <tr *ngFor="let q of d.quotations"
                                 [class.x-faded]="q.status === 'SUPERSEDED'">
 
-                                <td>
-                                  <a class="x-link" routerLink="/quotations"
-                                    [queryParams]="{ id: q.id }">
-                                    {{ q.quotationNumber }}
-                                  </a>
-                                </td>
-                                <td>V{{ q.versionNo }}</td>
-                                <td>
-                                  <span class="x-badge" [ngClass]="statusClass(q.status)">
-                                    {{ statusLabel(q.status) }}
-                                  </span>
-                                </td>
-                                <td>{{ money(q.total) }}</td>
-                                <td>{{ shortDate(q.createdAt) }}</td>
-                                <td>{{ q.sentAt ? (q.sentAt | date:'medium') : '-' }}</td>
+              <!-- QUOTATION NUMBER -->
+              <td>
+                <a
+                  class="x-link"
+                  routerLink="/quotations"
+                  [queryParams]="{ id: q.id }">
+                  {{ q.quotationNumber }}
+                </a>
+              </td>
 
-                                <td>
-                                  <span class="response-badge"
-                                    [ngClass]="{
-                                      'ACCEPTED': q.responseStatus === 'ACCEPTED' || q.responseStatus === 'ACCEPTED_BEFORE_DEADLINE',
-                                      'REJECTED': q.responseStatus === 'REJECTED',
-                                      'CLOSED': !!q.closedAt && q.responseStatus !== 'REJECTED',
-                                      'PENDING': !q.closedAt && !!q.sentAt && q.responseStatus !== 'ACCEPTED' && q.responseStatus !== 'ACCEPTED_BEFORE_DEADLINE' && q.responseStatus !== 'REJECTED',
-                                      'NOT-SENT': !q.closedAt && !q.sentAt
-                                    }">
-                                    <span class="response-dot"></span>
-                                    {{
-                                      q.responseStatus === 'ACCEPTED_BEFORE_DEADLINE'
-                                        ? 'Accepted Before Deadline'
-                                        : q.responseStatus === 'ACCEPTED'
-                                          ? 'Accepted'
-                                          : q.responseStatus === 'REJECTED'
-                                            ? 'Rejected'
-                                            : q.closedAt
-                                              ? 'Closed - No Response'
-                                              : q.sentAt
-                                                ? 'Pending'
-                                                : 'Not sent'
-                                    }}
-                                  </span>
-                                </td>
+              <!-- VERSION -->
+              <td>V{{ q.versionNo }}</td>
 
-                                <td>{{ q.responseAt ? (q.responseAt | date:'medium') : '-' }}</td>
+              <!-- QUOTATION STATUS -->
+              <td>
+                <span
+                  class="x-badge"
+                  [ngClass]="statusClass(q.status)">
+                  {{ statusLabel(q.status) }}
+                </span>
+              </td>
 
-                                <td>
-                                  <div>{{ q.reminderCount || 0 }} sent</div>
-                                  <small class="x-muted" *ngIf="q.reminderSentAt">
-                                    Last: {{ q.reminderSentAt | date:'medium' }}
-                                  </small>
-                                  <small class="x-muted" *ngIf="!q.reminderSentAt">
-                                    No reminder
-                                  </small>
-                                </td>
+              <!-- TOTAL -->
+              <td>{{ money(q.total) }}</td>
 
-                                <td>
-                                  <div *ngIf="q.closedAt">
-                                    <span class="x-badge x-muted">Closed</span>
-                                    <small class="x-muted">
-                                      {{
-                                        q.closureReason === 'NO_RESPONSE'
-                                          ? 'No response'
-                                          : q.closureReason === 'REJECTED'
-                                            ? 'Rejected'
-                                            : q.closureReason || '-'
-                                      }}
-                                    </small>
-                                    <small class="x-muted">
-                                      {{ q.closedAt | date:'medium' }}
-                                    </small>
-                                  </div>
-                                  <span *ngIf="!q.closedAt">-</span>
-                                </td>
+              <!-- CREATED -->
+              <td>{{ shortDate(q.createdAt) }}</td>
+
+              <!-- SENT -->
+              <td>
+                {{ q.sentAt ? shortDate(q.sentAt) : '-' }}
+              </td>
+
+              <!-- CLIENT RESPONSE -->
+              <td>
+                <span
+                  class="x-badge"
+                  [ngClass]="{
+                    'x-success': q.responseStatus === 'ACCEPTED',
+                    'x-error': q.responseStatus === 'REJECTED',
+                    'x-muted': q.responseStatus !== 'ACCEPTED'
+                      && q.responseStatus !== 'REJECTED'
+                  }">
+
+                  {{
+                    q.responseStatus === 'ACCEPTED'
+                      ? 'Accepted'
+                      : q.responseStatus === 'REJECTED'
+                        ? 'Rejected'
+                        : q.closedAt
+                          ? (
+                              q.closureReason === 'NO_RESPONSE'
+                                ? 'Closed – No Response'
+                                : 'Closed'
+                            )
+                          : 'Awaiting response'
+                  }}
+
+                </span>
+              </td>
+
+              <!-- RESPONSE DATE -->
+              <td>
+                {{ q.responseAt ? (q.responseAt | date:'medium') : '-' }}
+              </td>
+
+              <!-- REMINDER TRACKING -->
+              <td>
+
+                <div>{{ q.reminderCount || 0 }} sent</div>
+
+                <small
+                  class="x-muted"
+                  *ngIf="q.reminderSentAt">
+                  Last:
+                  {{ q.reminderSentAt | date:'mediumDate' }}
+                </small>
+
+                <small
+                  class="x-muted"
+                  *ngIf="!q.reminderSentAt">
+                  No reminder
+                </small>
+
+              </td>
+
+              <!-- CLOSURE TRACKING -->
+              <td>
+
+                <div *ngIf="q.closedAt">
+
+                  <span class="x-badge x-muted">
+                    Closed
+                  </span>
+
+                  <small class="x-muted">
+                    {{
+                      q.closureReason === 'NO_RESPONSE'
+                        ? 'No response'
+                        : q.closureReason === 'REJECTED'
+                          ? 'Rejected'
+                          : q.closureReason || '-'
+                    }}
+                  </small>
+
+                  <small class="x-muted">
+                    {{ q.closedAt | date:'mediumDate' }}
+                  </small>
+
+                </div>
+
+                <span *ngIf="!q.closedAt">-</span>
+
+              </td>
 
                                 <td>{{ getQuotationTat(q) }}</td>
                               </tr>
@@ -831,6 +1038,87 @@
           Next
         </button>
       </div>
+    </div>
+
+  </div>
+
+  <!-- CENTRED APPROVAL CONFIRMATION POPUP -->
+  <div
+    class="approval-modal-overlay"
+    *ngIf="showApprovalConfirm"
+    (click)="cancelApprovalDecision()">
+
+    <div
+      class="approval-modal-box"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="approval-modal-title"
+      (click)="$event.stopPropagation()">
+
+      <!-- POPUP ICON -->
+      <div
+        class="approval-modal-icon"
+        [class.reject-modal-icon]="pendingDecision === 'REJECTED'">
+
+        {{
+          pendingViewerSubmission
+            ? '✓'
+            : pendingDecision === 'APPROVED' ? '✓' : '!'
+        }}
+
+      </div>
+
+      <!-- POPUP HEADING -->
+      <h3 id="approval-modal-title">
+
+        <ng-container *ngIf="pendingViewerSubmission">
+          Confirm Submission
+        </ng-container>
+
+        <ng-container *ngIf="!pendingViewerSubmission">
+          Confirm {{ pendingDecision === 'APPROVED' ? 'Approval' : 'Rejection' }}
+        </ng-container>
+
+      </h3>
+
+      <!-- VIEWER CONFIRMATION MESSAGE -->
+      <p *ngIf="pendingViewerSubmission">
+        Submit this quotation request for Approver review?
+      </p>
+
+      <!-- ADMIN / APPROVER CONFIRMATION MESSAGE -->
+      <p *ngIf="!pendingViewerSubmission">
+        Are you sure you want to
+        {{ pendingDecision === 'APPROVED' ? 'approve' : 'reject' }}
+        Request #{{ pendingApprovalRequestId }}?
+      </p>
+
+      <!-- POPUP BUTTONS -->
+      <div class="approval-modal-actions">
+
+        <button
+          type="button"
+          class="approval-cancel-btn"
+          (click)="cancelApprovalDecision()">
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          class="approval-confirm-btn"
+          [class.reject-confirm-btn]="!pendingViewerSubmission && pendingDecision === 'REJECTED'"
+          (click)="confirmApprovalDecision()">
+
+          {{
+            pendingViewerSubmission
+              ? 'Submit'
+              : pendingDecision === 'APPROVED' ? 'Approve' : 'Reject'
+          }}
+
+        </button>
+
+      </div>
+
     </div>
 
   </div>

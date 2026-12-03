@@ -11,5 +11,7 @@ package com.insurance.quotation.entity.enums;
 
 public enum UserRole {
     ADMIN,
-    OPERATIONS
+    OPERATIONS,
+    APPROVER,
+    VIEWER
 }

@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, DashboardStats } from '../core/api.service';
-import { clearSession, currentRole, currentUserName } from '../core/auth';
+import { currentRole, currentUserName } from '../core/auth';
 import { GROUP_COLORS, groupLabel, shortDate } from '../core/format';
 import { startPolling } from '../core/polling';
 
@@ -120,7 +120,6 @@ export class Dashboard {
   private apply(s: DashboardStats): void {
     this.stats = s;
 
-    // Seven dashboard cards
     this.cards = [
       {
         title: 'Incoming Emails',
@@ -152,28 +151,7 @@ export class Dashboard {
         note: `${s.quotationsNotSent} not sent yet`,
         link: '/quotations',
         query: { status: 'SENT' }
-      },
-      // {
-      //   title: 'Pending Acceptance',
-      //   icon: '⏳',
-      //   value: s.pendingAcceptance,
-      //   note: 'Waiting for client response',
-      //   link: '/quotations'
-      // },
-      // {
-      //   title: 'Accepted',
-      //   icon: '✅',
-      //   value: s.quotationsAccepted,
-      //   note: 'Accepted quotations',
-      //   link: '/quotations'
-      // },
-      // {
-      //   title: 'Rejected',
-      //   icon: '❌',
-      //   value: s.quotationsRejected,
-      //   note: 'Rejected quotations',
-      //   link: '/quotations'
-      // }
+      }
     ];
 
     this.buildChart(s);
@@ -270,12 +248,12 @@ export class Dashboard {
     this.showProfileMenu = !this.showProfileMenu;
   }
 
+  // Open the common Layout logout confirmation popup.
   logout(): void {
-    if (window.confirm('Are you sure you want to logout?')) {
-      clearSession();
-      this.showProfileMenu = false;
-      this.router.navigate(['/login']);
-    }
+    this.showProfileMenu = false;
+
+    window.dispatchEvent(
+      new Event('iqas-logout-request')
+    );
   }
 }
-

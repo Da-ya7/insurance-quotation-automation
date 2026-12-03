@@ -4,18 +4,36 @@
 ========================================= */
 
 :host {
-  display: block;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 .incoming-page {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   width: 100%;
-  min-height: 100vh;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
   padding: 28px 30px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
   background: #f4f7fb;
   font-family: Arial, Helvetica, sans-serif;
   color: #172033;
@@ -25,6 +43,7 @@
 
 .top-header {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 14px;
   margin-bottom: 26px;
@@ -76,10 +95,17 @@
   line-height: 1.5;
 }
 
+/* ERROR MESSAGE */
+
+.x-banner {
+  flex: 0 0 auto;
+}
+
 /* SUMMARY CARDS */
 
 .summary-section {
   display: grid;
+  flex: 0 0 auto;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
   margin-bottom: 25px;
@@ -155,28 +181,37 @@
 
 .email-container {
   display: grid;
+  flex: 1 1 0;
   grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
   align-items: stretch;
   width: 100%;
   min-width: 0;
-  min-height: 650px;
+  min-height: 400px;
+  overflow: hidden;
   background: #ffffff;
   border: 1px solid #edf0f4;
   border-radius: 14px;
-  overflow: hidden;
   box-shadow: 0 3px 16px rgba(16, 24, 40, 0.045);
 }
 
 /* LEFT EMAIL LIST */
 
 .email-list {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
   background: #ffffff;
   border-right: 1px solid #e8ecf2;
 }
 
 .list-header {
   display: flex;
+  flex: 0 0 auto;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -227,6 +262,7 @@
 
 .search-box {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 9px;
   height: 42px;
@@ -270,6 +306,7 @@
 
 .filter-selects {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 8px;
   padding: 0 18px 15px;
@@ -300,6 +337,7 @@
 .email-item {
   position: relative;
   display: flex;
+  flex: 0 0 auto;
   align-items: flex-start;
   gap: 12px;
   min-width: 0;
@@ -429,7 +467,12 @@
 
 .email-preview {
   min-width: 0;
+  min-height: 0;
   padding: 28px 30px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
   background: #ffffff;
 }
 
@@ -575,6 +618,7 @@
 
 .pagination {
   display: flex;
+  flex: 0 0 auto;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -616,6 +660,7 @@
 /* EMPTY STATES */
 
 .empty-emails {
+  flex: 0 0 auto;
   padding: 30px 18px;
   text-align: center;
   color: #8992a3;
@@ -676,15 +721,20 @@
   }
 
   .email-container {
+    flex: 0 0 auto;
     grid-template-columns: minmax(0, 1fr);
+    min-height: 650px;
+    overflow: visible;
   }
 
   .email-list {
+    min-height: 400px;
     border-right: none;
     border-bottom: 1px solid #e8ecf2;
   }
 
   .email-preview {
+    min-height: 300px;
     padding: 25px;
   }
 
@@ -697,7 +747,8 @@
 
 @media (max-width: 600px) {
   .incoming-page {
-    min-height: 100vh;
+    height: 100%;
+    min-height: 0;
     padding: 15px;
   }
 
