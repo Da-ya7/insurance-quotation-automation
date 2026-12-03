@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.insurance.quotation.entity.Client;
 import com.insurance.quotation.entity.Quotation;
@@ -27,193 +29,106 @@ public class QuotationReminderService {
     private static final Logger log =
             LoggerFactory.getLogger(QuotationReminderService.class);
 
+    private static final int NO_ACTION = 0;
+    private static final int REMINDER_SENT = 1;
+    private static final int QUOTATION_CLOSED = 2;
+
     private final QuotationRepository quotationRepository;
     private final OutboundMailer outboundMailer;
+    private final TransactionTemplate transactionTemplate;
 
     private final int reminderAfterMinutes;
-    private final int closeAfterReminderMinutes;
+    private final int responseDeadlineMinutes;
 
     public QuotationReminderService(
             QuotationRepository quotationRepository,
             OutboundMailer outboundMailer,
+            PlatformTransactionManager transactionManager,
             @Value("${quotation.response.reminder-after-minutes:5}")
             int reminderAfterMinutes,
-            @Value("${quotation.response.close-after-reminder-minutes:5}")
-            int closeAfterReminderMinutes) {
+            @Value("${quotation.response.response-deadline-minutes:10}")
+            int responseDeadlineMinutes) {
 
-        if (reminderAfterDays < 1 || closeAfterReminderDays < 1) {
+        if (reminderAfterMinutes < 1) {
             throw new IllegalArgumentException(
-                    "Quotation response periods must both be at least 1 day."
+                    "Quotation reminder delay must be at least 1 minute."
             );
         }
 
-        if (reminderAfterDays < 1 || closeAfterReminderDays < 1) {
+        if (responseDeadlineMinutes < 1) {
             throw new IllegalArgumentException(
-                    "Quotation response periods must both be at least 1 day."
+                    "Quotation response deadline must be at least 1 minute."
+            );
+        }
+
+        if (reminderAfterMinutes >= responseDeadlineMinutes) {
+            throw new IllegalArgumentException(
+                    "Reminder delay must be shorter than response deadline."
             );
         }
 
         this.quotationRepository = quotationRepository;
         this.outboundMailer = outboundMailer;
+        this.transactionTemplate =
+                new TransactionTemplate(transactionManager);
+
         this.reminderAfterMinutes = reminderAfterMinutes;
-        this.closeAfterReminderMinutes = closeAfterReminderMinutes;
+        this.responseDeadlineMinutes = responseDeadlineMinutes;
 
         log.info(
-                "QUOTATION REMINDER CONFIGURATION: "
+                "QUOTATION RESPONSE CONFIGURATION: "
                         + "reminderAfterMinutes={}, "
-                        + "closeAfterReminderMinutes={}",
+                        + "responseDeadlineMinutes={}",
                 this.reminderAfterMinutes,
-                this.closeAfterReminderMinutes
+                this.responseDeadlineMinutes
         );
-
-        if (this.reminderAfterMinutes < 1
-                || this.closeAfterReminderMinutes < 1) {
-            throw new IllegalArgumentException(
-                    "Quotation reminder and closure delays must be at least 1 minute."
-            );
-        }
     }
 
     @Scheduled(
             fixedDelayString =
-                    "${quotation.response.scheduler-delay-ms:1000}"
+                    "${quotation.response.scheduler-delay-ms:10000}"
     )
     public void processPendingQuotations() {
 
-        log.info("Starting quotation response reminder processing");
+        log.info("Starting quotation response processing");
 
-        // Only successfully sent quotations with a PDF,
-        // awaiting a response and not already closed.
         List<Quotation> pendingQuotations =
                 quotationRepository.findEligibleForResponseReminder(
                         "PENDING"
                 );
 
         log.info(
-                "Pending quotations found: {}",
+                "Found {} quotations eligible for response processing",
                 pendingQuotations.size()
         );
 
         int remindersSent = 0;
         int quotationsClosed = 0;
 
-        for (Quotation quotation : pendingQuotations) {
+        for (Quotation candidate : pendingQuotations) {
 
             try {
 
-                if (!"SENT".equalsIgnoreCase(quotation.getStatus())) {
+                Integer result = transactionTemplate.execute(
+                        transactionStatus ->
+                                processLockedQuotation(candidate.getId())
+                );
+
+                if (result == null) {
                     continue;
                 }
 
-                if (!"PENDING".equalsIgnoreCase(
-                        quotation.getResponseStatus())) {
-                    continue;
-                }
-
-                if (quotation.getClosedAt() != null
-                        || quotation.getSentAt() == null
-                        || quotation.getPdfPath() == null
-                        || quotation.getPdfPath().isBlank()) {
-                    continue;
-                }
-
-                Integer reminderCount =
-                        quotation.getReminderCount() != null
-                                ? quotation.getReminderCount()
-                                : 0;
-
-                // STEP 1:
-                // Send reminder exactly 5 minutes after original quotation email.
-                if (reminderCount == 0) {
-
-                    LocalDateTime reminderDueAt =
-                            quotation.getSentAt()
-                                    .plusMinutes(reminderAfterMinutes);
-
-                    LocalDateTime now = LocalDateTime.now();
-
-                    log.info(
-                            "Quotation {}: original email sent at {}, "
-                                    + "reminder due at {}, current time {}",
-                            quotation.getQuotationNumber(),
-                            quotation.getSentAt(),
-                            reminderDueAt,
-                            now
-                    );
-
-                    if (!now.isBefore(reminderDueAt)) {
-
-                        boolean sent =
-                                sendReminderEmail(quotation);
-
-                        if (sent) {
-
-                            quotation.setReminderSentAt(
-                                    LocalDateTime.now());
-
-                            quotation.setReminderCount(1);
-
-                            quotationRepository.save(quotation);
-
-                            remindersSent++;
-
-                            log.info(
-                                    "Reminder successfully sent for quotation {} "
-                                            + "at {}",
-                                    quotation.getQuotationNumber(),
-                                    quotation.getReminderSentAt()
-                            );
-                        }
-                    }
-
-                    // Never close in the same processing step as reminder.
-                    continue;
-                }
-
-                if (quotation.getReminderSentAt() != null) {
-
-                    LocalDateTime closureDueAt =
-                            quotation.getReminderSentAt()
-                                    .plusMinutes(closeAfterReminderMinutes);
-
-                    LocalDateTime now = LocalDateTime.now();
-
-                    log.info(
-                            "Quotation {}: reminder sent at {}, "
-                                    + "closure due at {}, current time {}",
-                            quotation.getQuotationNumber(),
-                            quotation.getReminderSentAt(),
-                            closureDueAt,
-                            now
-                    );
-
-                    if (!now.isBefore(closureDueAt)
-                            && "PENDING".equalsIgnoreCase(
-                                    quotation.getResponseStatus())
-                            && quotation.getClosedAt() == null) {
-
-                        quotation.setClosedAt(now);
-                        quotation.setClosureReason("NO_RESPONSE");
-
-                        quotationRepository.save(quotation);
-
-                        quotationClosedEmail(quotation);
-
-                        quotationsClosed++;
-
-                        log.info(
-                                "Quotation {} closed due to no response at {}",
-                                quotation.getQuotationNumber(),
-                                now
-                        );
-                    }
+                if (result == REMINDER_SENT) {
+                    remindersSent++;
+                } else if (result == QUOTATION_CLOSED) {
+                    quotationsClosed++;
                 }
 
             } catch (RuntimeException e) {
 
                 log.error(
-                        "Failed to process response reminder for quotation {}",
-                        quotation.getQuotationNumber(),
+                        "Failed to process response for quotation ID {}",
+                        candidate.getId(),
                         e
                 );
             }
@@ -225,6 +140,124 @@ public class QuotationReminderService {
                 remindersSent,
                 quotationsClosed
         );
+    }
+
+    private int processLockedQuotation(Long quotationId) {
+
+        Quotation quotation =
+                quotationRepository.findPendingQuotationForUpdate(
+                        quotationId
+                ).orElse(null);
+
+        if (quotation == null) {
+            return NO_ACTION;
+        }
+
+        if (!"SENT".equalsIgnoreCase(quotation.getStatus())
+                || !"PENDING".equalsIgnoreCase(
+                        quotation.getResponseStatus())
+                || quotation.getClosedAt() != null
+                || quotation.getSentAt() == null
+                || quotation.getPdfPath() == null
+                || quotation.getPdfPath().isBlank()) {
+
+            log.debug(
+                    "Quotation {} skipped because it does not meet "
+                            + "the pending response conditions",
+                    quotationId
+            );
+
+            return NO_ACTION;
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime sentAt = quotation.getSentAt();
+
+        // Calculate automatic closure from the original sent timestamp.
+        LocalDateTime closureDueAt =
+                sentAt.plusMinutes(responseDeadlineMinutes);
+
+        log.info(
+                "DEADLINE DEBUG: quotationId={}, quotationNumber={}, "
+                        + "sentAt={}, now={}, responseDeadlineMinutes={}, "
+                        + "closureDueAt={}, shouldClose={}",
+                quotationId,
+                quotation.getQuotationNumber(),
+                sentAt,
+                now,
+                responseDeadlineMinutes,
+                closureDueAt,
+                !now.isBefore(closureDueAt)
+        );
+
+        // STEP 1: Close unanswered quotations after 10 minutes.
+        if (!now.isBefore(closureDueAt)) {
+
+            quotation.setClosedAt(now);
+            quotation.setClosureReason("NO_RESPONSE");
+
+            // Keep responseStatus as PENDING.
+            quotationRepository.save(quotation);
+
+            quotationClosedEmail(quotation);
+
+            log.info(
+                    "Quotation {} closed due to no response. "
+                            + "Sent at: {}, deadline: {}, closed at: {}",
+                    quotation.getQuotationNumber(),
+                    sentAt,
+                    closureDueAt,
+                    now
+            );
+
+            return QUOTATION_CLOSED;
+        }
+
+        // STEP 2: Send one reminder after 5 minutes.
+        Integer reminderCount =
+                quotation.getReminderCount() != null
+                        ? quotation.getReminderCount()
+                        : 0;
+
+        if (reminderCount == 0) {
+
+            LocalDateTime reminderDueAt =
+                    sentAt.plusMinutes(reminderAfterMinutes);
+
+            log.info(
+                    "REMINDER DEBUG: quotationId={}, sentAt={}, "
+                            + "reminderAfterMinutes={}, reminderDueAt={}, "
+                            + "shouldSendReminder={}",
+                    quotationId,
+                    sentAt,
+                    reminderAfterMinutes,
+                    reminderDueAt,
+                    !now.isBefore(reminderDueAt)
+            );
+
+            if (!now.isBefore(reminderDueAt)) {
+
+                boolean sent = sendReminderEmail(quotation);
+
+                if (sent) {
+
+                    quotation.setReminderSentAt(now);
+                    quotation.setReminderCount(1);
+
+                    quotationRepository.save(quotation);
+
+                    log.info(
+                            "Reminder sent for quotation {} at {}",
+                            quotation.getQuotationNumber(),
+                            now
+                    );
+
+                    return REMINDER_SENT;
+                }
+            }
+        }
+
+        return NO_ACTION;
     }
 
     private boolean sendReminderEmail(Quotation quotation) {
@@ -268,11 +301,7 @@ public class QuotationReminderService {
 
         try {
 
-            outboundMailer.sendPlain(
-                    email,
-                    subject,
-                    body
-            );
+            outboundMailer.sendPlain(email, subject, body);
 
             return true;
 
@@ -309,8 +338,9 @@ public class QuotationReminderService {
 
         String body =
                 "Dear Customer,\n\n"
-                        + "We have not received a response to the "
-                        + "quotation sent to you, despite our reminder.\n\n"
+                        + "We have not received your response within "
+                        + responseDeadlineMinutes
+                        + " minutes from the date the quotation was sent.\n\n"
                         + "Quotation Number: "
                         + quotation.getQuotationNumber()
                         + "\n\n"
@@ -323,11 +353,7 @@ public class QuotationReminderService {
 
         try {
 
-            outboundMailer.sendPlain(
-                    email,
-                    subject,
-                    body
-            );
+            outboundMailer.sendPlain(email, subject, body);
 
         } catch (RuntimeException e) {
 

@@ -617,7 +617,7 @@ label {
   visibility: visible;
   opacity: 1;
 }
-
+         
 .cf-card .cf-section-title + .cf-grid .cf-input {
   display: block !important;
   visibility: visible;
@@ -1779,6 +1779,7 @@ label {
     padding: 10px;
   }
 }
+
 /* Keep the currently opened searchable dropdown above nearby fields */
 .cf-grid > label:has(.cf-custom-dropdown:focus-within),
 .cf-grid > label:has(.cf-custom-dropdown .cf-dropdown-panel) {
@@ -1801,13 +1802,6 @@ label {
   position: relative;
   z-index: 1;
 }
-
-
-
-
-
-
-
 
 /* =========================================================
    PROFESSIONAL APPLICATION COMPLETION SCREEN
@@ -1869,17 +1863,6 @@ label {
 
 .cf-completion-header h2 {
   margin: 0 0 10px;
-  color: #17365d;
-  font-size: 25px;
-  font-weight: 750;
-  line-height: 1.35;
-}
-
-.cf-completion-header p {
-  max-width: 480px;
-  margin: 0;
-  color: #64748b;
-  font-size: 13px;
   line-height: 1.7;
 }
 
@@ -2099,12 +2082,6 @@ label {
   }
 }
 
-
-
-
-/* 
-
-
 /* =========================================================
    COMPACT APPLICATION SUCCESS SCREEN - REDUCE SCROLLING
 ========================================================= */
@@ -2267,15 +2244,7 @@ label {
   .cf-completion-detail {
     padding: 9px 2px;
   }
-} */
-
-
-
-
-
-
-
-
+}
 
 /* =========================================================
    EXTRA COMPACT SUCCESS CONFIRMATION
@@ -2443,16 +2412,10 @@ label {
   }
 }
 
-
-
-
-
-
 /* =========================================================
    FINAL FIX - FIT COMPLETION SCREEN INTO ONE VIEWPORT
    Applies only after successful quotation submission
 ========================================================= */
-
 
 /* =========================================================
    FINAL FIX - FIT COMPLETION SCREEN INTO ONE VIEWPORT

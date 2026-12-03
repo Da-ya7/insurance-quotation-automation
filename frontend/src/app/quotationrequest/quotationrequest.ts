@@ -5,12 +5,14 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, of } from 'rxjs';
+
 import {
   ApiService,
   RequestDetailDto,
   RequestDto,
   RequestSummary
 } from '../core/api.service';
+
 import {
   avatarColor,
   groupClass,
@@ -23,6 +25,7 @@ import {
   simpleStatusClass,
   statusLabel
 } from '../core/format';
+
 import { errorMessage } from '../core/http-error';
 import { goBackOrHome } from '../core/nav';
 import { startPolling } from '../core/polling';
@@ -41,6 +44,10 @@ export class Quotationrequest {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private location = inject(Location);
+
+  // Demo timing: reminder after 5 minutes; auto-close after 10 minutes.
+  private readonly responseDeadlineMinutes = 10;
+  private readonly reminderAfterMinutes = 5;
 
   readonly initials = initials;
   readonly avatarColor = avatarColor;
@@ -79,6 +86,9 @@ export class Quotationrequest {
 
   selectedId: number | null = null;
 
+  // Automatically scroll to the selected client's detail section.
+  private shouldScrollToDetails = false;
+
   loading = true;
   errorMessage = '';
   lastUpdated: Date | null = null;
@@ -86,7 +96,9 @@ export class Quotationrequest {
   private poller = startPolling(
     () => forkJoin({
       list: this.api.requests(this.status, this.group),
+
       summary: this.api.requestSummary(),
+
       detail: this.selectedId !== null
         ? this.api.request(this.selectedId).pipe(
             catchError(err => {
@@ -94,6 +106,7 @@ export class Quotationrequest {
                 err,
                 'Could not load request details.'
               );
+
               return of(null);
             })
           )
@@ -101,6 +114,7 @@ export class Quotationrequest {
     }),
 
     ({ list, summary, detail }) => {
+
       this.requests = list;
       this.summary = summary;
 
@@ -114,9 +128,29 @@ export class Quotationrequest {
       }
 
       this.adjustPage();
+
       this.loading = false;
       this.errorMessage = '';
       this.lastUpdated = new Date();
+
+      // Scroll only after the selected client's details are loaded.
+      if (
+        this.shouldScrollToDetails &&
+        this.selectedId !== null &&
+        detail
+      ) {
+        this.shouldScrollToDetails = false;
+
+        this.cdr.detectChanges();
+
+        setTimeout(() => {
+          document.getElementById('request-detail')
+            ?.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start'
+            });
+        }, 0);
+      }
 
       this.cdr.markForCheck();
     },
@@ -129,6 +163,7 @@ export class Quotationrequest {
   );
 
   constructor() {
+
     this.route.queryParamMap
       .pipe(takeUntilDestroyed())
       .subscribe(params => {
@@ -161,6 +196,8 @@ export class Quotationrequest {
         if (id !== this.selectedId) {
           this.detail = null;
           this.detailError = '';
+
+          this.shouldScrollToDetails = id !== null;
         }
 
         this.group = g;
@@ -170,13 +207,6 @@ export class Quotationrequest {
 
         if (changed) {
           this.poller.refresh();
-
-          if (id !== null) {
-            setTimeout(() => {
-              document.getElementById('request-detail')
-                ?.scrollIntoView({ behavior: 'smooth' });
-            }, 300);
-          }
         }
       });
   }
@@ -190,17 +220,17 @@ export class Quotationrequest {
     const responseStatus =
       (request.responseStatus ?? '').trim().toUpperCase();
 
-    // Client acceptance takes priority over closure.
-    if (responseStatus === 'ACCEPTED') {
+    if (
+      responseStatus === 'ACCEPTED' ||
+      responseStatus === 'ACCEPTED_BEFORE_DEADLINE'
+    ) {
       return 'ACCEPTED';
     }
 
-    // Client rejection takes priority over closure.
     if (responseStatus === 'REJECTED') {
       return 'REJECTED';
     }
 
-    // A quotation closed without a client response.
     if (
       request.closedAt &&
       (request.closureReason ?? '').toUpperCase() === 'NO_RESPONSE'
@@ -208,7 +238,6 @@ export class Quotationrequest {
       return 'CLOSED';
     }
 
-    // Read the additional quotation fields returned by the backend.
     const quotation = request as RequestDto & {
       quotationStatus?: string | null;
       quotationSentAt?: string | null;
@@ -218,19 +247,489 @@ export class Quotationrequest {
     const quotationStatus =
       (quotation.quotationStatus ?? '').trim().toUpperCase();
 
-    // A quotation must have been sent successfully,
-    // have a sent timestamp, and have a generated PDF.
     const quotationWasSent =
       quotationStatus === 'SENT' &&
       !!quotation.quotationSentAt &&
-      quotation.quotationPdfAvailable === true;
+      quotation.quotationPdfAvailable !== false;
 
     if (!quotationWasSent) {
       return 'NOT_SENT';
     }
 
-    // Sent quotation, waiting for the client's response.
     return 'PENDING';
+  }
+
+  // =========================================================
+  // DISPLAY STATUS
+  // =========================================================
+
+  getResponseDisplayStatus(request: RequestDto): string {
+
+    const status = this.getResponseStatus(request);
+
+    if (status !== 'ACCEPTED') {
+      return status;
+    }
+
+    const sentAt = this.getRequestSentAt(request);
+    const responseAt = request.responseAt;
+
+    if (!sentAt || !responseAt) {
+      return 'ACCEPTED';
+    }
+
+    const sentTime = new Date(sentAt).getTime();
+    const responseTime = new Date(responseAt).getTime();
+
+    if (
+      !Number.isFinite(sentTime) ||
+      !Number.isFinite(responseTime)
+    ) {
+      return 'ACCEPTED';
+    }
+
+    const deadlineTime =
+      sentTime + this.responseDeadlineMinutes * 60 * 1000;
+
+    return responseTime <= deadlineTime
+      ? 'ACCEPTED_BEFORE_DEADLINE'
+      : 'ACCEPTED';
+  }
+
+  getResponseDisplayLabel(request: RequestDto): string {
+
+    const status = this.getResponseDisplayStatus(request);
+
+    switch (status) {
+      case 'ACCEPTED_BEFORE_DEADLINE':
+        return 'Accepted Before Deadline';
+
+      case 'ACCEPTED':
+        return 'Accepted';
+
+      case 'REJECTED':
+        return 'Rejected';
+
+      case 'CLOSED':
+        return 'Closed - No Response';
+
+      case 'NOT_SENT':
+        return 'Not sent';
+
+      default:
+        return 'Pending';
+    }
+  }
+
+  // =========================================================
+  // SENT DATE AND TIME
+  // =========================================================
+
+  getRequestSentAt(request: RequestDto): string | null {
+
+    const quotation = request as RequestDto & {
+      quotationSentAt?: string | null;
+    };
+
+    return quotation.quotationSentAt ?? null;
+  }
+
+  // =========================================================
+  // RESPONSE AND CLOSURE DATE/TIME
+  // =========================================================
+
+  getRequestEndAt(request: RequestDto): string | null {
+
+    if (request.responseAt) {
+      return request.responseAt;
+    }
+
+    if (request.closedAt) {
+      return request.closedAt;
+    }
+
+    return null;
+  }
+
+  // =========================================================
+  // DURATION FORMAT
+  // =========================================================
+
+  formatDuration(
+    startAt: string | null,
+    endAt: string | Date | null = null
+  ): string {
+
+    if (!startAt) {
+      return '-';
+    }
+
+    const start = new Date(startAt).getTime();
+
+    const end = endAt
+      ? new Date(endAt).getTime()
+      : Date.now();
+
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      end < start
+    ) {
+      return '-';
+    }
+
+    const totalMinutes = Math.floor(
+      (end - start) / (1000 * 60)
+    );
+
+    const days = Math.floor(totalMinutes / (24 * 60));
+
+    const remainingHours = Math.floor(
+      (totalMinutes % (24 * 60)) / 60
+    );
+
+    const remainingMinutes = totalMinutes % 60;
+
+    if (days > 0) {
+      return `${days}d ${remainingHours}h`;
+    }
+
+    if (remainingHours > 0) {
+      return `${remainingHours}h ${remainingMinutes}m`;
+    }
+
+    return `${remainingMinutes}m`;
+  }
+
+  // =========================================================
+  // REQUEST TAT
+  // =========================================================
+
+  getRequestTat(request: RequestDto): string {
+
+    const sentAt = this.getRequestSentAt(request);
+
+    if (!sentAt) {
+      return '-';
+    }
+
+    return this.formatDuration(
+      sentAt,
+      this.getRequestEndAt(request)
+    );
+  }
+
+  // =========================================================
+  // QUOTATION HISTORY TAT
+  // =========================================================
+
+  getQuotationTat(quotation: {
+    sentAt: string | null;
+    responseAt: string | null;
+    closedAt: string | null;
+  }): string {
+
+    if (!quotation.sentAt) {
+      return '-';
+    }
+
+    const endAt =
+      quotation.responseAt ||
+      quotation.closedAt ||
+      null;
+
+    return this.formatDuration(
+      quotation.sentAt,
+      endAt
+    );
+  }
+
+  // =========================================================
+  // QUOTATION TRACKING TIMELINE
+  // =========================================================
+
+  getTrackingQuotation(
+    detail: RequestDetailDto
+  ): RequestDetailDto['quotations'][number] | null {
+
+    const quotations = detail?.quotations ?? [];
+
+    const sentQuotations = quotations
+      .filter(q => !!q.sentAt)
+      .sort((a, b) => {
+
+        if (b.versionNo !== a.versionNo) {
+          return b.versionNo - a.versionNo;
+        }
+
+        return new Date(b.sentAt!).getTime() -
+               new Date(a.sentAt!).getTime();
+      });
+
+    return sentQuotations[0] ?? null;
+  }
+
+  getTrackingReminderDueAt(
+    quotation: RequestDetailDto['quotations'][number]
+  ): Date | null {
+
+    if (!quotation.sentAt) {
+      return null;
+    }
+
+    const sentTime = new Date(quotation.sentAt).getTime();
+
+    if (!Number.isFinite(sentTime)) {
+      return null;
+    }
+
+    return new Date(
+      sentTime + this.reminderAfterMinutes * 60 * 1000
+    );
+  }
+
+  getTrackingDeadlineAt(
+    quotation: RequestDetailDto['quotations'][number]
+  ): Date | null {
+
+    if (!quotation.sentAt) {
+      return null;
+    }
+
+    const sentTime = new Date(quotation.sentAt).getTime();
+
+    if (!Number.isFinite(sentTime)) {
+      return null;
+    }
+
+    return new Date(
+      sentTime + this.responseDeadlineMinutes * 60 * 1000
+    );
+  }
+
+  // =========================================================
+  // CHECK WHETHER REMINDER WAS SENT BEFORE CLIENT RESPONSE
+  // =========================================================
+
+  wasReminderSentBeforeResponse(
+    quotation: RequestDetailDto['quotations'][number]
+  ): boolean {
+
+    if (!quotation.reminderSentAt) {
+      return false;
+    }
+
+    const reminderTime =
+      new Date(quotation.reminderSentAt).getTime();
+
+    if (!Number.isFinite(reminderTime)) {
+      return false;
+    }
+
+    if (!quotation.responseAt) {
+      return true;
+    }
+
+    const responseTime =
+      new Date(quotation.responseAt).getTime();
+
+    if (!Number.isFinite(responseTime)) {
+      return false;
+    }
+
+    return reminderTime <= responseTime;
+  }
+
+  // =========================================================
+  // CLIENT RESPONSE STAGE
+  // =========================================================
+
+  getClientResponseStageIndex(
+    quotation: RequestDetailDto['quotations'][number]
+  ): number {
+
+    const responseStatus =
+      (quotation.responseStatus ?? '').trim().toUpperCase();
+
+    const hasResponded =
+      responseStatus === 'ACCEPTED' ||
+      responseStatus === 'ACCEPTED_BEFORE_DEADLINE' ||
+      responseStatus === 'REJECTED';
+
+    if (!hasResponded) {
+      return -1;
+    }
+
+    if (this.wasReminderSentBeforeResponse(quotation)) {
+      return 2;
+    }
+
+    // Client responded before the reminder.
+    return 1;
+  }
+
+  // =========================================================
+  // TRACKING STAGE INDEX
+  // =========================================================
+
+  getTrackingStageIndex(
+    quotation: RequestDetailDto['quotations'][number]
+  ): number {
+
+    const responseStatus =
+      (quotation.responseStatus ?? '').trim().toUpperCase();
+
+    const hasResponded =
+      responseStatus === 'ACCEPTED' ||
+      responseStatus === 'ACCEPTED_BEFORE_DEADLINE' ||
+      responseStatus === 'REJECTED';
+
+    if (hasResponded) {
+      return this.getClientResponseStageIndex(quotation);
+    }
+
+    if (
+      quotation.closedAt &&
+      (quotation.closureReason ?? '').toUpperCase() === 'NO_RESPONSE'
+    ) {
+      return 4;
+    }
+
+    if (!quotation.sentAt) {
+      return 0;
+    }
+
+    const sentTime = new Date(quotation.sentAt).getTime();
+
+    if (!Number.isFinite(sentTime)) {
+      return 0;
+    }
+
+    const elapsed = Math.max(0, Date.now() - sentTime);
+
+    const reminderDueAfter =
+      this.reminderAfterMinutes * 60 * 1000;
+
+    const deadlineDueAfter =
+      this.responseDeadlineMinutes * 60 * 1000;
+
+    if (elapsed < reminderDueAfter) {
+      return elapsed === 0 ? 0 : 1;
+    }
+
+    if (elapsed < deadlineDueAfter) {
+      return quotation.reminderSentAt ? 3 : 2;
+    }
+
+    return 3;
+  }
+
+  // =========================================================
+  // SHOW TIMELINE STAGES
+  // =========================================================
+
+  shouldShowTrackingStage(
+    quotation: RequestDetailDto['quotations'][number],
+    stageIndex: number
+  ): boolean {
+
+    const responseStatus =
+      (quotation.responseStatus ?? '').trim().toUpperCase();
+
+    const hasResponded =
+      responseStatus === 'ACCEPTED' ||
+      responseStatus === 'ACCEPTED_BEFORE_DEADLINE' ||
+      responseStatus === 'REJECTED';
+
+    if (!hasResponded) {
+      return true;
+    }
+
+    const responseStage =
+      this.getClientResponseStageIndex(quotation);
+
+    return responseStage >= 0 && stageIndex <= responseStage;
+  }
+
+  // =========================================================
+  // TRACKING OUTCOME
+  // =========================================================
+
+  getTrackingOutcome(
+    quotation: RequestDetailDto['quotations'][number]
+  ): string {
+
+    const responseStatus =
+      (quotation.responseStatus ?? '').trim().toUpperCase();
+
+    if (
+      responseStatus === 'ACCEPTED' ||
+      responseStatus === 'ACCEPTED_BEFORE_DEADLINE'
+    ) {
+      return 'ACCEPTED';
+    }
+
+    if (responseStatus === 'REJECTED') {
+      return 'REJECTED';
+    }
+
+    if (
+      quotation.closedAt &&
+      (quotation.closureReason ?? '').toUpperCase() === 'NO_RESPONSE'
+    ) {
+      return 'CLOSED';
+    }
+
+    const deadline = this.getTrackingDeadlineAt(quotation);
+
+    if (deadline && Date.now() >= deadline.getTime()) {
+      return 'DEADLINE_REACHED';
+    }
+
+    return 'PENDING';
+  }
+
+  // =========================================================
+  // TRACKING NEXT ACTION
+  // =========================================================
+
+  getTrackingNextAction(
+    quotation: RequestDetailDto['quotations'][number]
+  ): string {
+
+    const outcome = this.getTrackingOutcome(quotation);
+
+    if (outcome === 'ACCEPTED') {
+      return 'Client accepted the quotation. No further reminders will be sent.';
+    }
+
+    if (outcome === 'REJECTED') {
+      return 'Client rejected the quotation. No further reminders will be sent.';
+    }
+
+    if (outcome === 'CLOSED') {
+      return 'Request automatically closed because the client did not respond.';
+    }
+
+    if (outcome === 'DEADLINE_REACHED') {
+      return 'Response deadline reached. Waiting for backend automatic closure.';
+    }
+
+    const stage = this.getTrackingStageIndex(quotation);
+
+    if (stage === 0) {
+      return 'Wait for the client response. A reminder is scheduled after 5 minutes.';
+    }
+
+    if (stage === 1) {
+      return 'Continue waiting for the client response.';
+    }
+
+    if (stage === 2) {
+      return 'Reminder is due. The system will send it automatically if no response is received.';
+    }
+
+    return 'Final waiting period. Automatic closure is due 10 minutes after the quotation was sent.';
   }
 
   // =========================================================
@@ -262,6 +761,7 @@ export class Quotationrequest {
   // =========================================================
 
   get responseLabel(): string {
+
     switch (this.responseFilter) {
       case 'ACCEPTED':
         return 'Accepted';
@@ -387,7 +887,6 @@ export class Quotationrequest {
 
     if (pages === 0) {
       this.currentPage = 0;
-
     } else if (this.currentPage >= pages) {
       this.currentPage = pages - 1;
     }
@@ -414,7 +913,8 @@ export class Quotationrequest {
 
     this.navigateQuery({
       group: this.group || null,
-      status: this.status || null
+      status: this.status || null,
+      response: null
     });
   }
 
