@@ -1,5 +1,11 @@
 
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  signal,
+  HostListener
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -46,6 +52,7 @@ const SEARCHABLE_COUNTRY_FIELDS = [
   'passportCountry',
   'passportIssuingCountry',
   'originCountry',
+  'departureCountry',
   'destinationCountry'
 ] as const;
 
@@ -73,9 +80,38 @@ export class ClientForm {
   countries = signal<PublicCountry[]>([]);
   idTypes = signal<PublicIdentityType[]>([]);
 
+  // Searchable dropdown state
   countrySearch: Record<string, string> = {};
   identityTypeSearch = '';
   openDropdown: string | null = null;
+
+  // Keyboard navigation state
+  activeCountryIndex: Record<string, number> = {};
+  activeIdentityTypeIndex = 0;
+
+  // ------------------------------------------------------------
+  // Automatically close searchable dropdowns on outside click
+  // ------------------------------------------------------------
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    const target = event.target;
+
+    if (!(target instanceof Element)) {
+      return;
+    }
+
+    const clickedInsideDropdown =
+      target.closest('.cf-custom-dropdown');
+
+    if (clickedInsideDropdown) {
+      return;
+    }
+
+    if (this.openDropdown !== null) {
+      this.openDropdown = null;
+    }
+  }
 
   matchingClients = signal<ClientChoice[]>([]);
 
@@ -346,10 +382,6 @@ export class ClientForm {
     }
   }
 
-  /**
-   * Reset form for a new customer.
-   * Preserve only the verified mobile number.
-   */
   private resetForNewCustomer() {
     const verifiedPhone = this.a.phone;
 
@@ -384,6 +416,9 @@ export class ClientForm {
     this.countrySearch = {};
     this.identityTypeSearch = '';
     this.openDropdown = null;
+
+    this.activeCountryIndex = {};
+    this.activeIdentityTypeIndex = 0;
   }
 
   onNewPhoneChange() {
@@ -469,7 +504,6 @@ export class ClientForm {
       next: form => {
         this.form.set(form);
 
-        // Temporary diagnostics to verify configured API fields.
         console.log('========== FORM API DEBUG ==========');
         console.log('Insurance type:', code);
         console.log('Complete form response:', form);
@@ -653,11 +687,37 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Custom searchable country dropdown
+  // Custom searchable country dropdown with keyboard navigation
   // ------------------------------------------------------------
+
+  private focusDropdownSearch(inputId: string): void {
+    setTimeout(() => {
+      const searchInput =
+        document.getElementById(inputId) as HTMLInputElement | null;
+
+      if (searchInput) {
+        searchInput.focus();
+        searchInput.select();
+      }
+    }, 0);
+  }
+
+  private scrollActiveOptionIntoView(): void {
+    setTimeout(() => {
+      const activeOption = document.querySelector(
+        '.cf-dropdown-option-active'
+      ) as HTMLElement | null;
+
+      activeOption?.scrollIntoView({
+        block: 'nearest',
+        behavior: 'auto'
+      });
+    }, 0);
+  }
 
   setCountrySearch(fieldName: string, value: string): void {
     this.countrySearch[fieldName] = value ?? '';
+    this.activeCountryIndex[fieldName] = 0;
   }
 
   getCountrySearch(fieldName: string): string {
@@ -674,6 +734,9 @@ export class ClientForm {
 
     this.openDropdown = dropdownId;
     this.countrySearch[fieldName] = '';
+    this.activeCountryIndex[fieldName] = 0;
+
+    this.focusDropdownSearch(`country-search-${fieldName}`);
   }
 
   isCountryDropdownOpen(fieldName: string): boolean {
@@ -708,7 +771,89 @@ export class ClientForm {
     fieldName: string,
     value: string
   ): void {
-    this.countrySearch[fieldName] = value ?? '';
+    this.setCountrySearch(fieldName, value);
+  }
+
+  isCountryOptionActive(
+    fieldName: string,
+    index: number
+  ): boolean {
+    return (this.activeCountryIndex[fieldName] ?? 0) === index;
+  }
+
+  onCountryDropdownKeydown(
+    event: KeyboardEvent,
+    fieldName: string
+  ): void {
+    const countries = this.filteredCountries(fieldName);
+
+    const isArrowDown =
+      event.key === 'ArrowDown' ||
+      event.key === 'Down' ||
+      event.code === 'ArrowDown' ||
+      event.keyCode === 40;
+
+    const isArrowUp =
+      event.key === 'ArrowUp' ||
+      event.key === 'Up' ||
+      event.code === 'ArrowUp' ||
+      event.keyCode === 38;
+
+    if (isArrowDown) {
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (!countries.length) {
+        return;
+      }
+
+      const currentIndex =
+        this.activeCountryIndex[fieldName] ?? 0;
+
+      this.activeCountryIndex[fieldName] =
+        Math.min(currentIndex + 1, countries.length - 1);
+
+      this.scrollActiveOptionIntoView();
+      return;
+    }
+
+    if (isArrowUp) {
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (!countries.length) {
+        return;
+      }
+
+      const currentIndex =
+        this.activeCountryIndex[fieldName] ?? 0;
+
+      this.activeCountryIndex[fieldName] =
+        Math.max(currentIndex - 1, 0);
+
+      this.scrollActiveOptionIntoView();
+      return;
+    }
+
+    if (event.key === 'Enter' || event.keyCode === 13) {
+      event.preventDefault();
+      event.stopPropagation();
+
+      const index = this.activeCountryIndex[fieldName] ?? 0;
+      const selectedCountry = countries[index];
+
+      if (selectedCountry) {
+        this.selectCountry(fieldName, selectedCountry);
+      }
+
+      return;
+    }
+
+    if (event.key === 'Escape' || event.keyCode === 27) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.openDropdown = null;
+    }
   }
 
   selectCountry(
@@ -722,15 +867,18 @@ export class ClientForm {
     }
 
     this.countrySearch[fieldName] = '';
+    this.activeCountryIndex[fieldName] = 0;
     this.openDropdown = null;
   }
 
   // ------------------------------------------------------------
   // Custom searchable identity document type dropdown
+  // with keyboard navigation
   // ------------------------------------------------------------
 
   setIdentityTypeSearch(value: string): void {
     this.identityTypeSearch = value ?? '';
+    this.activeIdentityTypeIndex = 0;
   }
 
   toggleIdentityTypeDropdown(): void {
@@ -745,6 +893,9 @@ export class ClientForm {
 
     this.openDropdown = 'identityType';
     this.identityTypeSearch = '';
+    this.activeIdentityTypeIndex = 0;
+
+    this.focusDropdownSearch('identity-type-search');
   }
 
   isIdentityTypeDropdownOpen(): boolean {
@@ -771,12 +922,87 @@ export class ClientForm {
   }
 
   onIdentityTypeSearchChange(value: string): void {
-    this.identityTypeSearch = value ?? '';
+    this.setIdentityTypeSearch(value);
+  }
+
+  isIdentityTypeOptionActive(index: number): boolean {
+    return this.activeIdentityTypeIndex === index;
+  }
+
+  onIdentityTypeDropdownKeydown(event: KeyboardEvent): void {
+    const types = this.filteredIdentityTypes();
+
+    const isArrowDown =
+      event.key === 'ArrowDown' ||
+      event.key === 'Down' ||
+      event.code === 'ArrowDown' ||
+      event.keyCode === 40;
+
+    const isArrowUp =
+      event.key === 'ArrowUp' ||
+      event.key === 'Up' ||
+      event.code === 'ArrowUp' ||
+      event.keyCode === 38;
+
+    if (isArrowDown) {
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (!types.length) {
+        return;
+      }
+
+      this.activeIdentityTypeIndex = Math.min(
+        this.activeIdentityTypeIndex + 1,
+        types.length - 1
+      );
+
+      this.scrollActiveOptionIntoView();
+      return;
+    }
+
+    if (isArrowUp) {
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (!types.length) {
+        return;
+      }
+
+      this.activeIdentityTypeIndex = Math.max(
+        this.activeIdentityTypeIndex - 1,
+        0
+      );
+
+      this.scrollActiveOptionIntoView();
+      return;
+    }
+
+    if (event.key === 'Enter' || event.keyCode === 13) {
+      event.preventDefault();
+      event.stopPropagation();
+
+      const selectedType =
+        types[this.activeIdentityTypeIndex];
+
+      if (selectedType) {
+        this.selectIdentityType(selectedType);
+      }
+
+      return;
+    }
+
+    if (event.key === 'Escape' || event.keyCode === 27) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.openDropdown = null;
+    }
   }
 
   selectIdentityType(type: PublicIdentityType): void {
     this.a.identityType = type.code;
     this.identityTypeSearch = '';
+    this.activeIdentityTypeIndex = 0;
     this.openDropdown = null;
   }
 
@@ -1094,6 +1320,7 @@ export class ClientForm {
     this.a.identityType = null;
 
     this.identityTypeSearch = '';
+    this.activeIdentityTypeIndex = 0;
     this.openDropdown = null;
 
     this.refreshIdTypes();
@@ -1111,8 +1338,6 @@ export class ClientForm {
 
     this.api.publicIdentityTypes(countryCode).subscribe({
       next: types => {
-        // Ignore results if the user has selected a different country
-        // while the previous request was still running.
         if (this.a.identityCountry !== countryCode) {
           return;
         }
@@ -1135,6 +1360,71 @@ export class ClientForm {
         : type === 'EMAIL'
           ? 'email'
           : 'text';
+  }
+
+  // ------------------------------------------------------------
+  // TRAVEL DATE VALIDATION HELPERS
+  // ------------------------------------------------------------
+
+  /**
+   * Returns the earliest permitted Travel End Date.
+   * The end date must be at least one day after the start date.
+   */
+  minTravelEndDate(): string {
+    const startDate = this.values['travelStartDate'];
+
+    if (!startDate) {
+      return '';
+    }
+
+    const match = String(startDate).match(
+      /^(\d{4})-(\d{2})-(\d{2})$/
+    );
+
+    if (!match) {
+      return '';
+    }
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+
+    const date = new Date(
+      Date.UTC(year, month - 1, day)
+    );
+
+    // Reject invalid start dates.
+    if (
+      date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day
+    ) {
+      return '';
+    }
+
+    // Minimum end date = start date + 1 day.
+    date.setUTCDate(date.getUTCDate() + 1);
+
+    return [
+      date.getUTCFullYear(),
+      String(date.getUTCMonth() + 1).padStart(2, '0'),
+      String(date.getUTCDate()).padStart(2, '0')
+    ].join('-');
+  }
+
+  /**
+   * Returns true when the selected end date is not later
+   * than the selected start date.
+   */
+  isTravelEndDateInvalid(): boolean {
+    const startDate = this.values['travelStartDate'];
+    const endDate = this.values['travelEndDate'];
+
+    if (!startDate || !endDate) {
+      return false;
+    }
+
+    return endDate <= startDate;
   }
 
   // ------------------------------------------------------------
@@ -1191,24 +1481,32 @@ export class ClientForm {
       }
 
       if (dataType.includes('DATE')) {
-        const dateParts = enteredValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        const dateParts = enteredValue.match(
+          /^(\d{4})-(\d{2})-(\d{2})$/
+        );
 
         if (dateParts) {
           const year = Number(dateParts[1]);
           const month = Number(dateParts[2]);
           const day = Number(dateParts[3]);
-          const date = new Date(Date.UTC(year, month - 1, day));
+          const date = new Date(
+            Date.UTC(year, month - 1, day)
+          );
 
           if (
             date.getUTCFullYear() !== year ||
             date.getUTCMonth() !== month - 1 ||
             date.getUTCDate() !== day
           ) {
-            this.error.set(`Please enter a valid date for ${field.displayLabel}.`);
+            this.error.set(
+              `Please enter a valid date for ${field.displayLabel}.`
+            );
             return false;
           }
         } else {
-          this.error.set(`Please enter a valid date for ${field.displayLabel}.`);
+          this.error.set(
+            `Please enter a valid date for ${field.displayLabel}.`
+          );
           return false;
         }
       }
@@ -1232,6 +1530,26 @@ export class ClientForm {
           return false;
         }
       }
+    }
+
+    // ----------------------------------------------------------
+    // Travel End Date must be after Travel Start Date.
+    // Example: Start = 2026-12-15, End must be 2026-12-16 or later.
+    // ----------------------------------------------------------
+
+    const startDate = String(
+      this.values['travelStartDate'] ?? ''
+    ).trim();
+
+    const endDate = String(
+      this.values['travelEndDate'] ?? ''
+    ).trim();
+
+    if (startDate && endDate && endDate <= startDate) {
+      this.error.set(
+        'Travel End Date must be at least one day after Travel Start Date.'
+      );
+      return false;
     }
 
     return true;

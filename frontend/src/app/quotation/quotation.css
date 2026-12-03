@@ -5,20 +5,32 @@
 
 :host {
   display: block;
+  width: 100%;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 .quotation-page {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
   background: #f4f6fa;
   padding: 30px 34px;
   font-family: Arial, Helvetica, sans-serif;
   color: #202938;
+  overflow: hidden;
 }
 
 /* =====================================
@@ -29,6 +41,7 @@
   display: flex;
   align-items: center;
   margin-bottom: 28px;
+  flex-shrink: 0;
 }
 
 .header-left {
@@ -87,6 +100,7 @@
   border-radius: 12px;
   margin-bottom: 25px;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .overview-main {
@@ -173,7 +187,12 @@
   display: grid;
   grid-template-columns: 245px minmax(0, 1fr);
   gap: 22px;
-  align-items: start;
+  align-items: stretch;
+
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* =====================================
@@ -182,10 +201,13 @@
 
 .filter-panel {
   min-width: 0;
+  min-height: 0;
   background: #ffffff;
   border: 1px solid #e3e7ee;
   border-radius: 11px;
   padding: 21px;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .filter-panel h3 {
@@ -316,15 +338,35 @@
 ===================================== */
 
 .quotation-content {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
+/* RECENT QUOTATIONS HEADER */
+
 .content-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 14px;
+
+  flex-shrink: 0;
+  margin: 0 0 14px;
+  padding: 4px 0 12px;
+  background: #f4f6fa;
 }
 
 .content-header h2 {
@@ -362,6 +404,7 @@
 
 .quotation-card {
   min-width: 0;
+  flex-shrink: 0;
   background: #ffffff;
   border: 1px solid #e1e6ed;
   border-radius: 10px;
@@ -586,6 +629,10 @@
 ===================================== */
 
 .pagination {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -594,6 +641,8 @@
   padding: 15px 3px;
   font-size: 11px;
   color: #8c95a4;
+  flex-shrink: 0;
+  background: #f4f6fa;
 }
 
 .pagination-buttons {
@@ -702,13 +751,19 @@
   }
 
   .quotation-workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
+    min-height: 0;
   }
 
   .filter-panel {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 16px;
+    max-height: 190px;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .filter-panel h3,
@@ -719,6 +774,10 @@
 
   .filter-description {
     margin-bottom: 10px;
+  }
+
+  .quotation-content {
+    min-height: 0;
   }
 }
 

@@ -20,12 +20,14 @@ import com.insurance.quotation.entity.Quotation;
 import com.insurance.quotation.entity.QuotationRequest;
 import com.insurance.quotation.entity.QuotationRequestTraveller;
 import com.insurance.quotation.entity.RequestFieldValue;
+import com.insurance.quotation.entity.enums.ApprovalStatus;
 import com.insurance.quotation.entity.enums.RequestStatus;
 import com.insurance.quotation.repository.IncomingEmailRepository;
 import com.insurance.quotation.repository.MissingFieldRepository;
 import com.insurance.quotation.repository.QuotationRepository;
 import com.insurance.quotation.repository.QuotationRequestRepository;
 import com.insurance.quotation.repository.QuotationRequestTravellerRepository;
+import com.insurance.quotation.repository.RequestApprovalRepository;
 import com.insurance.quotation.repository.RequestFieldValueRepository;
 import com.insurance.quotation.service.master.MasterDataService;
 import com.insurance.quotation.service.stats.RequestStatusInfo;
@@ -41,6 +43,7 @@ public class RequestController {
     private final QuotationRepository quotationRepository;
     private final MissingFieldRepository missingFieldRepository;
     private final IncomingEmailRepository emailRepository;
+    private final RequestApprovalRepository approvalRepository;
     private final MasterDataService masterData;
 
     public RequestController(
@@ -50,10 +53,12 @@ public class RequestController {
             QuotationRepository quotationRepository,
             MissingFieldRepository missingFieldRepository,
             IncomingEmailRepository emailRepository,
+            RequestApprovalRepository approvalRepository,
             MasterDataService masterData) {
 
         this.missingFieldRepository = missingFieldRepository;
         this.emailRepository = emailRepository;
+        this.approvalRepository = approvalRepository;
         this.masterData = masterData;
         this.requestRepository = requestRepository;
         this.travellerRepository = travellerRepository;
@@ -122,7 +127,6 @@ public class RequestController {
 
         Map<String, Object> m = new HashMap<>();
 
-        // Existing request status counts - unchanged
         m.put("total", requestRepository.count());
 
         m.put("processing",
@@ -141,10 +145,7 @@ public class RequestController {
                 requestRepository.countByStatusIn(
                         RequestStatusInfo.statuses(Group.NEEDS_ATTENTION)));
 
-        // =====================================================
-        // CLIENT QUOTATION RESPONSE COUNTS
-        // =====================================================
-
+        // Client quotation response counts
         long accepted = 0;
         long rejected = 0;
         long pending = 0;
@@ -154,7 +155,6 @@ public class RequestController {
 
         for (QuotationRequest request : allRequests) {
 
-            // Only the latest quotation version is considered
             Quotation latestQuotation = quotationRepository
                     .findFirstByQuotationRequestIdOrderByVersionNoDesc(
                             request.getId())
@@ -164,14 +164,12 @@ public class RequestController {
                 continue;
             }
 
-            // Ignore quotations that have not actually been sent
             if (!isEligibleForClientResponse(latestQuotation)) {
                 continue;
             }
 
             String responseStatus = latestQuotation.getResponseStatus();
 
-            // Customer response takes priority over closure tracking
             if ("ACCEPTED".equalsIgnoreCase(responseStatus)) {
 
                 accepted++;
@@ -185,13 +183,11 @@ public class RequestController {
                     && "NO_RESPONSE".equalsIgnoreCase(
                             latestQuotation.getClosureReason())) {
 
-                // Automatically closed after no response
                 closed++;
 
             } else if ("PENDING".equalsIgnoreCase(responseStatus)
                     && latestQuotation.getClosedAt() == null) {
 
-                // Includes both before and after reminder
                 pending++;
             }
         }
@@ -277,10 +273,7 @@ public class RequestController {
                                     && !q.getPdfPath().isBlank());
                 });
 
-        // =====================================================
-        // EMAIL HISTORY
-        // =====================================================
-
+        // Email history
         List<Map<String, Object>> emails = new java.util.ArrayList<>();
 
         for (IncomingEmail e :
@@ -301,10 +294,7 @@ public class RequestController {
 
         body.put("emails", emails);
 
-        // =====================================================
-        // QUOTATION HISTORY
-        // =====================================================
-
+        // Quotation history
         List<Map<String, Object>> quotations =
                 new java.util.ArrayList<>();
 
@@ -335,10 +325,7 @@ public class RequestController {
 
         body.put("quotations", quotations);
 
-        // =====================================================
-        // MISSING INFORMATION
-        // =====================================================
-
+        // Missing information
         List<Map<String, Object>> missing =
                 new java.util.ArrayList<>();
 
@@ -424,6 +411,14 @@ public class RequestController {
         m.put("statusGroup",
                 RequestStatusInfo.group(r.getStatus()).name());
 
+        // Internal staff approval status (separate from client response)
+        ApprovalStatus approvalStatus = approvalRepository
+                .findFirstByQuotationRequest_IdOrderByRequestedAtDesc(r.getId())
+                .map(approval -> approval.getApprovalStatus())
+                .orElse(null);
+
+        m.put("approvalStatus", approvalStatus);
+
         // Missing fields
         m.put("missingFields",
                 missingFieldRepository
@@ -433,10 +428,7 @@ public class RequestController {
                         .map(f -> f.getRequiredField().getDisplayLabel())
                         .toList());
 
-        // =====================================================
-        // LATEST QUOTATION AND CLIENT RESPONSE
-        // =====================================================
-
+        // Latest quotation and client response
         Quotation latestQuotation = quotationRepository
                 .findFirstByQuotationRequestIdOrderByVersionNoDesc(
                         r.getId())
@@ -465,7 +457,6 @@ public class RequestController {
             m.put("responseAt",
                     latestQuotation.getResponseAt());
 
-            // Closure tracking
             m.put("closedAt", latestQuotation.getClosedAt());
             m.put("closureReason", latestQuotation.getClosureReason());
 

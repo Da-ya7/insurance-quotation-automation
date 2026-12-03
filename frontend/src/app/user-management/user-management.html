@@ -1,0 +1,428 @@
+
+<div class="user-page">
+
+  <!-- FIXED PAGE HEADER -->
+  <div class="page-header">
+    <div class="header-left">
+      <button
+        type="button"
+        class="back-arrow-btn"
+        (click)="goBack()"
+        aria-label="Go back"
+        title="Go back">
+        &larr;
+      </button>
+
+      <div class="header-content">
+        <div class="user-title-row">
+          <h1>User Management</h1>
+        </div>
+
+        <p *ngIf="isAdmin">
+          Create users, manage their roles and review approval notifications
+        </p>
+
+        <p *ngIf="isApprover">
+          Review pending client approval requests
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SINGLE SCROLLABLE CONTENT AREA -->
+  <div class="user-page-content">
+
+    <!-- SUCCESS / ERROR MESSAGES -->
+    <p class="message success" *ngIf="success">
+      {{ success }}
+    </p>
+
+    <p class="message error" *ngIf="error">
+      {{ error }}
+    </p>
+
+    <!-- ADMIN: CREATE USER -->
+    <div class="user-container" *ngIf="isAdmin">
+
+      <div class="section-header">
+        <div>
+          <h2>Create New User</h2>
+          <p>Add a staff member and assign their role</p>
+        </div>
+      </div>
+
+      <form class="user-form" (ngSubmit)="createUser()">
+
+        <label>
+          Full name
+          <input
+            type="text"
+            name="name"
+            [(ngModel)]="form.name"
+            placeholder="Enter full name"
+            required />
+        </label>
+
+        <label>
+          Email address
+          <input
+            type="email"
+            name="email"
+            [(ngModel)]="form.email"
+            placeholder="Enter email address"
+            required />
+        </label>
+
+        <label>
+          Password
+          <input
+            type="password"
+            name="password"
+            [(ngModel)]="form.password"
+            placeholder="Minimum 8 characters"
+            minlength="8"
+            autocomplete="new-password"
+            required />
+        </label>
+
+        <label>
+          Assign role
+          <select
+            name="role"
+            [(ngModel)]="form.role"
+            required>
+            <option *ngFor="let role of roles" [ngValue]="role">
+              {{ roleLabel(role) }}
+            </option>
+          </select>
+        </label>
+
+        <div class="form-actions">
+          <button
+            type="submit"
+            class="primary-btn"
+            [disabled]="saving">
+            {{ saving ? 'Creating...' : 'Create User' }}
+          </button>
+        </div>
+
+      </form>
+    </div>
+
+    <!-- ADMIN: EXISTING USERS -->
+    <div class="user-container users-container" *ngIf="isAdmin">
+
+      <div class="section-header">
+        <div>
+          <h2>Existing Users</h2>
+          <p>View staff accounts, update their roles or delete accounts</p>
+        </div>
+
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="loadUsers()"
+          [disabled]="loading">
+          {{ loading ? 'Refreshing...' : 'Refresh' }}
+        </button>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>USER ID</th>
+              <th>NAME</th>
+              <th>EMAIL</th>
+              <th>ROLE</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+
+          <tbody>
+
+            <tr *ngFor="let user of users">
+              <td>{{ user.id }}</td>
+
+              <td>
+                <strong>{{ user.name }}</strong>
+              </td>
+
+              <td>{{ user.email }}</td>
+
+              <td>
+                <select
+                  class="role-select"
+                  [name]="'role-' + user.id"
+                  [(ngModel)]="user.role">
+                  <option *ngFor="let role of roles" [ngValue]="role">
+                    {{ roleLabel(role) }}
+                  </option>
+                </select>
+              </td>
+
+              <td>
+                <div class="user-action-buttons">
+
+                  <button
+                    type="button"
+                    class="update-btn"
+                    (click)="updateRole(user)"
+                    [disabled]="updatingUserId === user.id || deletingUserId === user.id">
+                    {{ updatingUserId === user.id ? 'Updating...' : 'Update Role' }}
+                  </button>
+
+                  <button
+                    type="button"
+                    class="delete-btn"
+                    (click)="openDeleteConfirmation(user)"
+                    [disabled]="deletingUserId === user.id || updatingUserId === user.id">
+                    Delete
+                  </button>
+
+                </div>
+              </td>
+            </tr>
+
+            <tr *ngIf="loading">
+              <td colspan="5" class="empty-row">
+                Loading users...
+              </td>
+            </tr>
+
+            <tr *ngIf="!loading && users.length === 0">
+              <td colspan="5" class="empty-row">
+                No users found.
+              </td>
+            </tr>
+
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        Total users: <strong>{{ users.length }}</strong>
+      </div>
+
+    </div>
+
+    <!-- ADMIN AND APPROVER: IN-APP APPROVAL NOTIFICATIONS -->
+    <div
+      id="pending-approvals"
+      class="user-container pending-approvals-section"
+      *ngIf="canManageApprovals">
+
+      <div class="section-header">
+        <div>
+          <h2>Pending Approval Notifications</h2>
+          <p>Viewer-submitted requests waiting for your decision</p>
+        </div>
+
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="loadPendingApprovals()"
+          [disabled]="loadingApprovals">
+          {{ loadingApprovals ? 'Refreshing...' : 'Refresh' }}
+        </button>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>REQUEST ID</th>
+              <th>CLIENT NAME</th>
+              <th>REQUESTED BY</th>
+              <th>REQUESTED AT</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+
+          <tbody>
+
+            <tr *ngFor="let approval of pendingApprovals">
+              <td>
+                <strong>#{{ approval.requestId }}</strong>
+              </td>
+
+              <td>{{ approval.clientName || 'Name not available' }}</td>
+
+              <td>
+                <strong>{{ approval.requestedBy }}</strong>
+                <br />
+                <small>{{ approval.requestedByEmail }}</small>
+              </td>
+
+              <td>{{ approval.requestedAt | date:'medium' }}</td>
+
+              <td class="approval-action-cell">
+
+                <div class="approval-notification-actions">
+
+                  <button
+                    type="button"
+                    class="update-btn"
+                    (click)="openRequest(approval.requestId)">
+                    View Request
+                  </button>
+
+                  <button
+                    type="button"
+                    class="primary-btn approval-approve-btn"
+                    (click)="openApprovalConfirmation(approval, 'APPROVED')"
+                    [disabled]="decidingApprovalId === approval.id">
+                    {{ decidingApprovalId === approval.id ? 'Processing...' : 'Approve' }}
+                  </button>
+
+                  <button
+                    type="button"
+                    class="secondary-btn approval-reject-btn"
+                    (click)="openApprovalConfirmation(approval, 'REJECTED')"
+                    [disabled]="decidingApprovalId === approval.id">
+                    Reject
+                  </button>
+
+                </div>
+
+              </td>
+            </tr>
+
+            <tr *ngIf="loadingApprovals">
+              <td colspan="5" class="empty-row">
+                Loading approval notifications...
+              </td>
+            </tr>
+
+            <tr *ngIf="!loadingApprovals && pendingApprovals.length === 0">
+              <td colspan="5" class="empty-row">
+                No pending approval notifications.
+              </td>
+            </tr>
+
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        Pending approvals:
+        <strong>{{ pendingApprovals.length }}</strong>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- DELETE CONFIRMATION POPUP -->
+  <div
+    class="logout-confirm-overlay"
+    *ngIf="userToDelete"
+    (click)="cancelDelete()">
+
+    <div
+      class="logout-confirm-popup"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-modal-title"
+      (click)="$event.stopPropagation()">
+
+      <div class="logout-confirm-icon delete-popup-icon">
+        !
+      </div>
+
+      <h2 id="delete-modal-title">
+        Confirm Delete
+      </h2>
+
+      <p>
+        Are you sure you want to delete
+        <strong>{{ userToDelete.name }}</strong>
+        ({{ userToDelete.email }})?
+      </p>
+
+      <p class="delete-modal-warning">
+        This action cannot be undone.
+      </p>
+
+      <div class="logout-confirm-actions">
+
+        <button
+          type="button"
+          class="logout-cancel-btn"
+          (click)="cancelDelete()"
+          [disabled]="deletingUserId !== null">
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          class="logout-confirm-btn delete-action-confirm-btn"
+          (click)="confirmDelete()"
+          [disabled]="deletingUserId !== null">
+          {{ deletingUserId !== null ? 'Deleting...' : 'Confirm Delete' }}
+        </button>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- APPROVE / REJECT CONFIRMATION POPUP -->
+  <div
+    class="logout-confirm-overlay"
+    *ngIf="approvalToDecide && approvalDecision"
+    (click)="cancelApprovalConfirmation()">
+
+    <div
+      class="logout-confirm-popup"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="approval-modal-title"
+      (click)="$event.stopPropagation()">
+
+      <div
+        class="logout-confirm-icon"
+        [class.approve-popup-icon]="approvalDecision === 'APPROVED'"
+        [class.reject-popup-icon]="approvalDecision === 'REJECTED'">
+        !
+      </div>
+
+      <h2 id="approval-modal-title">
+        Confirm {{ approvalDecision === 'APPROVED' ? 'Approval' : 'Rejection' }}
+      </h2>
+
+      <p>
+        Are you sure you want to
+        <strong>{{ approvalDecision === 'APPROVED' ? 'approve' : 'reject' }}</strong>
+        the request for
+        <strong>{{ approvalToDecide.clientName || 'this client' }}</strong>?
+      </p>
+
+      <div class="logout-confirm-actions">
+
+        <button
+          type="button"
+          class="logout-cancel-btn"
+          (click)="cancelApprovalConfirmation()"
+          [disabled]="decidingApprovalId !== null">
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          class="logout-confirm-btn"
+          [class.approve-action-confirm-btn]="approvalDecision === 'APPROVED'"
+          [class.reject-action-confirm-btn]="approvalDecision === 'REJECTED'"
+          (click)="confirmApprovalDecision()"
+          [disabled]="decidingApprovalId !== null">
+          {{ decidingApprovalId !== null
+            ? 'Processing...'
+            : 'Confirm ' + (approvalDecision === 'APPROVED' ? 'Approve' : 'Reject') }}
+        </button>
+
+      </div>
+
+    </div>
+  </div>
+
+</div>

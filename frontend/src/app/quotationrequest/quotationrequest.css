@@ -1,30 +1,46 @@
+
 /* ================================
-   MAIN PAGE
+   MAIN PAGE - NO PAGE SCROLLING
 ================================ */
+
 :host {
   display: block;
+  width: 100%;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 .quotation-request-page {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
   background: #f5f7fb;
   padding: 32px 36px;
   font-family: Arial, Helvetica, sans-serif;
   color: #1f2937;
+  overflow: hidden;
 }
 
 /* ================================
    PAGE HEADER
 ================================ */
+
 .page-header {
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
   margin-bottom: 28px;
 }
 
@@ -48,6 +64,7 @@
 }
 
 /* BACK ARROW */
+
 .back-arrow-btn {
   width: 42px;
   height: 42px;
@@ -74,10 +91,12 @@
 /* ================================
    SUMMARY CARDS
 ================================ */
+
 .summary-cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
+  flex: 0 0 auto;
   margin-bottom: 28px;
 }
 
@@ -148,9 +167,16 @@
 
 /* ================================
    REQUEST CONTAINER
+   USE REMAINING PAGE HEIGHT
 ================================ */
+
 .request-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
   width: 100%;
+  min-width: 0;
+  min-height: 0;
   background: #ffffff;
   border: 1px solid #e5e9f0;
   border-radius: 14px;
@@ -161,11 +187,13 @@
 /* ================================
    SECTION HEADER
 ================================ */
+
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 15px;
+  flex: 0 0 auto;
   padding: 24px 26px 20px;
   border-bottom: 1px solid #edf0f4;
 }
@@ -203,11 +231,13 @@
 /* ================================
    SEARCH AND FILTER
 ================================ */
+
 .toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 15px;
+  flex: 0 0 auto;
   padding: 18px 26px;
   background: #fafbfc;
   border-bottom: 1px solid #edf0f4;
@@ -269,20 +299,44 @@
 }
 
 /* ================================
-   TABLE
+   TABLE - INTERNAL VERTICAL SCROLL
 ================================ */
+
 .table-wrapper {
+  position: relative;
+  display: block;
+  flex: 1 1 0;
   width: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow-x: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #aab4c4 #f1f3f6;
 }
 
-table {
+/* TABLE */
+
+.table-wrapper table {
   width: 100%;
-  border-collapse: collapse;
+  min-width: 900px;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
 }
 
-thead {
+/* KEEP TABLE HEADER VISIBLE */
+
+.table-wrapper thead {
+  background: #f8f9fb;
+}
+
+.table-wrapper thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   background: #f8f9fb;
 }
 
@@ -317,9 +371,30 @@ tbody tr:last-child td {
   border-bottom: none;
 }
 
+/* TABLE SCROLLBAR */
+
+.table-wrapper::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.table-wrapper::-webkit-scrollbar-track {
+  background: #f1f3f6;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb {
+  background: #aab4c4;
+  border-radius: 8px;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb:hover {
+  background: #8995a8;
+}
+
 /* ================================
    REQUEST ID
 ================================ */
+
 .request-id {
   font-size: 13px;
   font-weight: 700;
@@ -330,6 +405,7 @@ tbody tr:last-child td {
 /* ================================
    CLIENT DETAILS
 ================================ */
+
 .client-cell {
   display: flex;
   align-items: center;
@@ -385,6 +461,7 @@ tbody tr:last-child td {
 /* ================================
    DESTINATION
 ================================ */
+
 .destination {
   display: flex;
   align-items: center;
@@ -401,6 +478,7 @@ tbody tr:last-child td {
 /* ================================
    TRAVELLERS
 ================================ */
+
 .traveller-count {
   color: #596273;
   white-space: nowrap;
@@ -409,6 +487,7 @@ tbody tr:last-child td {
 /* ================================
    STATUS BADGES
 ================================ */
+
 .status {
   display: inline-flex;
   align-items: center;
@@ -458,6 +537,7 @@ tbody tr:last-child td {
 /* ================================
    VIEW BUTTON
 ================================ */
+
 .view-btn {
   padding: 7px 13px;
   background: #ffffff;
@@ -479,6 +559,7 @@ tbody tr:last-child td {
 /* ================================
    EMPTY SEARCH RESULT
 ================================ */
+
 .empty-state {
   padding: 45px 20px;
   text-align: center;
@@ -506,15 +587,18 @@ tbody tr:last-child td {
 /* ================================
    TABLE FOOTER
 ================================ */
+
 .table-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 15px;
+  flex: 0 0 auto;
   padding: 17px 26px;
   border-top: 1px solid #edf0f4;
   font-size: 12px;
   color: #8a93a3;
+  background: #ffffff;
 }
 
 .table-footer strong {
@@ -524,6 +608,7 @@ tbody tr:last-child td {
 /* ================================
    PAGINATION
 ================================ */
+
 .pagination {
   display: flex;
   align-items: center;
@@ -557,6 +642,7 @@ tbody tr:last-child td {
 /* ================================
    DETAIL PANEL
 ================================ */
+
 .sub {
   display: block;
   color: #6b7280;
@@ -588,6 +674,10 @@ tbody tr:last-child td {
   overflow-x: auto;
 }
 
+/* ================================
+   CLICKABLE SUMMARY CARDS
+================================ */
+
 .summary-card.clickable {
   cursor: pointer;
   transition: background 0.2s, box-shadow 0.2s;
@@ -599,8 +689,242 @@ tbody tr:last-child td {
 }
 
 /* ================================
+   CLIENT RESPONSE SUMMARY CARDS
+================================ */
+
+.accepted-icon {
+  background: #eaf8f0;
+  color: #278452;
+}
+
+.rejected-icon {
+  background: #fff0f0;
+  color: #d74b4b;
+}
+
+.pending-icon {
+  background: #fff7e6;
+  color: #d99216;
+}
+
+.closed-icon {
+  background: #f1f3f6;
+  color: #64748b;
+}
+
+/* ACTIVE SUMMARY CARD */
+
+.summary-card.active {
+  border-color: #5267d8;
+  box-shadow: 0 0 0 2px rgba(82, 103, 216, 0.12);
+}
+
+/* ================================
+   CLIENT RESPONSE BADGES
+================================ */
+
+.response-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.response-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ACCEPTED */
+
+.response-badge.ACCEPTED {
+  background: #eaf8f0;
+  color: #278452;
+}
+
+.response-badge.ACCEPTED .response-dot {
+  background: #2c9a61;
+}
+
+/* REJECTED */
+
+.response-badge.REJECTED {
+  background: #fff0f0;
+  color: #c94b4b;
+}
+
+.response-badge.REJECTED .response-dot {
+  background: #d74b4b;
+}
+
+/* PENDING */
+
+.response-badge.PENDING {
+  background: #fff7e6;
+  color: #b77b14;
+}
+
+.response-badge.PENDING .response-dot {
+  background: #d99216;
+}
+
+/* NOT SENT */
+
+.response-badge.NOT-SENT {
+  background: #f1f3f6;
+  color: #7b8494;
+}
+
+.response-badge.NOT-SENT .response-dot {
+  background: #9aa2af;
+}
+
+/* ================================
+   CENTRED APPROVAL CONFIRMATION
+================================ */
+
+.approval-modal-overlay {
+  position: fixed !important;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  min-height: 100vh;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(2px);
+  animation: approvalOverlayFade 0.2s ease;
+}
+
+.approval-modal-box {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  margin: auto;
+  padding: 26px 25px 22px;
+  background: #ffffff;
+  border: 1px solid #e8ebf1;
+  border-radius: 14px;
+  box-shadow: 0 18px 55px rgba(15, 23, 42, 0.20);
+  text-align: center;
+  animation: approvalModalAppear 0.22s ease;
+}
+
+.approval-modal-icon {
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 15px;
+  border-radius: 50%;
+  background: #eaf8f0;
+  color: #278452;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.approval-modal-icon.reject-modal-icon {
+  background: #fff0f0;
+  color: #d74b4b;
+}
+
+.approval-modal-box h3 {
+  margin: 0 0 10px;
+  color: #1d2738;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.approval-modal-box p {
+  margin: 0;
+  color: #687386;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.approval-modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.approval-modal-actions button {
+  min-width: 100px;
+  padding: 9px 16px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.approval-cancel-btn {
+  background: #ffffff;
+  color: #596273;
+  border: 1px solid #dfe4ec;
+}
+
+.approval-cancel-btn:hover {
+  background: #f5f6f8;
+}
+
+.approval-confirm-btn {
+  background: #278452;
+  color: #ffffff;
+  border: 1px solid #278452;
+}
+
+.approval-confirm-btn:hover {
+  background: #216d44;
+  border-color: #216d44;
+}
+
+.approval-confirm-btn.reject-confirm-btn {
+  background: #d74b4b;
+  border-color: #d74b4b;
+}
+
+.approval-confirm-btn.reject-confirm-btn:hover {
+  background: #bd3939;
+  border-color: #bd3939;
+}
+
+@keyframes approvalOverlayFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes approvalModalAppear {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ================================
    RESPONSIVE DESIGN
 ================================ */
+
 @media (max-width: 1100px) {
   .quotation-request-page {
     padding: 26px 24px;
@@ -705,106 +1029,191 @@ tbody tr:last-child td {
   .card-info small {
     font-size: 10px;
   }
+
+  .approval-modal-box {
+    max-width: 320px;
+    padding: 23px 18px 20px;
+  }
+
+  .approval-modal-actions button {
+    min-width: 90px;
+  }
 }
 
 /* ================================
-   CLIENT RESPONSE SUMMARY CARDS
+   FINAL APPROVAL STATUS COLORS
 ================================ */
 
-.accepted-icon {
-  background: #eaf8f0;
-  color: #278452;
-}
-
-.rejected-icon {
-  background: #fff0f0;
-  color: #d74b4b;
-}
-
-.pending-icon {
-  background: #fff7e6;
-  color: #d99216;
-}
-
-.closed-icon {
-  background: #f1f3f6;
-  color: #64748b;
-}
-
-/* ACTIVE SUMMARY CARD */
-
-.summary-card.active {
-  border-color: #5267d8;
-  box-shadow: 0 0 0 2px rgba(82, 103, 216, 0.12);
-}
-
-
-/* ================================
-   CLIENT RESPONSE BADGES
-================================ */
-
-.response-badge {
+.approval-status {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 10px;
+  justify-content: center;
+  padding: 7px 13px;
   border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
   white-space: nowrap;
 }
 
-.response-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-
-/* ACCEPTED */
-
-.response-badge.ACCEPTED {
+.approval-status.approved {
   background: #eaf8f0;
   color: #278452;
+  border: 1px solid #b8e6cb;
 }
 
-.response-badge.ACCEPTED .response-dot {
-  background: #2c9a61;
-}
-
-
-/* REJECTED */
-
-.response-badge.REJECTED {
+.approval-status.rejected {
   background: #fff0f0;
-  color: #c94b4b;
+  color: #d74b4b;
+  border: 1px solid #f3c1c1;
 }
 
-.response-badge.REJECTED .response-dot {
-  background: #d74b4b;
-}
+/* PENDING APPROVAL - YELLOW */
 
-
-/* PENDING */
-
-.response-badge.PENDING {
+.approval-status.pending {
   background: #fff7e6;
   color: #b77b14;
+  border: 1px solid #f5dda5;
 }
 
-.response-badge.PENDING .response-dot {
-  background: #d99216;
+/* ================================
+   APPROVE AND REJECT BUTTONS
+================================ */
+
+.client-details .approval-actions {
+  display: flex !important;
+  align-items: center;
+  gap: 10px !important;
+  margin-top: 10px !important;
 }
 
+/* LIGHT GREEN APPROVE BUTTON */
 
-/* NOT SENT */
-
-.response-badge.NOT-SENT {
-  background: #f1f3f6;
-  color: #7b8494;
+.client-details .approval-actions button.approval-approve-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-width: 90px;
+  padding: 9px 18px !important;
+  border: 1px solid #a8e6bd !important;
+  border-radius: 6px !important;
+  background-color: #d9f5e3 !important;
+  color: #187a3d !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
 }
 
-.response-badge.NOT-SENT .response-dot {
-  background: #9aa2af;
+.client-details .approval-actions button.approval-approve-btn:hover:not(:disabled) {
+  background-color: #c3edcf !important;
+  border-color: #8bd9a5 !important;
+  color: #126832 !important;
+}
+
+/* LIGHT RED REJECT BUTTON */
+
+.client-details .approval-actions button.approval-reject-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-width: 90px;
+  padding: 9px 18px !important;
+  border: 1px solid #f5b5b5 !important;
+  border-radius: 6px !important;
+  background-color: #fde0e0 !important;
+  color: #c62828 !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+}
+
+.client-details .approval-actions button.approval-reject-btn:hover:not(:disabled) {
+  background-color: #fbcaca !important;
+  border-color: #efa0a0 !important;
+  color: #a91f1f !important;
+}
+
+/* DISABLED BUTTONS */
+
+.client-details .approval-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ================================
+   VIEWER APPROVE BUTTON - GREEN
+================================ */
+
+.client-details .approval-actions button.viewer-approve-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-width: 90px;
+  padding: 9px 18px !important;
+  border: 1px solid #a8e6bd !important;
+  border-radius: 6px !important;
+  background-color: #d9f5e3 !important;
+  color: #187a3d !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+}
+
+.client-details .approval-actions button.viewer-approve-btn:hover:not(:disabled) {
+  background-color: #c3edcf !important;
+  border-color: #8bd9a5 !important;
+  color: #126832 !important;
+}
+
+.client-details .approval-actions button.viewer-approve-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* KEEP CUSTOM CONFIRMATION POPUP CENTRED */
+
+.approval-modal-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  z-index: 2147483647 !important;
+}
+
+/* VIEWER APPROVAL POPUP - CENTRE OF SCREEN */
+
+.viewer-approval-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 20px !important;
+  box-sizing: border-box !important;
+  z-index: 99999 !important;
+}
+
+.viewer-approval-overlay .approval-modal-box {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  margin: auto !important;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
 }

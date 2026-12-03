@@ -25,8 +25,19 @@
     </div>
   </div>
 
+  <!-- GENERAL ERROR -->
   <p class="x-banner x-error" *ngIf="errorMessage">
     {{ errorMessage }}
+  </p>
+
+  <!-- APPROVAL SUCCESS -->
+  <p class="x-banner x-success" *ngIf="approvalMessage">
+    {{ approvalMessage }}
+  </p>
+
+  <!-- APPROVAL ERROR -->
+  <p class="x-banner x-error" *ngIf="approvalError">
+    {{ approvalError }}
   </p>
 
   <!-- SUMMARY CARDS -->
@@ -35,7 +46,7 @@
     <!-- TOTAL REQUESTS -->
     <div
       class="summary-card clickable"
-      [class.active]="responseFilter === ''"
+      [class.active]="responseFilter === '' && !approvalFilter"
       (click)="filterResponse('')">
 
       <div class="card-icon total-icon">▣</div>
@@ -47,7 +58,7 @@
       </div>
     </div>
 
-    <!-- ACCEPTED -->
+    <!-- CLIENT ACCEPTED -->
     <div
       class="summary-card clickable"
       [class.active]="responseFilter === 'ACCEPTED'"
@@ -56,13 +67,13 @@
       <div class="card-icon accepted-icon">✓</div>
 
       <div class="card-info">
-        <span>Accepted</span>
+        <span>Client Accepted</span>
         <strong>{{ acceptedCount }}</strong>
         <small>Accepted by clients</small>
       </div>
     </div>
 
-    <!-- REJECTED -->
+    <!-- CLIENT REJECTED -->
     <div
       class="summary-card clickable"
       [class.active]="responseFilter === 'REJECTED'"
@@ -71,9 +82,39 @@
       <div class="card-icon rejected-icon">×</div>
 
       <div class="card-info">
-        <span>Rejected</span>
+        <span>Client Rejected</span>
         <strong>{{ rejectedCount }}</strong>
         <small>Rejected by clients</small>
+      </div>
+    </div>
+
+    <!-- USER ACCEPTED -->
+    <div
+      class="summary-card clickable"
+      [class.active]="approvalFilter === 'APPROVED'"
+      (click)="filterApproval('APPROVED')">
+
+      <div class="card-icon accepted-icon">✓</div>
+
+      <div class="card-info">
+        <span>User Accepted</span>
+        <strong>{{ userAcceptedCount }}</strong>
+        <small>Approved by Admin or Approver</small>
+      </div>
+    </div>
+
+    <!-- USER REJECTED -->
+    <div
+      class="summary-card clickable"
+      [class.active]="approvalFilter === 'REJECTED'"
+      (click)="filterApproval('REJECTED')">
+
+      <div class="card-icon rejected-icon">×</div>
+
+      <div class="card-info">
+        <span>User Rejected</span>
+        <strong>{{ userRejectedCount }}</strong>
+        <small>Rejected by Admin or Approver</small>
       </div>
     </div>
 
@@ -117,8 +158,13 @@
         <h2>Quotation Request List</h2>
         <p>
           Track and manage insurance quotation requests
+
           <span *ngIf="responseFilter">
             · {{ responseLabel }}
+          </span>
+
+          <span *ngIf="approvalFilter">
+            · {{ approvalFilter === 'APPROVED' ? 'User Accepted' : 'User Rejected' }}
           </span>
         </p>
       </div>
@@ -203,7 +249,6 @@
 
         <tbody>
 
-          <!-- REQUEST ROWS -->
           <tr
             *ngFor="let request of paginatedRequests"
             [class.x-row-selected]="request.id === selectedId">
@@ -221,7 +266,7 @@
               </small>
             </td>
 
-            <!-- CLIENT -->
+            <!-- CLIENT AND INTERNAL APPROVAL -->
             <td>
               <div class="client-cell">
 
@@ -232,6 +277,7 @@
                 </div>
 
                 <div class="client-details">
+
                   <strong>
                     {{ request.clientCode }}
                     ·
@@ -239,8 +285,131 @@
                   </strong>
 
                   <span>{{ request.clientEmail }}</span>
-                </div>
 
+                  <!-- FINAL INTERNAL APPROVED STATUS -->
+                  <div *ngIf="request.approvalStatus === 'APPROVED'">
+                    <span class="approval-status approved">
+                      ✓ APPROVED
+                    </span>
+                  </div>
+
+                  <!-- FINAL INTERNAL REJECTED STATUS -->
+                  <div *ngIf="request.approvalStatus === 'REJECTED'">
+                    <span class="approval-status rejected">
+                      ✕ REJECTED
+                    </span>
+                  </div>
+
+                  <!-- PENDING INTERNAL APPROVAL
+                       SHOW ONLY AFTER CLIENT ACCEPTANCE -->
+                  <div
+                    *ngIf="
+                      request.approvalStatus === 'PENDING'
+                      && getResponseStatus(request) === 'ACCEPTED'
+                    ">
+
+                    <span class="approval-status pending">
+                      ◷ PENDING APPROVAL
+                    </span>
+
+                  </div>
+
+                  <!-- VIEWER: SUBMIT APPROVAL REQUEST -->
+                  <div
+                    class="approval-actions"
+                    *ngIf="isViewer && !request.approvalStatus">
+
+                    <button
+                      type="button"
+                      class="viewer-approve-btn"
+                      [disabled]="approvalActionRequestId === request.id"
+                      (click)="requestApproval(request.id)">
+
+                      {{
+                        approvalActionRequestId === request.id
+                          ? 'Submitting...'
+                          : 'Approve'
+                      }}
+
+                    </button>
+
+                  </div>
+
+                  <!-- ADMIN / APPROVER: WAITING STATUS -->
+                  <div
+                    class="approval-actions"
+                    *ngIf="
+                      isApprover
+                      && !canDecideRequest(request)
+                      && request.approvalStatus !== 'APPROVED'
+                      && request.approvalStatus !== 'REJECTED'
+                      && getResponseStatus(request) !== 'ACCEPTED'
+                    ">
+
+                    <span
+                      class="approval-status pending"
+                      *ngIf="
+                        getResponseStatus(request) === 'PENDING'
+                      ">
+                      ◷ WAITING FOR CLIENT RESPONSE
+                    </span>
+
+                    <span
+                      class="approval-status pending"
+                      *ngIf="
+                        getResponseStatus(request) === 'NOT_SENT'
+                      ">
+                      QUOTATION NOT SENT
+                    </span>
+
+                    <span
+                      class="approval-status rejected"
+                      *ngIf="
+                        getResponseStatus(request) === 'REJECTED'
+                      ">
+                      ✕ CLIENT REJECTED
+                    </span>
+
+                    <span
+                      class="approval-status rejected"
+                      *ngIf="
+                        getResponseStatus(request) === 'CLOSED'
+                      ">
+                      {{ getApprovalWaitingMessage(request) }}
+                    </span>
+
+                  </div>
+
+                  <!-- ADMIN / APPROVER: ACTIONS ONLY AFTER CLIENT ACCEPTS -->
+                  <div
+                    class="approval-actions"
+                    *ngIf="canDecideRequest(request)">
+
+                    <button
+                      type="button"
+                      class="approval-approve-btn"
+                      [disabled]="approvalActionRequestId === request.id"
+                      (click)="decideRequest(request.id, 'APPROVED')">
+
+                      {{
+                        approvalActionRequestId === request.id
+                          ? 'Processing...'
+                          : 'Approve'
+                      }}
+
+                    </button>
+
+                    <button
+                      type="button"
+                      class="approval-reject-btn"
+                      [disabled]="approvalActionRequestId === request.id"
+                      (click)="decideRequest(request.id, 'REJECTED')">
+                      Reject
+                    </button>
+
+                  </div>
+
+                </div>
               </div>
             </td>
 
@@ -294,7 +463,7 @@
                       ? 'Rejected'
                       : getResponseStatus(request) === 'CLOSED'
                         ? (
-                            request.closureReason === 'NO_RESPONSE'
+                            (request.closureReason || '').toUpperCase() === 'NO_RESPONSE'
                               ? 'Closed – No Response'
                               : 'Closed'
                           )
@@ -382,7 +551,6 @@
     id="request-detail"
     *ngIf="selectedId !== null">
 
-    <!-- DETAIL HEADER -->
     <div class="detail-head">
       <h3>Request details {{ detail?.reference }}</h3>
 
@@ -406,14 +574,12 @@
 
     <ng-container *ngIf="detail as d">
 
-      <!-- REQUEST STATUS -->
       <span
         class="x-badge"
         [ngClass]="groupClass(d.statusGroup)">
         {{ d.statusLabel }}
       </span>
 
-      <!-- CLIENT -->
       <h4>Client</h4>
 
       <dl class="x-kv">
@@ -433,7 +599,6 @@
 
       </dl>
 
-      <!-- REQUEST -->
       <h4>Request</h4>
 
       <dl class="x-kv">
@@ -482,7 +647,6 @@
 
       </dl>
 
-      <!-- SUBMITTED FIELDS -->
       <ng-container *ngIf="fieldEntries.length">
 
         <h4>Submitted fields</h4>
@@ -496,7 +660,6 @@
 
       </ng-container>
 
-      <!-- TRAVELLERS -->
       <ng-container *ngIf="d.travellerDetails?.length">
 
         <h4>Travellers</h4>
@@ -560,7 +723,6 @@
 
       </ng-container>
 
-      <!-- MISSING INFORMATION -->
       <h4>Missing information</h4>
 
       <p
@@ -585,7 +747,6 @@
 
       </div>
 
-      <!-- EMAILS -->
       <h4>Emails</h4>
 
       <p
@@ -624,7 +785,6 @@
 
       </table>
 
-      <!-- QUOTATION VERSIONS AND CLIENT RESPONSE TRACKING -->
       <h4>Quotation versions</h4>
 
       <p
@@ -660,7 +820,6 @@
               *ngFor="let q of d.quotations"
               [class.x-faded]="q.status === 'SUPERSEDED'">
 
-              <!-- QUOTATION NUMBER -->
               <td>
                 <a
                   class="x-link"
@@ -670,10 +829,8 @@
                 </a>
               </td>
 
-              <!-- VERSION -->
               <td>V{{ q.versionNo }}</td>
 
-              <!-- QUOTATION STATUS -->
               <td>
                 <span
                   class="x-badge"
@@ -682,18 +839,14 @@
                 </span>
               </td>
 
-              <!-- TOTAL -->
               <td>{{ money(q.total) }}</td>
 
-              <!-- CREATED -->
               <td>{{ shortDate(q.createdAt) }}</td>
 
-              <!-- SENT -->
               <td>
                 {{ q.sentAt ? shortDate(q.sentAt) : '-' }}
               </td>
 
-              <!-- CLIENT RESPONSE -->
               <td>
                 <span
                   class="x-badge"
@@ -721,12 +874,10 @@
                 </span>
               </td>
 
-              <!-- RESPONSE DATE -->
               <td>
                 {{ q.responseAt ? (q.responseAt | date:'medium') : '-' }}
               </td>
 
-              <!-- REMINDER TRACKING -->
               <td>
 
                 <div>{{ q.reminderCount || 0 }} sent</div>
@@ -746,7 +897,6 @@
 
               </td>
 
-              <!-- CLOSURE TRACKING -->
               <td>
 
                 <div *ngIf="q.closedAt">
@@ -784,6 +934,87 @@
       </div>
 
     </ng-container>
+
+  </div>
+
+  <!-- CENTRED APPROVAL CONFIRMATION POPUP -->
+  <div
+    class="approval-modal-overlay"
+    *ngIf="showApprovalConfirm"
+    (click)="cancelApprovalDecision()">
+
+    <div
+      class="approval-modal-box"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="approval-modal-title"
+      (click)="$event.stopPropagation()">
+
+      <!-- POPUP ICON -->
+      <div
+        class="approval-modal-icon"
+        [class.reject-modal-icon]="pendingDecision === 'REJECTED'">
+
+        {{
+          pendingViewerSubmission
+            ? '✓'
+            : pendingDecision === 'APPROVED' ? '✓' : '!'
+        }}
+
+      </div>
+
+      <!-- POPUP HEADING -->
+      <h3 id="approval-modal-title">
+
+        <ng-container *ngIf="pendingViewerSubmission">
+          Confirm Submission
+        </ng-container>
+
+        <ng-container *ngIf="!pendingViewerSubmission">
+          Confirm {{ pendingDecision === 'APPROVED' ? 'Approval' : 'Rejection' }}
+        </ng-container>
+
+      </h3>
+
+      <!-- VIEWER CONFIRMATION MESSAGE -->
+      <p *ngIf="pendingViewerSubmission">
+        Submit this quotation request for Approver review?
+      </p>
+
+      <!-- ADMIN / APPROVER CONFIRMATION MESSAGE -->
+      <p *ngIf="!pendingViewerSubmission">
+        Are you sure you want to
+        {{ pendingDecision === 'APPROVED' ? 'approve' : 'reject' }}
+        Request #{{ pendingApprovalRequestId }}?
+      </p>
+
+      <!-- POPUP BUTTONS -->
+      <div class="approval-modal-actions">
+
+        <button
+          type="button"
+          class="approval-cancel-btn"
+          (click)="cancelApprovalDecision()">
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          class="approval-confirm-btn"
+          [class.reject-confirm-btn]="!pendingViewerSubmission && pendingDecision === 'REJECTED'"
+          (click)="confirmApprovalDecision()">
+
+          {{
+            pendingViewerSubmission
+              ? 'Submit'
+              : pendingDecision === 'APPROVED' ? 'Approve' : 'Reject'
+          }}
+
+        </button>
+
+      </div>
+
+    </div>
 
   </div>
 

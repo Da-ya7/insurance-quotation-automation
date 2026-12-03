@@ -1,3 +1,4 @@
+
 <div class="app-layout">
 
   <!-- LEFT SIDEBAR -->
@@ -5,9 +6,8 @@
     class="sidebar"
     [class.sidebar-closed]="!sidebarOpen">
 
-    <!-- LOGO AND THREE-DASH BUTTON -->
+    <!-- LOGO -->
     <div class="logo">
-
       <div class="logo-icon">IQ</div>
 
       <div class="logo-text">
@@ -26,120 +26,102 @@
         <span></span>
         <span></span>
         <span></span>
-
       </button>
-
     </div>
 
     <!-- SIDEBAR NAVIGATION -->
     <nav class="sidebar-nav">
 
-      <!-- DASHBOARD -->
       <a
         routerLink="/dashboard"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: false }">
-
         <span class="nav-icon">🏠</span>
         <span class="nav-label">Dashboard</span>
-
       </a>
 
-      <!-- INCOMING EMAILS -->
       <a
+        *ngIf="canSeeIncomingEmails()"
         routerLink="/incoming-emails"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: false }">
-
         <span class="nav-icon">📧</span>
         <span class="nav-label">Incoming Emails</span>
-
       </a>
 
-      <!-- QUOTATION REQUESTS -->
       <a
         routerLink="/quotation-requests"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: false }">
-
         <span class="nav-icon">📋</span>
         <span class="nav-label">Quotation Requests</span>
-
       </a>
 
-      <!-- CLIENTS -->
       <a
         routerLink="/clients"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: false }">
-
         <span class="nav-icon">👥</span>
         <span class="nav-label">Clients</span>
-
       </a>
 
-      <!-- QUOTATIONS -->
       <a
         routerLink="/quotations"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: false }">
-
         <span class="nav-icon">📄</span>
         <span class="nav-label">Quotations</span>
-
       </a>
 
-      <!-- MISSING INFORMATION -->
       <a
+        *ngIf="canSeeMissingInformation()"
         routerLink="/missing-information"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: false }">
-
         <span class="nav-icon">⚠️</span>
         <span class="nav-label">Missing Information</span>
-
       </a>
 
-      <!-- MASTER DATA -->
       <a
+        *ngIf="canSeeMasterData()"
         routerLink="/master-data"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: false }">
-
         <span class="nav-icon">🗂️</span>
         <span class="nav-label">Master Data</span>
-
       </a>
 
-      <!-- Client Master -->
-<a
-  routerLink="/master-data/client-master"
-  routerLinkActive="active">
-
-  <span class="nav-icon">👥</span>
-  <span class="nav-label">Client Master</span>
-</a>
-
-      <!-- REPORTS -->
       <a
+        routerLink="/master-data/client-master"
+        routerLinkActive="active">
+        <span class="nav-icon">👥</span>
+        <span class="nav-label">Client Master</span>
+      </a>
+
+      <a
+        *ngIf="canSeeUserManagement()"
+        routerLink="/user-management"
+        routerLinkActive="active">
+        <span class="nav-icon">👤</span>
+        <span class="nav-label">User Management</span>
+      </a>
+
+      <a
+        *ngIf="canSeeReports()"
         routerLink="/reports"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: false }">
-
         <span class="nav-icon">📈</span>
         <span class="nav-label">Reports</span>
-
       </a>
 
-      <!-- SETTINGS -->
       <a
+        *ngIf="canSeeSettings()"
         routerLink="/settings"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: false }">
-
         <span class="nav-icon">⚙️</span>
         <span class="nav-label">Settings</span>
-
       </a>
 
     </nav>
@@ -147,7 +129,10 @@
     <!-- SIDEBAR FOOTER -->
     <div class="sidebar-footer">
       <span class="status-dot"></span>
-      <span class="footer-label">{{ userName() || 'System Active' }}<ng-container *ngIf="role()"> · {{ role() }}</ng-container></span>
+      <span class="footer-label">
+        {{ userName() || 'System Active' }}
+        <ng-container *ngIf="role()"> · {{ role() }}</ng-container>
+      </span>
     </div>
 
   </aside>
@@ -155,10 +140,20 @@
   <!-- MAIN CONTENT -->
   <main class="main-content">
 
-    <!-- PAGE CONTENT -->
-    <section class="page-content">
+    <!-- FIXED TOP TOOLBAR -->
+    <header class="main-toolbar">
 
-      <!-- LOGOUT AT TOP-RIGHT ON ALL PAGES -->
+      <button
+        type="button"
+        class="logout-pending-notifications"
+        *ngIf="canSeeApprovalNotifications"
+        (click)="openPendingApprovals()"
+        title="View pending approval requests">
+
+        <span>Pending Approval Notifications</span>
+        <strong>{{ pendingApprovalCount }}</strong>
+      </button>
+
       <button
         type="button"
         class="logout-button"
@@ -167,14 +162,59 @@
 
         <span class="logout-icon">🚪</span>
         <span>Logout</span>
-
       </button>
 
-      <!-- CURRENT PAGE -->
-      <router-outlet></router-outlet>
+    </header>
 
+    <!-- SCROLLABLE ROUTED PAGE CONTENT -->
+    <section class="page-content">
+      <router-outlet></router-outlet>
     </section>
 
   </main>
+
+</div>
+
+<!-- LOGOUT CONFIRMATION POPUP -->
+<div
+  class="logout-confirm-overlay"
+  *ngIf="showLogoutConfirm"
+  (click)="cancelLogout()">
+
+  <div
+    class="logout-confirm-popup"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="logout-confirm-title"
+    (click)="$event.stopPropagation()">
+
+    <div class="logout-confirm-icon">🚪</div>
+
+    <h2 id="logout-confirm-title">
+      Confirm Logout
+    </h2>
+
+    <p>
+      Are you sure you want to logout?
+    </p>
+
+    <div class="logout-confirm-actions">
+
+      <button
+        type="button"
+        class="logout-cancel-btn"
+        (click)="cancelLogout()">
+        Cancel
+      </button>
+
+      <button
+        type="button"
+        class="logout-confirm-btn"
+        (click)="confirmLogout()">
+        Logout
+      </button>
+
+    </div>
+  </div>
 
 </div>

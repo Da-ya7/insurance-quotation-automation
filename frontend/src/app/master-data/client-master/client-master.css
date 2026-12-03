@@ -2795,3 +2795,66 @@ button.request-summary-card .request-summary-icon {
     padding: 12px;
   }
 }
+
+
+
+
+
+/* =========================================
+   CLIENT MASTER - FIXED PAGE
+   ONLY CLIENT RECORDS SHOULD SCROLL
+========================================= */
+
+:host {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.client-master-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.page-header,
+.search-card {
+  flex: 0 0 auto;
+}
+
+.client-table-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.table-heading {
+  flex: 0 0 auto;
+}
+
+.table-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #f1f5f9;
+}
+
+.table-wrapper::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.table-wrapper::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+border-radius: 8px;
+}
