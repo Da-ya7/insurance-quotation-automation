@@ -61,12 +61,17 @@
   padding: 24px 10px;
 }
 
+/* =====================================
+   WENXT LOGO
+===================================== */
+
 .logo {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
   width: 100%;
-  min-height: 45px;
+  min-height: 65px;
   margin-bottom: 22px;
   flex-shrink: 0;
 }
@@ -74,34 +79,23 @@
 .logo-icon {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 45px;
-  height: 45px;
-  min-width: 45px;
-  border-radius: 12px;
-  background: #fff;
-  color: #111827;
-  border: 1px solid #e5e7eb;
-  font-size: 16px;
-  font-weight: bold;
-}
-
-.logo-text {
-  flex: 1;
+  justify-content: flex-start;
+  flex: 1 1 auto;
   min-width: 0;
-  white-space: nowrap;
+  height: 60px;
+  overflow: hidden;
+  background: transparent;
+  border: none;
+  border-radius: 0;
 }
 
-.logo-text h2 {
-  margin: 0 0 5px;
-  color: #111827;
-  font-size: 18px;
-}
-
-.logo-text p {
-  margin: 0;
-  color: #64748b;
-  font-size: 13px;
+.wenxt-logo {
+  display: block;
+  width: 100%;
+  max-width: 175px;
+  height: 60px;
+  object-fit: contain;
+  object-position: left center;
 }
 
 .menu-toggle {
@@ -129,13 +123,27 @@
   background: #334155;
 }
 
+/* COLLAPSED SIDEBAR */
+
 .sidebar-closed .logo {
-  flex-wrap: wrap;
+  flex-direction: column;
   justify-content: center;
   gap: 8px;
 }
 
-.sidebar-closed .logo-text,
+.sidebar-closed .logo-icon {
+  justify-content: center;
+  width: 45px;
+  height: 45px;
+  flex: 0 0 45px;
+}
+
+.sidebar-closed .wenxt-logo {
+  width: 45px;
+  height: 45px;
+  object-position: center;
+}
+
 .sidebar-closed .nav-label,
 .sidebar-closed .footer-label {
   display: none;
@@ -291,8 +299,6 @@
   display: none;
 }
 
-/* NORMAL ROUTED PAGES */
-
 .page-content > router-outlet + * {
   display: block !important;
   flex: 0 0 auto !important;
@@ -408,6 +414,10 @@
     min-width: 64px;
     padding: 20px 8px;
   }
+
+  .wenxt-logo {
+    max-width: 150px;
+  }
 }
 
 /* =====================================
@@ -517,7 +527,6 @@
 
 /* =========================================
    QUOTATION PAGE - INTERNAL SCROLLING
-   Keep sidebar and toolbar fixed
 ========================================= */
 
 .page-content:has(> app-quotation) {
@@ -541,7 +550,6 @@
 
 /* =========================================
    USER MANAGEMENT - INTERNAL SCROLLING
-   Keep sidebar and toolbar fixed
 ========================================= */
 
 .page-content:has(> app-user-management) {
