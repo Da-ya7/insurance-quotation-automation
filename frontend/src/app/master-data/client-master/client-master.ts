@@ -3,6 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { ClientAvatarComponent } from '../../shared/client-avatar/client-avatar.component';
 
 import {
   ApiService,
@@ -64,7 +65,7 @@ type HistoryPopupType = 'requests' | 'quotations' | null;
 @Component({
   selector: 'app-client-master',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ClientAvatarComponent],
   templateUrl: './client-master.html',
   styleUrl: './client-master.css'
 })
@@ -89,7 +90,6 @@ export class ClientMaster implements OnInit {
   identityNumberFull = '';
   identityNumberError = '';
 
-  // Track which client's identity number is being requested
   private identityNumberRequestClientId: number | null = null;
 
   // REQUEST AND QUOTATION HISTORY POPUP
@@ -119,20 +119,12 @@ export class ClientMaster implements OnInit {
     this.loadClients();
   }
 
-  // =========================================
-  // VERSION COMPARISON ROWS
-  // =========================================
-
   get comparisonRows(): VersionComparisonField[] {
     return [
       ...this.comparisonPersonalFields,
       ...this.comparisonIdentityFields
     ];
   }
-
-  // =========================================
-  // INSURANCE SUMMARY COUNTS
-  // =========================================
 
   get totalInsuranceRequests(): number {
     return this.insuranceDetails.length;
@@ -146,10 +138,6 @@ export class ClientMaster implements OnInit {
     );
   }
 
-  // =========================================
-  // QUOTATION HISTORY
-  // =========================================
-
   get quotationHistoryEntries(): QuotationHistoryEntry[] {
     return (this.insuranceDetails || []).flatMap(insurance =>
       (insurance.quotations || []).map(quotation => ({
@@ -161,13 +149,8 @@ export class ClientMaster implements OnInit {
     );
   }
 
-  // =========================================
-  // QUOTATIONS SORTED NEWEST FIRST
-  // =========================================
-
   get sortedQuotationHistoryEntries(): QuotationHistoryEntry[] {
     return [...this.quotationHistoryEntries].sort((a, b) => {
-
       const dateA = a.quotation.createdAt
         ? new Date(a.quotation.createdAt).getTime()
         : 0;
@@ -182,10 +165,6 @@ export class ClientMaster implements OnInit {
       return validDateB - validDateA;
     });
   }
-
-  // =========================================
-  // REQUESTS SORTED NEWEST FIRST
-  // =========================================
 
   get sortedInsuranceDetails(): ClientInsuranceDetail[] {
     return [...(this.insuranceDetails || [])].sort((a, b) => {
@@ -204,21 +183,15 @@ export class ClientMaster implements OnInit {
     });
   }
 
-  // =========================================
-  // ADDITIONAL DETAIL LABELS
-  // =========================================
-
   private readonly additionalDetailLabels: Record<string, string> = {
     name: 'Applicant Name',
     applicantName: 'Applicant Name',
     email: 'Email Address',
     phone: 'Phone Number',
     phoneNumber: 'Phone Number',
-
     passportNumber: 'Passport Number',
     identityNumber: 'Identity Document Number',
     documentNumber: 'Document Number',
-
     policyType: 'Policy Type',
     purposeOfTravel: 'Purpose of Travel',
     originCountry: 'Country of Origin',
@@ -227,16 +200,11 @@ export class ClientMaster implements OnInit {
     travelEndDate: 'Travel End Date',
     travellers: 'Number of Travellers',
     numberOfTravellers: 'Number of Travellers',
-
     dateOfBirth: 'Date of Birth',
     gender: 'Gender',
     nationality: 'Nationality',
     countryOfResidence: 'Country of Residence'
   };
-
-  // =========================================
-  // NORMALIZE FIELD KEY
-  // =========================================
 
   private normalizeDetailKey(key: string): string {
     return key
@@ -247,10 +215,6 @@ export class ClientMaster implements OnInit {
       .toLowerCase()
       .replace(/\s/g, '');
   }
-
-  // =========================================
-  // FORMAT ADDITIONAL DETAIL LABEL
-  // =========================================
 
   formatAdditionalDetailLabel(key: string): string {
     const normalizedKey = this.normalizeDetailKey(key);
@@ -274,15 +238,10 @@ export class ClientMaster implements OnInit {
       .replace(/\b\w/g, letter => letter.toUpperCase());
   }
 
-  // =========================================
-  // FORMAT ADDITIONAL DETAIL VALUE
-  // =========================================
-
   formatAdditionalDetailValue(
     key: string,
     value: unknown
   ): string {
-
     if (
       value === null ||
       value === undefined ||
@@ -327,14 +286,9 @@ export class ClientMaster implements OnInit {
     return String(value);
   }
 
-  // =========================================
-  // GROUP ADDITIONAL DETAILS
-  // =========================================
-
   getAdditionalDetailGroups(
     details: Record<string, string> | null | undefined
   ): AdditionalDetailGroup[] {
-
     if (!details) {
       return [];
     }
@@ -410,14 +364,9 @@ export class ClientMaster implements OnInit {
     return groups;
   }
 
-  // =========================================
-  // REQUEST STATUS DISPLAY LABEL
-  // =========================================
-
   getRequestStatusLabel(
     status: string | null | undefined
   ): string {
-
     if (!status) {
       return 'Not available';
     }
@@ -428,14 +377,9 @@ export class ClientMaster implements OnInit {
       .replace(/\b\w/g, letter => letter.toUpperCase());
   }
 
-  // =========================================
-  // REQUEST STATUS CSS CLASS
-  // =========================================
-
   getRequestStatusClass(
     status: string | null | undefined
   ): string {
-
     const normalized = (status || '').toUpperCase();
 
     if (
@@ -464,10 +408,6 @@ export class ClientMaster implements OnInit {
     return 'request-status-neutral';
   }
 
-  // =========================================
-  // LOAD CLIENTS
-  // =========================================
-
   loadClients(): void {
     this.loading = true;
     this.errorMessage = '';
@@ -481,18 +421,12 @@ export class ClientMaster implements OnInit {
       },
       error: (error: unknown) => {
         console.error('Unable to load clients:', error);
-
         this.errorMessage =
           'Unable to load client records. Please try again.';
-
         this.loading = false;
       }
     });
   }
-
-  // =========================================
-  // SEARCH
-  // =========================================
 
   get hasSearchCriteria(): boolean {
     return !!(
@@ -533,13 +467,8 @@ export class ClientMaster implements OnInit {
     this.searchPhone = '';
     this.searchId = '';
     this.searchEmail = '';
-
     this.filteredClients = [...this.clients];
   }
-
-  // =========================================
-  // SELECT CLIENT AND OPEN DETAILS
-  // =========================================
 
   selectClient(client: ClientDto): void {
     this.selectedClient = client;
@@ -570,7 +499,6 @@ export class ClientMaster implements OnInit {
       },
       error: (error: unknown) => {
         console.error('Unable to load client details:', error);
-
         if (this.selectedClient?.id === client.id) {
           this.popupLoading = false;
         }
@@ -580,10 +508,6 @@ export class ClientMaster implements OnInit {
     this.loadClientVersions(client.id);
     this.loadInsuranceDetails(client.id);
   }
-
-  // =========================================
-  // LOAD SELECTED CLIENT INSURANCE DETAILS
-  // =========================================
 
   loadInsuranceDetails(clientId: number): void {
     this.insuranceLoading = true;
@@ -610,32 +534,23 @@ export class ClientMaster implements OnInit {
         if (this.selectedClient?.id === clientId) {
           this.insuranceError =
             'Unable to load insurance details. Please try again.';
-
           this.insuranceLoading = false;
         }
       }
     });
   }
 
-  // =========================================
-  // REVEAL OR HIDE COMPLETE IDENTITY NUMBER
-  // =========================================
-
   toggleIdentityNumber(): void {
-
-    // Hide immediately when the number is already visible.
     if (this.identityNumberVisible) {
       this.identityNumberVisible = false;
       return;
     }
 
-    // Reveal immediately if the number was already retrieved.
     if (this.identityNumberFull) {
       this.identityNumberVisible = true;
       return;
     }
 
-    // Do not send duplicate requests.
     if (
       !this.selectedClient ||
       this.identityNumberLoading
@@ -645,7 +560,6 @@ export class ClientMaster implements OnInit {
 
     const clientId = this.selectedClient.id;
 
-    // Give immediate visual feedback.
     this.identityNumberError = '';
     this.identityNumberLoading = true;
     this.identityNumberRequestClientId = clientId;
@@ -654,8 +568,6 @@ export class ClientMaster implements OnInit {
       `/api/clients/${clientId}/identity-number`
     ).subscribe({
       next: (response) => {
-
-        // Ignore responses belonging to another selected client.
         if (
           this.selectedClient?.id !== clientId ||
           this.identityNumberRequestClientId !== clientId
@@ -700,10 +612,6 @@ export class ClientMaster implements OnInit {
     });
   }
 
-  // =========================================
-  // RESET IDENTITY NUMBER
-  // =========================================
-
   resetIdentityNumber(): void {
     this.identityNumberVisible = false;
     this.identityNumberLoading = false;
@@ -712,33 +620,17 @@ export class ClientMaster implements OnInit {
     this.identityNumberRequestClientId = null;
   }
 
-  // =========================================
-  // REQUEST HISTORY POPUP
-  // =========================================
-
   openRequestHistory(): void {
     this.historyPopupType = 'requests';
   }
-
-  // =========================================
-  // QUOTATION HISTORY POPUP
-  // =========================================
 
   openQuotationHistory(): void {
     this.historyPopupType = 'quotations';
   }
 
-  // =========================================
-  // CLOSE REQUEST / QUOTATION POPUP
-  // =========================================
-
   closeHistoryPopup(): void {
     this.historyPopupType = null;
   }
-
-  // =========================================
-  // LOAD CLIENT VERSION HISTORY
-  // =========================================
 
   loadClientVersions(clientId: number): void {
     this.api.clientVersions(clientId).subscribe({
@@ -753,17 +645,12 @@ export class ClientMaster implements OnInit {
       },
       error: (error: unknown) => {
         console.error('Unable to load client versions:', error);
-
         if (this.selectedClient?.id === clientId) {
           this.clientVersions = [];
         }
       }
     });
   }
-
-  // =========================================
-  // OPEN VERSION DETAILS
-  // =========================================
 
   openVersionDetails(version: ClientVersionDto): void {
     this.selectedVersion = version;
@@ -786,15 +673,10 @@ export class ClientMaster implements OnInit {
     );
   }
 
-  // =========================================
-  // BUILD VERSION COMPARISON
-  // =========================================
-
   buildVersionComparison(
     previous: ClientVersionDto,
     updated: ClientVersionDto
   ): void {
-
     this.comparisonPersonalFields = [
       this.createComparisonField(
         'Client Name',
@@ -857,16 +739,11 @@ export class ClientMaster implements OnInit {
     ];
   }
 
-  // =========================================
-  // CREATE COMPARISON ROW
-  // =========================================
-
   createComparisonField(
     label: string,
     previousValue: unknown,
     updatedValue: unknown
   ): VersionComparisonField {
-
     const previousText =
       this.formatComparisonValue(previousValue);
 
@@ -885,10 +762,6 @@ export class ClientMaster implements OnInit {
     };
   }
 
-  // =========================================
-  // FORMAT COMPARISON VALUES
-  // =========================================
-
   formatComparisonValue(value: unknown): string {
     if (
       value === null ||
@@ -905,20 +778,12 @@ export class ClientMaster implements OnInit {
     return String(value);
   }
 
-  // =========================================
-  // CHECK VALUE CHANGES
-  // =========================================
-
   areValuesDifferent(
     previousValue: string,
     updatedValue: string
   ): boolean {
     return previousValue.trim() !== updatedValue.trim();
   }
-
-  // =========================================
-  // COMPARISON COUNTS
-  // =========================================
 
   get totalChangedFields(): number {
     return this.comparisonRows.filter(
@@ -930,20 +795,12 @@ export class ClientMaster implements OnInit {
     return this.comparisonRows.length;
   }
 
-  // =========================================
-  // CHECK FIRST VERSION
-  // =========================================
-
   get isFirstVersion(): boolean {
     return !!(
       this.selectedVersion &&
       !this.previousVersion
     );
   }
-
-  // =========================================
-  // CLOSE VERSION POPUP
-  // =========================================
 
   closeVersionDetails(): void {
     this.selectedVersion = null;
@@ -952,10 +809,6 @@ export class ClientMaster implements OnInit {
     this.comparisonPersonalFields = [];
     this.comparisonIdentityFields = [];
   }
-
-  // =========================================
-  // CLOSE CLIENT POPUP
-  // =========================================
 
   closePopup(): void {
     this.closeVersionDetails();
@@ -971,10 +824,6 @@ export class ClientMaster implements OnInit {
 
     this.popupLoading = false;
   }
-
-  // =========================================
-  // CLIENT DISPLAY HELPERS
-  // =========================================
 
   getClientInitial(
     name: string | null | undefined
@@ -1012,19 +861,11 @@ export class ClientMaster implements OnInit {
     return date ? new Date(date) : null;
   }
 
-  // =========================================
-  // OBJECT KEY HELPER
-  // =========================================
-
   getObjectKeys(
     value: Record<string, any> | null | undefined
   ): string[] {
     return value ? Object.keys(value) : [];
   }
-
-  // =========================================
-  // TRACK BY HELPERS
-  // =========================================
 
   trackByVersion(
     index: number,
@@ -1047,8 +888,3 @@ export class ClientMaster implements OnInit {
     return entry.quotation.quotationId;
   }
 }
-
-
-
-
-

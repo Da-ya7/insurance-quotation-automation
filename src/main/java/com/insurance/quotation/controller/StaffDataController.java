@@ -1,3 +1,4 @@
+
 package com.insurance.quotation.controller;
 
 import java.io.IOException;
@@ -59,7 +60,7 @@ public class StaffDataController {
     private final QuotationRequestRepository requestRepository;
     private final ClientRepository clientRepository;
     private final MasterDataService masterData;
-    
+
     public StaffDataController(
             IncomingEmailRepository emailRepository,
             MissingFieldRepository missingFieldRepository,
@@ -76,9 +77,9 @@ public class StaffDataController {
         this.clientRepository = clientRepository;
         this.masterData = masterData;
     }
-    
+
     // ================= incoming emails =================
-    
+
     @GetMapping("/emails")
     @Transactional(readOnly = true)
     public List<Map<String, Object>> emails(
@@ -90,7 +91,7 @@ public class StaffDataController {
                 .filter(e -> blank(status) || status.equalsIgnoreCase(e.getProcessingStatus()))
                 .map(this::email).toList();
     }
-    
+
     @GetMapping("/emails/summary")
     @Transactional(readOnly = true)
     public Map<String, Object> emailSummary() {
@@ -106,7 +107,7 @@ public class StaffDataController {
         m.put("quotations", emailRepository.countEmailsWithQuotation());
         return m;
     }
-    
+
     // ================= missing information =================
 
     @GetMapping("/missing-information")
@@ -117,6 +118,7 @@ public class StaffDataController {
         List<MissingField> rows = "ALL".equalsIgnoreCase(status)
                 ? missingFieldRepository.findAllByOrderByCreatedAtDesc()
                 : missingFieldRepository.findByStatusOrderByCreatedAtDesc(status.toUpperCase());
+
         return rows.stream().map(this::missing).toList();
     }
 
@@ -140,7 +142,7 @@ public class StaffDataController {
                 .filter(q -> blank(status) || status.equalsIgnoreCase(q.getStatus()))
                 .map(this::quotation).toList();
     }
-    
+
     @GetMapping("/quotations/summary")
     @Transactional(readOnly = true)
     public Map<String, Object> quotationSummary() {
@@ -151,7 +153,7 @@ public class StaffDataController {
         m.put("superseded", quotationRepository.countByStatus("SUPERSEDED"));
         return m;
     }
-    
+
     @GetMapping("/quotations/{id}")
     @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> quotation(@PathVariable Long id) {
@@ -167,7 +169,7 @@ public class StaffDataController {
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
-    
+
     /** Every version of the quotation for the same request, newest first. */
     @GetMapping("/quotations/{id}/history")
     @Transactional(readOnly = true)
@@ -176,7 +178,9 @@ public class StaffDataController {
         if (q == null) {
             return ResponseEntity.notFound().build();
         }
+
         List<Map<String, Object>> out = new ArrayList<>();
+
         for (Quotation v : quotationRepository.findByQuotationRequestIdOrderByVersionNoDesc(
                 q.getQuotationRequest().getId())) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -190,20 +194,25 @@ public class StaffDataController {
             m.put("sentAt", v.getSentAt());
             out.add(m);
         }
+
         return ResponseEntity.ok(out);
     }
-    
+
     @GetMapping("/quotations/{id}/pdf")
     public ResponseEntity<?> pdf(@PathVariable Long id) throws IOException {
         Quotation q = quotationRepository.findById(id).orElse(null);
+
         if (q == null || q.getPdfPath() == null) {
             return ResponseEntity.notFound().build();
         }
+
         Path path = Paths.get(q.getPdfPath()).toAbsolutePath().normalize();
         Path root = Paths.get("generated", "quotations").toAbsolutePath().normalize();
+
         if (!path.startsWith(root) || !Files.exists(path)) {
             return ResponseEntity.notFound().build();
         }
+
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "inline; filename=\"" + q.getQuotationNumber() + ".pdf\"")
@@ -217,10 +226,14 @@ public class StaffDataController {
     @Transactional(readOnly = true)
     public Map<String, Object> dashboard() {
 
-        long processing = requestRepository.countByStatusIn(RequestStatusInfo.statuses(Group.PROCESSING));
-        long missing = requestRepository.countByStatusIn(RequestStatusInfo.statuses(Group.MISSING_DETAILS));
-        long sent = requestRepository.countByStatusIn(RequestStatusInfo.statuses(Group.COMPLETED));
-        long attention = requestRepository.countByStatusIn(RequestStatusInfo.statuses(Group.NEEDS_ATTENTION));
+        long processing = requestRepository.countByStatusIn(
+                RequestStatusInfo.statuses(Group.PROCESSING));
+        long missing = requestRepository.countByStatusIn(
+                RequestStatusInfo.statuses(Group.MISSING_DETAILS));
+        long sent = requestRepository.countByStatusIn(
+                RequestStatusInfo.statuses(Group.COMPLETED));
+        long attention = requestRepository.countByStatusIn(
+                RequestStatusInfo.statuses(Group.NEEDS_ATTENTION));
 
         long pendingEmails = emailRepository.countByProcessingStatus("RECEIVED");
         long failedEmails = emailRepository.countByProcessingStatus("FAILED");
@@ -250,9 +263,14 @@ public class StaffDataController {
         // graph: last 14 days, a row for every day (zero when nothing happened)
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         LocalDate first = today.minusDays(13);
-        Map<String, Long> reqPerDay = perDay(requestRepository.countCreatedPerDay(first.atStartOfDay()));
-        Map<String, Long> quotPerDay = perDay(quotationRepository.countCreatedPerDay(first.atStartOfDay()));
+
+        Map<String, Long> reqPerDay = perDay(
+                requestRepository.countCreatedPerDay(first.atStartOfDay()));
+        Map<String, Long> quotPerDay = perDay(
+                quotationRepository.countCreatedPerDay(first.atStartOfDay()));
+
         List<Map<String, Object>> daily = new ArrayList<>();
+
         for (int i = 0; i < 14; i++) {
             String d = first.plusDays(i).toString();
             Map<String, Object> row = new LinkedHashMap<>();
@@ -261,9 +279,11 @@ public class StaffDataController {
             row.put("quotations", quotPerDay.getOrDefault(d, 0L));
             daily.add(row);
         }
+
         m.put("dailyRequests", daily);
 
         List<Map<String, Object>> groups = new ArrayList<>();
+
         for (Group g : Group.values()) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("group", g.name());
@@ -271,12 +291,14 @@ public class StaffDataController {
             row.put("count", requestRepository.countByStatusIn(RequestStatusInfo.statuses(g)));
             groups.add(row);
         }
+
         m.put("requestsByGroup", groups);
 
         // old keys, kept so nothing that still reads them breaks
         m.put("pendingDetails", missing);
         m.put("quotationsGenerated", quotationsTotal);
         m.put("needsAttention", attention);
+
         return m;
     }
 
@@ -284,7 +306,9 @@ public class StaffDataController {
     @Transactional(readOnly = true)
     public Map<String, Object> report() {
         Map<RequestStatus, Long> byStatus = new EnumMap<>(RequestStatus.class);
-        requestRepository.findAll().forEach(r -> byStatus.merge(r.getStatus(), 1L, Long::sum));
+
+        requestRepository.findAll().forEach(
+                r -> byStatus.merge(r.getStatus(), 1L, Long::sum));
 
         Map<String, Long> statusCounts = new HashMap<>();
         byStatus.forEach((k, v) -> statusCounts.put(k.name(), v));
@@ -298,6 +322,7 @@ public class StaffDataController {
         m.put("requestsByStatus", statusCounts);
         m.put("totalQuotationValue", totalValue);
         m.put("generatedAt", LocalDateTime.now());
+
         return m;
     }
 
@@ -305,15 +330,19 @@ public class StaffDataController {
 
     private Map<String, Long> perDay(List<Object[]> rows) {
         Map<String, Long> out = new HashMap<>();
+
         for (Object[] r : rows) {
-            out.put(String.valueOf(r[0]).substring(0, 10), ((Number) r[1]).longValue());
+            out.put(String.valueOf(r[0]).substring(0, 10),
+                    ((Number) r[1]).longValue());
         }
+
         return out;
     }
 
     private Map<String, Object> email(IncomingEmail e) {
         Map<String, Object> m = new LinkedHashMap<>();
         QuotationRequest r = e.getQuotationRequest();
+
         m.put("id", e.getId());
         m.put("senderEmail", e.getSenderEmail());
         m.put("subject", e.getSubject());
@@ -326,23 +355,30 @@ public class StaffDataController {
         m.put("lastError", e.getLastError());
         m.put("receivedAt", e.getReceivedAt());
         m.put("requestId", r == null ? null : r.getId());
-        m.put("requestReference", r == null ? null : RequestStatusInfo.reference(r.getId(), r.getCreatedAt()));
+        m.put("requestReference", r == null ? null
+                : RequestStatusInfo.reference(r.getId(), r.getCreatedAt()));
         m.put("requestStatus", r == null ? null : r.getStatus());
-        m.put("requestStatusLabel", r == null ? null : RequestStatusInfo.label(r.getStatus()));
+        m.put("requestStatusLabel", r == null ? null
+                : RequestStatusInfo.label(r.getStatus()));
+
         Client c = r == null ? null : r.getClient();
+
         m.put("clientId", c == null ? null : c.getId());
         m.put("clientCode", c == null ? null : c.getClientCode());
         m.put("clientName", c == null ? null : c.getName());
-        m.put("insuranceType", r == null ? null : masterData.insuranceTypeLabel(r.getPolicyType()));
+        m.put("insuranceType", r == null ? null
+                : masterData.insuranceTypeLabel(r.getPolicyType()));
         m.put("quotationNumber", r == null ? null
                 : quotationRepository.findFirstByQuotationRequestIdOrderByVersionNoDesc(r.getId())
                         .map(Quotation::getQuotationNumber).orElse(null));
+
         return m;
     }
-    
+
     private Map<String, Object> missing(MissingField f) {
         QuotationRequest r = f.getQuotationRequest();
         Client c = r.getClient();
+
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", f.getId());
         m.put("requestId", r.getId());
@@ -352,6 +388,7 @@ public class StaffDataController {
         m.put("clientId", c.getId());
         m.put("clientCode", c.getClientCode());
         m.put("clientName", c.getName());
+        m.put("gender", c.getGender());
         m.put("clientEmail", c.getEmail());
         m.put("insuranceType", masterData.insuranceTypeLabel(r.getPolicyType()));
         m.put("field", f.getRequiredField().getDisplayLabel());
@@ -359,12 +396,14 @@ public class StaffDataController {
         m.put("status", f.getStatus());
         m.put("createdAt", f.getCreatedAt());
         m.put("resolvedAt", f.getResolvedAt());
+
         return m;
     }
 
     private Map<String, Object> quotation(Quotation q) {
         QuotationRequest r = q.getQuotationRequest();
         Client c = r.getClient();
+
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", q.getId());
         m.put("quotationNumber", q.getQuotationNumber());
@@ -374,6 +413,7 @@ public class StaffDataController {
         m.put("clientId", c.getId());
         m.put("clientCode", c.getClientCode());
         m.put("clientName", c.getName());
+        m.put("gender", c.getGender());
         m.put("clientEmail", c.getEmail());
         m.put("insuranceType", masterData.insuranceTypeLabel(r.getPolicyType()));
         m.put("premium", q.getPremiumAmount());
@@ -386,6 +426,7 @@ public class StaffDataController {
         m.put("hasPdf", q.getPdfPath() != null);
         m.put("createdAt", q.getCreatedAt());
         m.put("sentAt", q.getSentAt());
+
         return m;
     }
 

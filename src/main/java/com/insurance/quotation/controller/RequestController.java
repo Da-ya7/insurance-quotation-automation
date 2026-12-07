@@ -1,4 +1,3 @@
-
 package com.insurance.quotation.controller;
 
 import java.util.HashMap;
@@ -87,7 +86,8 @@ public class RequestController {
                                 Group.valueOf(group.trim().toUpperCase())));
 
                 requests = new java.util.ArrayList<>(requests);
-                requests.sort((a, b) -> Long.compare(b.getId(), a.getId()));
+                requests.sort((a, b) ->
+                        Long.compare(b.getId(), a.getId()));
 
             } catch (IllegalArgumentException e) {
 
@@ -268,6 +268,7 @@ public class RequestController {
                     body.put("totalAmount", q.getTotalAmount());
                     body.put("quotationStatus", q.getStatus());
                     body.put("quotationSentAt", q.getSentAt());
+
                     body.put("quotationPdfAvailable",
                             q.getPdfPath() != null
                                     && !q.getPdfPath().isBlank());
@@ -284,8 +285,10 @@ public class RequestController {
             em.put("id", e.getId());
             em.put("subject", e.getSubject());
             em.put("kind", e.getEmailKind());
+
             em.put("kindLabel",
                     RequestStatusInfo.emailKindLabel(e.getEmailKind()));
+
             em.put("receivedAt", e.getReceivedAt());
             em.put("status", e.getProcessingStatus());
 
@@ -381,6 +384,7 @@ public class RequestController {
         m.put("clientId", client.getId());
         m.put("clientCode", client.getClientCode());
         m.put("clientName", client.getName());
+        m.put("gender", client.getGender());
         m.put("clientEmail", client.getEmail());
 
         m.put("policyType", r.getPolicyType());
@@ -411,9 +415,14 @@ public class RequestController {
         m.put("statusGroup",
                 RequestStatusInfo.group(r.getStatus()).name());
 
-        // Internal staff approval status (separate from client response)
+        // =====================================================
+        // INTERNAL STAFF APPROVAL STATUS
+        // Uses the latest approval record by requestedAt.
+        // =====================================================
+
         ApprovalStatus approvalStatus = approvalRepository
-                .findFirstByQuotationRequest_IdOrderByRequestedAtDesc(r.getId())
+                .findFirstByQuotationRequest_IdOrderByRequestedAtDesc(
+                        r.getId())
                 .map(approval -> approval.getApprovalStatus())
                 .orElse(null);
 
@@ -504,6 +513,7 @@ public class RequestController {
         m.put("countryOfResidence", t.getCountryOfResidence());
         m.put("email", t.getEmail());
         m.put("phone", t.getPhone());
+
         m.put("preExistingMedicalConditions",
                 t.getPreExistingMedicalConditions());
 

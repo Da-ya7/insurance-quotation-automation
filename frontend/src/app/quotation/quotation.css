@@ -1,4 +1,3 @@
-
 /* =====================================
    PAGE
 ===================================== */
@@ -62,8 +61,6 @@
   font-size: 14px;
   color: #7d8797;
 }
-
-/* BACK ARROW */
 
 .back-arrow-btn {
   width: 42px;
@@ -188,7 +185,6 @@
   grid-template-columns: 245px minmax(0, 1fr);
   gap: 22px;
   align-items: stretch;
-
   flex: 1 1 0;
   min-height: 0;
   min-width: 0;
@@ -343,10 +339,8 @@
   min-width: 0;
   min-height: 0;
   height: 100%;
-
   overflow-x: hidden;
   overflow-y: auto;
-
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
@@ -357,12 +351,10 @@
   position: sticky;
   top: 0;
   z-index: 5;
-
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-
   flex-shrink: 0;
   margin: 0 0 14px;
   padding: 4px 0 12px;
@@ -625,14 +617,13 @@
 }
 
 /* =====================================
-   PAGINATION - 5 RECORDS PER PAGE
+   PAGINATION
 ===================================== */
 
 .pagination {
   position: sticky;
   bottom: 0;
   z-index: 5;
-
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -686,7 +677,7 @@
 }
 
 /* =====================================
-   DETAILS PANEL
+   LEGACY DETAILS PANEL
 ===================================== */
 
 .detail-panel {
@@ -713,7 +704,505 @@
 }
 
 /* =====================================
-   RESPONSIVE DESIGN
+   QUOTATION DETAILS POPUP OVERLAY
+===================================== */
+
+.quotation-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: hidden;
+}
+
+/* =====================================
+   MAIN POPUP
+===================================== */
+
+.quotation-modal {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  width: 100%;
+  max-width: 1000px;
+  max-height: 90vh;
+  min-width: 0;
+  min-height: 0;
+  margin: auto;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #e3e8f0;
+  border-radius: 16px;
+  box-shadow:
+    0 30px 80px rgba(15, 23, 42, 0.30),
+    0 5px 20px rgba(15, 23, 42, 0.08);
+  animation: quotationModalOpen 0.23s ease-out;
+}
+
+@keyframes quotationModalOpen {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* =====================================
+   POPUP HEADER
+===================================== */
+
+.quotation-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  flex-shrink: 0;
+  padding: 23px 27px;
+  background: linear-gradient(125deg, #172b4d 0%, #263f6c 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.quotation-modal-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+}
+
+.quotation-modal-icon {
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 21px;
+}
+
+.quotation-modal-heading h3 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+.quotation-modal-heading p {
+  margin: 6px 0 0;
+  color: #c5d2e5;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.quotation-modal-close {
+  width: 37px;
+  height: 37px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quotation-modal-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: rotate(90deg);
+}
+
+/* =====================================
+   POPUP BODY
+===================================== */
+
+.quotation-modal-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 25px 28px;
+  background: #f7f8fc;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f7f8fc;
+}
+
+.quotation-modal-body::-webkit-scrollbar {
+  width: 7px;
+}
+
+.quotation-modal-body::-webkit-scrollbar-track {
+  background: #f7f8fc;
+}
+
+.quotation-modal-body::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
+
+/* =====================================
+   LOADING
+===================================== */
+
+.quotation-detail-loading {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  color: #8490a3;
+  font-size: 13px;
+}
+
+.quotation-detail-loading p {
+  margin: 0;
+}
+
+.quotation-loading-spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #e5eaf2;
+  border-top-color: #5267d8;
+  border-radius: 50%;
+  animation: quotationSpin 0.8s linear infinite;
+}
+
+@keyframes quotationSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =====================================
+   STATUS AND VERSION
+===================================== */
+
+.quotation-detail-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 21px;
+}
+
+.quotation-detail-status .x-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* =====================================
+   INFORMATION SECTIONS
+===================================== */
+
+.quotation-detail-section {
+  margin-bottom: 19px;
+  padding: 21px 23px;
+  background: #ffffff;
+  border: 1px solid #e8ecf3;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(25, 42, 70, 0.025);
+}
+
+.quotation-detail-section h4 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 19px;
+  padding-bottom: 13px;
+  color: #263650;
+  font-size: 13px;
+  font-weight: 700;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.quotation-detail-section h4::before {
+  content: "";
+  width: 3px;
+  height: 16px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  background: #5267d8;
+}
+
+/* =====================================
+   CLIENT AND QUOTATION INFORMATION
+===================================== */
+
+.quotation-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 35px;
+  row-gap: 21px;
+  margin: 0;
+}
+
+.quotation-detail-grid > div {
+  min-width: 0;
+}
+
+.quotation-detail-grid dt {
+  margin: 0 0 6px;
+  color: #8994a6;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.quotation-detail-grid dd {
+  margin: 0;
+  color: #29384f;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.quotation-detail-grid dd a.x-link {
+  color: #5267d8;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.quotation-detail-grid dd a.x-link:hover {
+  text-decoration: underline;
+}
+
+/* =====================================
+   PREMIUM SUMMARY
+===================================== */
+
+.quotation-premium-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.quotation-premium-summary > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 88px;
+  padding: 17px 19px;
+  background: #f8f9fc;
+  border: 1px solid #edf0f5;
+  border-radius: 10px;
+}
+
+.quotation-premium-summary span {
+  color: #8490a3;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.quotation-premium-summary strong {
+  color: #29384f;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  overflow-wrap: anywhere;
+}
+
+.quotation-premium-summary .total-amount {
+  background: #eef2ff;
+  border: 1px solid #dfe6ff;
+}
+
+.quotation-premium-summary .total-amount span {
+  color: #6576bb;
+}
+
+.quotation-premium-summary .total-amount strong {
+  color: #435bc2;
+  font-size: 19px;
+}
+
+/* =====================================
+   TABLE WRAPPER
+===================================== */
+
+.quotation-modal-table-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid #edf0f5;
+  border-radius: 9px;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* =====================================
+   QUOTATION TABLE
+===================================== */
+
+.quotation-modal-table {
+  width: 100%;
+  min-width: 500px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.quotation-modal-table th {
+  padding: 13px 16px;
+  background: #f4f6fa;
+  color: #758198;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  border-bottom: 1px solid #e8edf4;
+}
+
+.quotation-modal-table td {
+  padding: 13px 16px;
+  background: #ffffff;
+  color: #48566c;
+  font-size: 12px;
+  font-weight: 500;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.quotation-modal-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.quotation-modal-table tbody tr:hover td {
+  background: #fafbfe;
+}
+
+.quotation-modal-table .amount-column {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.quotation-modal-table .quotation-total-row td {
+  background: #f2f5fc;
+  color: #263650;
+  font-size: 13px;
+}
+
+/* VERSION HISTORY */
+
+.history-table {
+  min-width: 800px;
+}
+
+/* =====================================
+   POPUP ACTION BUTTONS
+===================================== */
+
+.quotation-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 7px;
+  padding: 19px 0 3px;
+  border-top: 1px solid #e7ebf2;
+}
+
+.quotation-modal-actions .outline-btn,
+.quotation-modal-actions .pdf-btn,
+.quotation-modal-done {
+  min-height: 39px;
+  padding: 9px 17px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quotation-modal-actions .outline-btn {
+  background: #ffffff;
+  border: 1px solid #d8dee8;
+  color: #5267d8;
+}
+
+.quotation-modal-actions .outline-btn:hover:not(:disabled) {
+  background: #f1f4ff;
+  border-color: #5267d8;
+}
+
+.quotation-modal-actions .pdf-btn {
+  background: #5267d8;
+  border: 1px solid #5267d8;
+  color: #ffffff;
+}
+
+.quotation-modal-actions .pdf-btn:hover:not(:disabled) {
+  background: #4357c5;
+  border-color: #4357c5;
+}
+
+.quotation-modal-done {
+  background: #253e68;
+  border: 1px solid #253e68;
+  color: #ffffff;
+}
+
+.quotation-modal-done:hover {
+  background: #172b4d;
+  border-color: #172b4d;
+  box-shadow: 0 3px 9px rgba(23, 43, 77, 0.18);
+}
+
+.quotation-modal-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   GENERAL MESSAGES
+===================================== */
+
+.x-muted {
+  color: #8992a2;
+  font-size: 12px;
+}
+
+.x-empty {
+  padding: 30px 15px;
+  color: #8992a2;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* =====================================
+   RESPONSIVE - TABLET
 ===================================== */
 
 @media (max-width: 1100px) {
@@ -744,6 +1233,10 @@
     border-left: none;
   }
 }
+
+/* =====================================
+   RESPONSIVE - SMALL LAPTOP / TABLET
+===================================== */
 
 @media (max-width: 800px) {
   .quotation-page {
@@ -779,7 +1272,31 @@
   .quotation-content {
     min-height: 0;
   }
+
+  .quotation-modal-overlay {
+    padding: 13px;
+  }
+
+  .quotation-modal {
+    max-height: 94vh;
+  }
+
+  .quotation-modal-header {
+    padding: 19px 20px;
+  }
+
+  .quotation-modal-body {
+    padding: 19px 20px;
+  }
+
+  .quotation-detail-section {
+    padding: 18px;
+  }
 }
+
+/* =====================================
+   RESPONSIVE - MOBILE
+===================================== */
 
 @media (max-width: 600px) {
   .quotation-page {
@@ -853,7 +1370,107 @@
     width: 100%;
     justify-content: space-between;
   }
+
+  .quotation-modal-overlay {
+    padding: 8px;
+  }
+
+  .quotation-modal {
+    max-height: 96vh;
+    border-radius: 12px;
+  }
+
+  .quotation-modal-header {
+    padding: 15px;
+  }
+
+  .quotation-modal-heading {
+    gap: 10px;
+  }
+
+  .quotation-modal-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .quotation-modal-heading h3 {
+    font-size: 16px;
+  }
+
+  .quotation-modal-heading p {
+    font-size: 11px;
+  }
+
+  .quotation-modal-body {
+    padding: 14px;
+  }
+
+  .quotation-detail-grid {
+    grid-template-columns: 1fr;
+    row-gap: 15px;
+  }
+
+  .quotation-premium-summary {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+
+  .quotation-premium-summary > div {
+    min-height: 72px;
+  }
+
+  .quotation-modal-actions {
+    justify-content: stretch;
+  }
+
+  .quotation-modal-actions button {
+    flex: 1 1 auto;
+  }
 }
+
+/* =====================================
+   RESPONSIVE - SMALL MOBILE
+===================================== */
+
+@media (max-width: 450px) {
+  .quotation-modal-overlay {
+    padding: 7px;
+  }
+
+  .quotation-modal {
+    max-height: 96vh;
+    border-radius: 10px;
+  }
+
+  .quotation-modal-header {
+    padding: 14px;
+  }
+
+  .quotation-modal-heading h3 {
+    font-size: 15px;
+  }
+
+  .quotation-modal-body {
+    padding: 13px;
+  }
+
+  .quotation-detail-section {
+    padding: 15px;
+  }
+
+  .quotation-modal-actions {
+    gap: 7px;
+  }
+
+  .quotation-modal-actions button {
+    padding: 9px 11px;
+    font-size: 11px;
+  }
+}
+
+/* =====================================
+   EXTRA SMALL MOBILE
+===================================== */
 
 @media (max-width: 380px) {
   .trip-info {

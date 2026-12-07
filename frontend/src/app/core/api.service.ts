@@ -1,4 +1,3 @@
-
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -118,6 +117,7 @@ export interface RequestDto {
   clientId: number;
   clientCode: string | null;
   clientName: string | null;
+  gender: string | null;
   clientEmail: string;
   policyType: string | null;
   insuranceType: string | null;
@@ -184,7 +184,11 @@ export interface RequestDetailDto extends RequestDto {
     closedAt: string | null;
     closureReason: string | null;
   }[];
-  missing: { field: string; fieldName: string; status: string }[];
+  missing: {
+    field: string;
+    fieldName: string;
+    status: string;
+  }[];
 }
 
 export interface RequestSummary {
@@ -247,6 +251,7 @@ export interface MissingDto {
   clientId: number | null;
   clientCode: string | null;
   clientName: string | null;
+  gender: string | null;
   clientEmail: string;
   insuranceType: string | null;
   field: string;
@@ -273,6 +278,7 @@ export interface QuotationDto {
   clientId: number | null;
   clientCode: string | null;
   clientName: string | null;
+  gender: string | null;
   clientEmail: string;
   insuranceType: string | null;
   premium: number;
@@ -288,7 +294,10 @@ export interface QuotationDto {
 }
 
 export interface QuotationDetailDto extends QuotationDto {
-  items: { description: string; amount: number }[];
+  items: {
+    description: string;
+    amount: number;
+  }[];
 }
 
 export interface QuotationHistoryDto {
@@ -332,12 +341,22 @@ export interface DashboardStats {
   quotationsAccepted: number;
   quotationsRejected: number;
   openMissingFields: number;
-  dailyRequests: { date: string; requests: number; quotations: number }[];
-  requestsByGroup: { group: string; label: string; count: number }[];
+  dailyRequests: {
+    date: string;
+    requests: number;
+    quotations: number;
+  }[];
+  requestsByGroup: {
+    group: string;
+    label: string;
+    count: number;
+  }[];
   pendingDetails: number;
   quotationsGenerated: number;
   needsAttention: number;
 }
+
+// ------------------------------------------------------------------ reports
 
 export interface ReportSummary {
   requestsByStatus: Record<string, number>;
@@ -374,7 +393,12 @@ export interface IdentityTypeDto {
   active: boolean;
 }
 
-export type FieldDataType = 'TEXT' | 'DATE' | 'NUMBER' | 'EMAIL' | 'PHONE';
+export type FieldDataType =
+  | 'TEXT'
+  | 'DATE'
+  | 'NUMBER'
+  | 'EMAIL'
+  | 'PHONE';
 
 export interface RequiredFieldDto {
   id: number;
@@ -477,6 +501,7 @@ export interface OtpSendResult {
   expiresInSeconds: number;
 }
 
+// Form-link OTP verification
 export interface OtpVerifyResult {
   verified: boolean;
   attemptsLeft?: number;
@@ -567,7 +592,11 @@ export interface FormSubmitPayload {
   verificationToken?: string;
 }
 
-function params(obj: Record<string, string | null | undefined>): HttpParams {
+// ------------------------------------------------------------------ HTTP PARAMS
+
+function params(
+  obj: Record<string, string | null | undefined>
+): HttpParams {
   let p = new HttpParams();
 
   for (const [k, v] of Object.entries(obj)) {
@@ -579,14 +608,23 @@ function params(obj: Record<string, string | null | undefined>): HttpParams {
   return p;
 }
 
+// ------------------------------------------------------------------ API SERVICE
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
+
   private http = inject(HttpClient);
 
   // ---- auth
 
-  login(email: string, password: string): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>('/api/auth/login', { email, password });
+  login(
+    email: string,
+    password: string
+  ): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(
+      '/api/auth/login',
+      { email, password }
+    );
   }
 
   // ---- user management (ADMIN only)
@@ -642,81 +680,123 @@ export class ApiService {
   // ---- dashboard / reports
 
   dashboardStats(): Observable<DashboardStats> {
-    return this.http.get<DashboardStats>('/api/dashboard/stats');
+    return this.http.get<DashboardStats>(
+      '/api/dashboard/stats'
+    );
   }
 
   reportSummary(): Observable<ReportSummary> {
-    return this.http.get<ReportSummary>('/api/reports/summary');
+    return this.http.get<ReportSummary>(
+      '/api/reports/summary'
+    );
   }
 
   runAutomation(): Observable<unknown> {
-    return this.http.post('/api/automation/process', {});
+    return this.http.post(
+      '/api/automation/process',
+      {}
+    );
   }
 
   // ---- emails
 
-  emails(kind?: string | null, status?: string | null): Observable<EmailDto[]> {
+  emails(
+    kind?: string | null,
+    status?: string | null
+  ): Observable<EmailDto[]> {
     return this.http.get<EmailDto[]>('/api/emails', {
       params: params({ kind, status })
     });
   }
 
   emailSummary(): Observable<EmailSummary> {
-    return this.http.get<EmailSummary>('/api/emails/summary');
+    return this.http.get<EmailSummary>(
+      '/api/emails/summary'
+    );
   }
 
   // ---- requests
 
-  requests(status?: string | null, group?: string | null): Observable<RequestDto[]> {
+  requests(
+    status?: string | null,
+    group?: string | null
+  ): Observable<RequestDto[]> {
     return this.http.get<RequestDto[]>('/api/requests', {
       params: params({ status, group })
     });
   }
 
   requestSummary(): Observable<RequestSummary> {
-    return this.http.get<RequestSummary>('/api/requests/summary');
+    return this.http.get<RequestSummary>(
+      '/api/requests/summary'
+    );
   }
 
   request(id: number): Observable<RequestDetailDto> {
-    return this.http.get<RequestDetailDto>(`/api/requests/${id}`);
+    return this.http.get<RequestDetailDto>(
+      `/api/requests/${id}`
+    );
   }
 
   // ---- missing information
 
-  missingInformation(status: string = 'OPEN'): Observable<MissingDto[]> {
-    return this.http.get<MissingDto[]>('/api/missing-information', {
-      params: params({ status })
-    });
+  missingInformation(
+    status: string = 'OPEN'
+  ): Observable<MissingDto[]> {
+    return this.http.get<MissingDto[]>(
+      '/api/missing-information',
+      {
+        params: params({ status })
+      }
+    );
   }
 
   missingSummary(): Observable<MissingSummary> {
-    return this.http.get<MissingSummary>('/api/missing-information/summary');
+    return this.http.get<MissingSummary>(
+      '/api/missing-information/summary'
+    );
   }
 
   // ---- quotations
 
-  quotations(status?: string | null): Observable<QuotationDto[]> {
-    return this.http.get<QuotationDto[]>('/api/quotations', {
-      params: params({ status })
-    });
+  quotations(
+    status?: string | null
+  ): Observable<QuotationDto[]> {
+    return this.http.get<QuotationDto[]>(
+      '/api/quotations',
+      {
+        params: params({ status })
+      }
+    );
   }
 
   quotationSummary(): Observable<QuotationSummary> {
-    return this.http.get<QuotationSummary>('/api/quotations/summary');
+    return this.http.get<QuotationSummary>(
+      '/api/quotations/summary'
+    );
   }
 
   quotation(id: number): Observable<QuotationDetailDto> {
-    return this.http.get<QuotationDetailDto>(`/api/quotations/${id}`);
+    return this.http.get<QuotationDetailDto>(
+      `/api/quotations/${id}`
+    );
   }
 
-  quotationHistory(id: number): Observable<QuotationHistoryDto[]> {
-    return this.http.get<QuotationHistoryDto[]>(`/api/quotations/${id}/history`);
+  quotationHistory(
+    id: number
+  ): Observable<QuotationHistoryDto[]> {
+    return this.http.get<QuotationHistoryDto[]>(
+      `/api/quotations/${id}/history`
+    );
   }
 
   quotationPdf(id: number): Observable<Blob> {
-    return this.http.get(`/api/quotations/${id}/pdf`, {
-      responseType: 'blob'
-    });
+    return this.http.get(
+      `/api/quotations/${id}/pdf`,
+      {
+        responseType: 'blob'
+      }
+    );
   }
 
   // ---- clients
@@ -726,28 +806,50 @@ export class ApiService {
   }
 
   client(id: number): Observable<ClientDto> {
-    return this.http.get<ClientDto>(`/api/clients/${id}`);
+    return this.http.get<ClientDto>(
+      `/api/clients/${id}`
+    );
   }
 
-  clientVersions(id: number): Observable<ClientVersionDto[]> {
-    return this.http.get<ClientVersionDto[]>(`/api/clients/${id}/versions`);
+  clientVersions(
+    id: number
+  ): Observable<ClientVersionDto[]> {
+    return this.http.get<ClientVersionDto[]>(
+      `/api/clients/${id}/versions`
+    );
   }
 
-  updateClient(id: number, body: ClientUpdate): Observable<ClientDto> {
-    return this.http.put<ClientDto>(`/api/clients/${id}`, body);
+  updateClient(
+    id: number,
+    body: ClientUpdate
+  ): Observable<ClientDto> {
+    return this.http.put<ClientDto>(
+      `/api/clients/${id}`,
+      body
+    );
   }
 
   // ---- master data (staff)
 
   insuranceTypes(): Observable<InsuranceTypeDto[]> {
-    return this.http.get<InsuranceTypeDto[]>('/api/master/insurance-types');
+    return this.http.get<InsuranceTypeDto[]>(
+      '/api/master/insurance-types'
+    );
   }
 
-  createInsuranceType(body: Partial<InsuranceTypeDto>): Observable<InsuranceTypeDto> {
-    return this.http.post<InsuranceTypeDto>('/api/master/insurance-types', body);
+  createInsuranceType(
+    body: Partial<InsuranceTypeDto>
+  ): Observable<InsuranceTypeDto> {
+    return this.http.post<InsuranceTypeDto>(
+      '/api/master/insurance-types',
+      body
+    );
   }
 
-  updateInsuranceType(code: string, body: Partial<InsuranceTypeDto>): Observable<InsuranceTypeDto> {
+  updateInsuranceType(
+    code: string,
+    body: Partial<InsuranceTypeDto>
+  ): Observable<InsuranceTypeDto> {
     return this.http.put<InsuranceTypeDto>(
       `/api/master/insurance-types/${encodeURIComponent(code)}`,
       body
@@ -755,63 +857,117 @@ export class ApiService {
   }
 
   countries(): Observable<CountryDto[]> {
-    return this.http.get<CountryDto[]>('/api/master/countries');
+    return this.http.get<CountryDto[]>(
+      '/api/master/countries'
+    );
   }
 
-  updateCountry(code: string, body: { name: string; active: boolean }): Observable<CountryDto> {
+  updateCountry(
+    code: string,
+    body: { name: string; active: boolean }
+  ): Observable<CountryDto> {
     return this.http.put<CountryDto>(
       `/api/master/countries/${encodeURIComponent(code)}`,
       body
     );
   }
 
-  identityTypes(country?: string | null): Observable<IdentityTypeDto[]> {
-    return this.http.get<IdentityTypeDto[]>('/api/master/identity-types', {
-      params: params({ country })
-    });
+  identityTypes(
+    country?: string | null
+  ): Observable<IdentityTypeDto[]> {
+    return this.http.get<IdentityTypeDto[]>(
+      '/api/master/identity-types',
+      {
+        params: params({ country })
+      }
+    );
   }
 
-  createIdentityType(body: Partial<IdentityTypeDto>): Observable<IdentityTypeDto> {
-    return this.http.post<IdentityTypeDto>('/api/master/identity-types', body);
+  createIdentityType(
+    body: Partial<IdentityTypeDto>
+  ): Observable<IdentityTypeDto> {
+    return this.http.post<IdentityTypeDto>(
+      '/api/master/identity-types',
+      body
+    );
   }
 
-  updateIdentityType(id: number, body: Partial<IdentityTypeDto>): Observable<IdentityTypeDto> {
-    return this.http.put<IdentityTypeDto>(`/api/master/identity-types/${id}`, body);
+  updateIdentityType(
+    id: number,
+    body: Partial<IdentityTypeDto>
+  ): Observable<IdentityTypeDto> {
+    return this.http.put<IdentityTypeDto>(
+      `/api/master/identity-types/${id}`,
+      body
+    );
   }
 
-  requiredFields(insuranceType?: string | null): Observable<RequiredFieldDto[]> {
-    return this.http.get<RequiredFieldDto[]>('/api/master/required-fields', {
-      params: params({ insuranceType })
-    });
+  requiredFields(
+    insuranceType?: string | null
+  ): Observable<RequiredFieldDto[]> {
+    return this.http.get<RequiredFieldDto[]>(
+      '/api/master/required-fields',
+      {
+        params: params({ insuranceType })
+      }
+    );
   }
 
-  createRequiredField(body: Partial<RequiredFieldDto>): Observable<RequiredFieldDto> {
-    return this.http.post<RequiredFieldDto>('/api/master/required-fields', body);
+  createRequiredField(
+    body: Partial<RequiredFieldDto>
+  ): Observable<RequiredFieldDto> {
+    return this.http.post<RequiredFieldDto>(
+      '/api/master/required-fields',
+      body
+    );
   }
 
-  updateRequiredField(id: number, body: Partial<RequiredFieldDto>): Observable<RequiredFieldDto> {
-    return this.http.put<RequiredFieldDto>(`/api/master/required-fields/${id}`, body);
+  updateRequiredField(
+    id: number,
+    body: Partial<RequiredFieldDto>
+  ): Observable<RequiredFieldDto> {
+    return this.http.put<RequiredFieldDto>(
+      `/api/master/required-fields/${id}`,
+      body
+    );
   }
 
   emailKeywords(): Observable<EmailKeywordDto[]> {
-    return this.http.get<EmailKeywordDto[]>('/api/master/email-keywords');
+    return this.http.get<EmailKeywordDto[]>(
+      '/api/master/email-keywords'
+    );
   }
 
-  createEmailKeyword(keyword: string): Observable<EmailKeywordDto> {
-    return this.http.post<EmailKeywordDto>('/api/master/email-keywords', { keyword });
+  createEmailKeyword(
+    keyword: string
+  ): Observable<EmailKeywordDto> {
+    return this.http.post<EmailKeywordDto>(
+      '/api/master/email-keywords',
+      { keyword }
+    );
   }
 
-  updateEmailKeyword(id: number, active: boolean): Observable<EmailKeywordDto> {
-    return this.http.put<EmailKeywordDto>(`/api/master/email-keywords/${id}`, { active });
+  updateEmailKeyword(
+    id: number,
+    active: boolean
+  ): Observable<EmailKeywordDto> {
+    return this.http.put<EmailKeywordDto>(
+      `/api/master/email-keywords/${id}`,
+      { active }
+    );
   }
 
   deleteEmailKeyword(id: number): Observable<unknown> {
-    return this.http.delete(`/api/master/email-keywords/${id}`);
+    return this.http.delete(
+      `/api/master/email-keywords/${id}`
+    );
   }
 
   // ---- public (no login)
 
-  sendNewCustomerOtp(phone: string): Observable<NewCustomerOtpSendResult> {
+  sendNewCustomerOtp(
+    phone: string
+  ): Observable<NewCustomerOtpSendResult> {
     return this.http.post<NewCustomerOtpSendResult>(
       '/api/public/phone-otp/send',
       { phone }
@@ -866,17 +1022,25 @@ export class ApiService {
   }
 
   publicInsuranceTypes(): Observable<PublicInsuranceType[]> {
-    return this.http.get<PublicInsuranceType[]>('/api/public/master/insurance-types');
+    return this.http.get<PublicInsuranceType[]>(
+      '/api/public/master/insurance-types'
+    );
   }
 
   publicCountries(): Observable<PublicCountry[]> {
-    return this.http.get<PublicCountry[]>('/api/public/master/countries');
+    return this.http.get<PublicCountry[]>(
+      '/api/public/master/countries'
+    );
   }
 
-  publicIdentityTypes(country: string): Observable<PublicIdentityType[]> {
+  publicIdentityTypes(
+    country: string
+  ): Observable<PublicIdentityType[]> {
     return this.http.get<PublicIdentityType[]>(
       '/api/public/master/identity-types',
-      { params: params({ country }) }
+      {
+        params: params({ country })
+      }
     );
   }
 
@@ -899,7 +1063,10 @@ export class ApiService {
     );
   }
 
-  verifyOtp(token: string, code: string): Observable<OtpVerifyResult> {
+  verifyOtp(
+    token: string,
+    code: string
+  ): Observable<OtpVerifyResult> {
     return this.http.post<OtpVerifyResult>(
       `/api/public/form-links/${encodeURIComponent(token)}/otp/verify`,
       { code }
@@ -915,7 +1082,10 @@ export class ApiService {
       ? `/api/public/form-links/${encodeURIComponent(token)}/submit`
       : `/api/public/forms/${encodeURIComponent(type)}/submit`;
 
-    return this.http.post<SubmissionResult>(url, payload);
+    return this.http.post<SubmissionResult>(
+      url,
+      payload
+    );
   }
 
   submitQuotationForm(
@@ -925,7 +1095,9 @@ export class ApiService {
     return this.http.post<SubmissionResult>(
       '/api/public/quotation-requests',
       payload,
-      { params: params({ token }) }
+      {
+        params: params({ token })
+      }
     );
   }
 
@@ -938,7 +1110,9 @@ export class ApiService {
     return this.http.post(
       `/api/public/quotation-response/${encodeURIComponent(token)}`,
       { decision },
-      { responseType: 'text' }
+      {
+        responseType: 'text'
+      }
     );
   }
 }

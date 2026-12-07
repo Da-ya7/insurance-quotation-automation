@@ -4,10 +4,12 @@ import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
+
 import { ApiService, MissingDto, MissingSummary } from '../core/api.service';
-import { avatarColor, initials, shortDate, statusLabel } from '../core/format';
+import { shortDate, statusLabel } from '../core/format';
 import { goBackOrHome } from '../core/nav';
 import { startPolling } from '../core/polling';
+import { ClientAvatarComponent } from '../shared/client-avatar/client-avatar.component';
 
 interface MissingGroup {
   requestId: number;
@@ -15,6 +17,7 @@ interface MissingGroup {
   requestStatusLabel: string | null;
   clientCode: string | null;
   clientName: string | null;
+  clientGender: string | null;
   clientEmail: string;
   insuranceType: string | null;
   open: MissingDto[];
@@ -25,7 +28,7 @@ interface MissingGroup {
 @Component({
   selector: 'app-missing-information',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, ClientAvatarComponent],
   templateUrl: './missing-information.html',
   styleUrl: './missing-information.css'
 })
@@ -37,8 +40,6 @@ export class MissingInformation {
   private router = inject(Router);
   private location = inject(Location);
 
-  readonly initials = initials;
-  readonly avatarColor = avatarColor;
   readonly shortDate = shortDate;
   readonly statusLabel = statusLabel;
 
@@ -148,6 +149,7 @@ export class MissingInformation {
           requestStatusLabel: item.requestStatusLabel,
           clientCode: item.clientCode,
           clientName: item.clientName,
+          clientGender: item.gender,
           clientEmail: item.clientEmail,
           insuranceType: item.insuranceType,
           open: [],

@@ -1,0 +1,40 @@
+<div
+  class="client-avatar"
+  [ngClass]="['avatar-' + size, normalizedGender ? 'avatar-' + normalizedGender : 'avatar-neutral']"
+  [attr.aria-label]="name || 'Client'"
+  role="img">
+
+  @if (normalizedGender === 'male') {
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="50" class="avatar-background male-bg"/>
+      <path d="M18 100 Q20 72 50 70 Q80 72 82 100Z" class="male-suit"/>
+      <path d="M39 70 L50 85 L61 70 L57 100 L43 100Z" class="shirt"/>
+      <path d="M43 66 H57 V79 Q50 87 43 79Z" class="neck"/>
+      <ellipse cx="50" cy="43" rx="19" ry="23" class="skin"/>
+      <path d="M31 43 Q28 15 50 16 Q73 15 70 44 L66 32 Q53 37 35 29Z" class="male-hair"/>
+      <path d="M34 48 Q37 60 50 62 Q63 60 66 48 Q64 69 50 70 Q36 69 34 48Z" class="skin"/>
+      <path d="M42 44 Q45 42 47 44 M54 44 Q57 42 59 44" class="eyes"/>
+      <path d="M45 54 Q50 57 55 54" class="mouth"/>
+    </svg>
+  }
+  @else if (normalizedGender === 'female') {
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="50" class="avatar-background female-bg"/>
+      <path d="M17 100 Q20 70 50 70 Q80 70 83 100Z" class="female-blazer"/>
+      <path d="M40 70 L50 84 L60 70 L57 100 L43 100Z" class="shirt"/>
+      <path d="M43 65 H57 V79 Q50 86 43 79Z" class="neck"/>
+      <path d="M29 46 Q25 15 50 14 Q76 15 71 48 L69 68 Q62 77 58 71 L63 40 Q50 31 36 40 L42 71 Q33 77 28 67Z" class="female-hair"/>
+      <ellipse cx="50" cy="43" rx="18" ry="22" class="skin"/>
+      <path d="M34 46 Q37 59 50 61 Q63 59 66 46 Q64 69 50 70 Q36 69 34 46Z" class="skin"/>
+      <path d="M42 44 Q45 42 47 44 M54 44 Q57 42 59 44" class="eyes"/>
+      <path d="M45 54 Q50 57 55 54" class="mouth"/>
+      <path d="M31 43 Q28 24 42 20 Q53 15 64 23 Q70 29 69 43 Q58 35 50 34 Q40 34 31 43Z" class="female-hair"/>
+    </svg>
+  }
+  @else {
+    <span class="avatar-initials">
+      {{ displayInitials }}
+    </span>
+  }
+
+</div>

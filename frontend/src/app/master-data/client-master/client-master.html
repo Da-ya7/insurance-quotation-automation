@@ -116,9 +116,13 @@
 
             <td>
               <div class="client-name-cell">
-                <div class="small-avatar">
-                  {{ getClientInitial(client.name) }}
-                </div>
+                <app-client-avatar
+                  [name]="client.name"
+                  [gender]="client.gender"
+                  [fallback]="client.email"
+                  size="small">
+                </app-client-avatar>
+
                 <span>{{ client.name || 'Not available' }}</span>
               </div>
             </td>
@@ -202,9 +206,12 @@
 
       <!-- CLIENT PROFILE -->
       <div class="client-profile">
-        <div class="profile-avatar">
-          {{ getClientInitial(client.name) }}
-        </div>
+        <app-client-avatar
+          [name]="client.name"
+          [gender]="client.gender"
+          [fallback]="client.email"
+          size="large">
+        </app-client-avatar>
 
         <div class="profile-information">
           <h3>{{ client.name || 'Not available' }}</h3>
