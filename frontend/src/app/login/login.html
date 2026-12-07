@@ -1,227 +1,166 @@
+
 <div class="login-page">
 
-  <!-- ================= LEFT PANEL ================= -->
+  <!-- LEFT BRAND PANEL -->
   <section class="brand-panel">
+
+    <div class="background-globe" aria-hidden="true"></div>
+    <div class="plane-decoration" aria-hidden="true">✈</div>
 
     <div class="brand-content">
 
-      <!-- Brand -->
+      <!-- IQAS WENXT LOGO -->
       <div class="brand-header">
-        <div class="shield-logo">
-          <span>☂</span>
-        </div>
+        <div class="brand-logo">
+          <div class="logo-symbol" aria-hidden="true">✈</div>
 
-        <div>
-          <h2>Insurance Automation</h2>
-          <p>Email · Quotation · Client Management</p>
+          <div class="logo-text">
+            <div class="logo-iqas">IQAS</div>
+            <div class="logo-wenxt">WENXT</div>
+            <div class="logo-technologies">TECHNOLOGIES</div>
+          </div>
         </div>
       </div>
 
-      <!-- Main heading -->
+      <!-- HERO CONTENT -->
       <div class="hero-content">
         <h1>
           Intelligent Insurance
-          <span>Email &amp; Quotation</span>
-          Automation
+          <span>Email &amp; Quotation Automation</span>
         </h1>
 
         <p class="hero-description">
           Automate email processing, quotation requests,
-          client information and quotation generation
-          in one intelligent platform.
+          client information and quotation generation in one
+          intelligent platform.
         </p>
       </div>
 
-      <!-- Workflow -->
+      <!-- WORKFLOW -->
       <div class="workflow">
 
         <div class="workflow-item">
-          <div class="workflow-icon">✉</div>
+          <div class="workflow-icon" aria-hidden="true">✉</div>
           <strong>Incoming<br>Email</strong>
         </div>
 
-        <div class="arrow">→</div>
+        <div class="arrow" aria-hidden="true">→</div>
 
         <div class="workflow-item">
-          <div class="workflow-icon">▤</div>
+          <div class="workflow-icon" aria-hidden="true">▤</div>
           <strong>Information<br>Extraction</strong>
         </div>
 
-        <div class="arrow">→</div>
+        <div class="arrow" aria-hidden="true">→</div>
 
         <div class="workflow-item">
-          <div class="workflow-icon">♙</div>
+          <div class="workflow-icon" aria-hidden="true">▣</div>
           <strong>Quotation<br>Request</strong>
         </div>
 
-        <div class="arrow">→</div>
+        <div class="arrow" aria-hidden="true">→</div>
 
         <div class="workflow-item">
-          <div class="workflow-icon gold-icon">▣</div>
+          <div class="workflow-icon gold-icon" aria-hidden="true">✓</div>
           <strong>Quotation<br>Generated</strong>
         </div>
 
       </div>
 
-      <!-- Features -->
+      <!-- FEATURES -->
       <div class="features">
 
         <div class="feature">
-          <div class="feature-icon">ϟ</div>
-          <span>Automated Email Processing</span>
+          <div class="feature-icon" aria-hidden="true">ϟ</div>
+          <span>Automated<br>Email Processing</span>
         </div>
 
         <div class="feature">
-          <div class="feature-icon">▤</div>
-          <span>Smart Quotation Management</span>
+          <div class="feature-icon" aria-hidden="true">▤</div>
+          <span>Smart Quotation<br>Management</span>
         </div>
 
         <div class="feature">
-          <div class="feature-icon">♙</div>
-          <span>Client &amp; Policy Management</span>
+          <div class="feature-icon" aria-hidden="true">♙</div>
+          <span>Client &amp; Policy<br>Management</span>
         </div>
 
       </div>
 
     </div>
-
-    <!-- Decorative bottom -->
-    <div class="bottom-decoration">
-      <div class="gold-line"></div>
-      <span>Smarter Automation. Better Insurance.</span>
-    </div>
-
   </section>
 
-
-  <!-- ================= RIGHT PANEL ================= -->
+  <!-- RIGHT LOGIN PANEL -->
   <section class="login-panel">
 
-    <div class="top-tags">
-      <span>Secure</span>
-      <b>•</b>
-      <span>Efficient</span>
-      <b>•</b>
-      <span>Trusted</span>
-    </div>
-
+    <!-- LOGIN CARD -->
     <div class="login-container">
 
-      <h1>Welcome back</h1>
+      <h1>Sign In</h1>
 
       <p class="login-subtitle">
-        Sign in to your insurance automation workspace.
+        Access your IQAS account
       </p>
 
-      <!-- Email -->
+      <!-- EMAIL -->
       <div class="form-group">
 
-        <label for="email">Email Address</label>
-
         <div class="input-wrapper">
-          <span class="input-icon">✉</span>
+          <span class="input-icon" aria-hidden="true">✉</span>
 
           <input
             id="email"
+            name="email"
             type="email"
             [(ngModel)]="email"
-            placeholder="Enter your email address"
+            placeholder="Email Address"
+            aria-label="Email Address"
+            autocomplete="username"
+            spellcheck="false"
           />
         </div>
 
       </div>
 
-
-      <!-- Password -->
+      <!-- PASSWORD -->
       <div class="form-group">
 
-        <label for="password">Password</label>
-
         <div class="input-wrapper">
-
-          <span class="input-icon">🔒</span>
+          <span class="input-icon" aria-hidden="true">♙</span>
 
           <input
             id="password"
+            name="password"
             [type]="showPassword ? 'text' : 'password'"
             [(ngModel)]="password"
-            placeholder="Enter your password"
+            placeholder="Password"
+            aria-label="Password"
+            autocomplete="current-password"
           />
 
           <button
             type="button"
             class="eye-button"
-            (click)="togglePassword()">
-            {{ showPassword ? '◉' : '○' }}
-          </button>
+            (click)="togglePassword()"
+            [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+            [attr.aria-pressed]="showPassword">
 
+            {{ showPassword ? '◉' : '◎' }}
+
+          </button>
         </div>
 
       </div>
 
-
-      <!-- Remember / Forgot -->
-      <div class="login-options">
-
-        <label class="remember">
-
-          <input
-            type="checkbox"
-            [(ngModel)]="rememberMe"
-          />
-
-          <span>Remember me</span>
-
-        </label>
-
-        <a href="javascript:void(0)">
-          Forgot password?
-        </a>
-
-      </div>
-
-
-      <!-- Sign in -->
+      <!-- SIGN IN BUTTON -->
       <button
         type="button"
         class="sign-in-button"
         (click)="login()">
 
-        <span>Sign In</span>
-        <span class="button-arrow">→</span>
+        Sign In
 
       </button>
-
-
-      <!-- Divider -->
-      <div class="divider">
-        <span></span>
-        <p>or continue with</p>
-        <span></span>
-      </div>
-
-
-      <!-- Social login -->
-      <div class="social-login">
-
-        <button type="button" class="social-button">
-          <span class="microsoft-icon">▦</span>
-          Microsoft
-        </button>
-
-        <button type="button" class="social-button">
-          <span class="google-icon">G</span>
-          Google
-        </button>
-
-      </div>
-
-
-      <!-- Security -->
-      <div class="secure-access">
-        <span>🔒</span>
-        <span>Secure enterprise access</span>
-      </div>
 
     </div>
 

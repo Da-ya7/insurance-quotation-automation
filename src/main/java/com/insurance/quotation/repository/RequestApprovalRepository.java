@@ -12,7 +12,7 @@ import com.insurance.quotation.entity.enums.ApprovalStatus;
 public interface RequestApprovalRepository
         extends JpaRepository<RequestApproval, Long> {
 
-    // Check whether a pending approval already exists
+    // Check whether an approval with the specified status exists
     boolean existsByQuotationRequest_IdAndApprovalStatus(
             Long requestId,
             ApprovalStatus approvalStatus);
@@ -21,14 +21,25 @@ public interface RequestApprovalRepository
     List<RequestApproval> findByQuotationRequest_IdOrderByRequestedAtDesc(
             Long requestId);
 
-    // Get all pending approval requests
+    // Get approval requests by status, ordered by request creation time
     List<RequestApproval> findByApprovalStatusOrderByRequestedAtDesc(
             ApprovalStatus approvalStatus);
 
-    // Get the latest approval record
+    // Get the latest approval record by request creation time
     Optional<RequestApproval>
             findFirstByQuotationRequest_IdOrderByRequestedAtDesc(
                     Long requestId);
+
+    // Get the latest actual internal decision.
+    // Pending records without a decision are excluded.
+    Optional<RequestApproval>
+            findFirstByQuotationRequest_IdAndDecidedAtIsNotNullOrderByDecidedAtDesc(
+                    Long requestId);
+
+    // Get approval decisions by status, ordered by decision time
+    List<RequestApproval>
+            findByApprovalStatusOrderByDecidedAtDesc(
+                    ApprovalStatus approvalStatus);
 
     // Count approval requests submitted by this user
     long countByRequestedBy_Id(Long userId);

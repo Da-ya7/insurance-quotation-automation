@@ -1,3 +1,4 @@
+
 package com.insurance.quotation.controller;
 
 import org.springframework.http.HttpStatus;
@@ -47,11 +48,13 @@ public class QuotationResponseController {
                     "Your quotation has been rejected successfully. "
                     + "The quotation has been closed.");
 
-            case ALREADY_RESPONDED -> ResponseEntity
+            case ALREADY_ACCEPTED -> ResponseEntity
                     .status(HttpStatus.CONFLICT)
-                    .body("You have already responded to this quotation. "
-                    + "Your previous response has been recorded and "
-                    + "cannot be changed.");
+                    .body("You have already accepted this quotation.");
+
+            case ALREADY_REJECTED -> ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body("You have already rejected this quotation.");
 
             case CLOSED -> ResponseEntity
                     .status(HttpStatus.CONFLICT)
@@ -67,6 +70,10 @@ public class QuotationResponseController {
                     .body("Invalid quotation decision. "
                     + "Please use the Accept or Reject link "
                     + "provided in your quotation email.");
+
+            case ALREADY_RESPONDED -> ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body("You have already responded to this quotation.");
         };
     }
 

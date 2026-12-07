@@ -1,4 +1,4 @@
-
+ 
 :host {
   position: fixed;
   inset: 0;
@@ -10,17 +10,17 @@
   overflow: hidden;
   box-sizing: border-box;
 }
-
+ 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
-
+ 
 /* =====================================
    MAIN APPLICATION LAYOUT
 ===================================== */
-
+ 
 .app-layout {
   display: flex;
   flex-direction: row;
@@ -32,11 +32,11 @@
   background: #f4f7fb;
   font-family: Arial, Helvetica, sans-serif;
 }
-
+ 
 /* =====================================
    SIDEBAR
 ===================================== */
-
+ 
 .sidebar {
   display: flex;
   flex: 0 0 250px;
@@ -53,57 +53,51 @@
   border-right: 1px solid #e5e7eb;
   transition: width .25s ease, flex-basis .25s ease;
 }
-
+ 
 .sidebar.sidebar-closed {
   flex: 0 0 76px;
   width: 76px;
   min-width: 76px;
   padding: 24px 10px;
 }
-
+ 
+/* =====================================
+   WENXT LOGO
+===================================== */
+ 
 .logo {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
   width: 100%;
-  min-height: 45px;
+  min-height: 65px;
   margin-bottom: 22px;
   flex-shrink: 0;
 }
-
+ 
 .logo-icon {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 45px;
-  height: 45px;
-  min-width: 45px;
-  border-radius: 12px;
-  background: #fff;
-  color: #111827;
-  border: 1px solid #e5e7eb;
-  font-size: 16px;
-  font-weight: bold;
-}
-
-.logo-text {
-  flex: 1;
+  justify-content: flex-start;
+  flex: 1 1 auto;
   min-width: 0;
-  white-space: nowrap;
+  height: 60px;
+  overflow: hidden;
+  background: transparent;
+  border: none;
+  border-radius: 0;
 }
-
-.logo-text h2 {
-  margin: 0 0 5px;
-  color: #111827;
-  font-size: 18px;
+ 
+.wenxt-logo {
+  display: block;
+  width: 100%;
+  max-width: 175px;
+  height: 60px;
+  object-fit: contain;
+  object-position: left center;
 }
-
-.logo-text p {
-  margin: 0;
-  color: #64748b;
-  font-size: 13px;
-}
-
+ 
 .menu-toggle {
   display: flex;
   flex-direction: column;
@@ -120,7 +114,7 @@
   background: #fff;
   cursor: pointer;
 }
-
+ 
 .menu-toggle span {
   display: block;
   width: 19px;
@@ -128,28 +122,42 @@
   border-radius: 2px;
   background: #334155;
 }
-
+ 
+/* COLLAPSED SIDEBAR */
+ 
 .sidebar-closed .logo {
-  flex-wrap: wrap;
+  flex-direction: column;
   justify-content: center;
   gap: 8px;
 }
-
-.sidebar-closed .logo-text,
+ 
+.sidebar-closed .logo-icon {
+  justify-content: center;
+  width: 45px;
+  height: 45px;
+  flex: 0 0 45px;
+}
+ 
+.sidebar-closed .wenxt-logo {
+  width: 45px;
+  height: 45px;
+  object-position: center;
+}
+ 
 .sidebar-closed .nav-label,
 .sidebar-closed .footer-label {
   display: none;
 }
-
+ 
 .sidebar-closed .menu-toggle {
   width: 36px;
   min-width: 36px;
 }
-
+ 
 /* =====================================
    SIDEBAR NAVIGATION
 ===================================== */
-
+ 
 .sidebar-nav {
   display: flex;
   flex: 1 1 auto;
@@ -158,7 +166,7 @@
   min-width: 0;
   min-height: 0;
 }
-
+ 
 .sidebar-nav a {
   display: flex;
   align-items: center;
@@ -174,18 +182,18 @@
   overflow: hidden;
   flex-shrink: 0;
 }
-
+ 
 .sidebar-nav a:hover {
   background: #eff6ff;
   color: #2563eb;
 }
-
+ 
 .sidebar-nav a.active {
   background: #2563eb;
   color: #fff;
   font-weight: 600;
 }
-
+ 
 .nav-icon {
   display: inline-flex;
   align-items: center;
@@ -194,22 +202,22 @@
   min-width: 22px;
   font-size: 17px;
 }
-
+ 
 .nav-label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
+ 
 .sidebar-closed .sidebar-nav a {
   justify-content: center;
   gap: 0;
   padding: 12px 8px;
 }
-
+ 
 /* =====================================
    SIDEBAR FOOTER
 ===================================== */
-
+ 
 .sidebar-footer {
   display: flex;
   align-items: center;
@@ -221,7 +229,7 @@
   font-size: 13px;
   white-space: nowrap;
 }
-
+ 
 .status-dot {
   display: inline-block;
   width: 8px;
@@ -230,11 +238,11 @@
   border-radius: 50%;
   background: #22c55e;
 }
-
+ 
 /* =====================================
    MAIN CONTENT AREA
 ===================================== */
-
+ 
 .main-content {
   display: flex;
   flex: 1 1 0;
@@ -245,11 +253,11 @@
   min-height: 0;
   overflow: hidden;
 }
-
+ 
 /* =====================================
    TOP TOOLBAR
 ===================================== */
-
+ 
 .main-toolbar {
   position: relative;
   z-index: 10;
@@ -261,11 +269,11 @@
   min-width: 0;
   overflow: visible;
 }
-
+ 
 /* =====================================
    MAIN PAGE SCROLL CONTAINER
 ===================================== */
-
+ 
 .page-content {
   position: relative;
   display: block;
@@ -282,17 +290,15 @@
   -webkit-overflow-scrolling: touch;
   scrollbar-gutter: stable;
 }
-
+ 
 /* =====================================
    ANGULAR ROUTER OUTLET
 ===================================== */
-
+ 
 .page-content > router-outlet {
   display: none;
 }
-
-/* NORMAL ROUTED PAGES */
-
+ 
 .page-content > router-outlet + * {
   display: block !important;
   flex: 0 0 auto !important;
@@ -304,18 +310,18 @@
   overflow: visible !important;
   box-sizing: border-box;
 }
-
+ 
 /* =====================================
    PRESERVE INTERNAL SCROLL PAGES
 ===================================== */
-
+ 
 .page-content:has(> app-dashboard),
 .page-content:has(> app-incoming-emails),
 .page-content:has(> app-settings),
 .page-content:has(> app-user-management) {
   overflow: hidden;
 }
-
+ 
 .page-content:has(> app-dashboard) > app-dashboard,
 .page-content:has(> app-incoming-emails) > app-incoming-emails,
 .page-content:has(> app-settings) > app-settings,
@@ -327,11 +333,11 @@
   max-height: 100% !important;
   overflow: hidden !important;
 }
-
+ 
 /* =====================================
    LOGOUT BUTTON
 ===================================== */
-
+ 
 .logout-button {
   position: fixed;
   top: 12px;
@@ -349,16 +355,16 @@
   font-size: 14px;
   cursor: pointer;
 }
-
+ 
 .logout-button:hover {
   background: #eff6ff;
   color: #2563eb;
 }
-
+ 
 /* =====================================
    PENDING APPROVAL NOTIFICATIONS
 ===================================== */
-
+ 
 .logout-pending-notifications {
   position: fixed;
   top: 65px;
@@ -383,17 +389,17 @@
   font-family: Arial, Helvetica, sans-serif;
   text-align: left;
 }
-
+ 
 .logout-pending-notifications strong {
   color: #dc2626;
   font-size: 15px;
   font-weight: 700;
 }
-
+ 
 /* =====================================
    RESPONSIVE SIDEBAR
 ===================================== */
-
+ 
 @media (max-width: 768px) {
   .sidebar {
     flex-basis: 220px;
@@ -401,19 +407,23 @@
     min-width: 220px;
     padding: 20px 12px;
   }
-
+ 
   .sidebar.sidebar-closed {
     flex-basis: 64px;
     width: 64px;
     min-width: 64px;
     padding: 20px 8px;
   }
+ 
+  .wenxt-logo {
+    max-width: 150px;
+  }
 }
-
+ 
 /* =====================================
    LOGOUT CONFIRMATION POPUP
 ===================================== */
-
+ 
 .logout-confirm-overlay {
   position: fixed !important;
   inset: 0 !important;
@@ -426,7 +436,7 @@
   z-index: 99999 !important;
   padding: 20px;
 }
-
+ 
 .logout-confirm-popup {
   width: 100%;
   max-width: 420px;
@@ -437,32 +447,32 @@
   box-shadow: 0 15px 45px rgba(0, 0, 0, 0.2);
   animation: logoutPopupAppear 0.2s ease-out;
 }
-
+ 
 .logout-confirm-icon {
   font-size: 38px;
   margin-bottom: 12px;
 }
-
+ 
 .logout-confirm-popup h2 {
   font-size: 22px;
   font-weight: 700;
   color: #1e293b;
   margin: 0 0 12px;
 }
-
+ 
 .logout-confirm-popup p {
   font-size: 15px;
   color: #64748b;
   margin: 0 0 25px;
 }
-
+ 
 .logout-confirm-actions {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 14px;
 }
-
+ 
 .logout-cancel-btn,
 .logout-confirm-btn {
   min-width: 110px;
@@ -474,59 +484,58 @@
   cursor: pointer;
   transition: background 0.2s ease;
 }
-
+ 
 .logout-cancel-btn {
   background: #e2e8f0;
   color: #334155;
 }
-
+ 
 .logout-cancel-btn:hover {
   background: #cbd5e1;
 }
-
+ 
 .logout-confirm-btn {
   background: #dc2626;
   color: #ffffff;
 }
-
+ 
 .logout-confirm-btn:hover {
   background: #b91c1c;
 }
-
+ 
 @keyframes logoutPopupAppear {
   from {
     opacity: 0;
     transform: translateY(10px) scale(0.97);
   }
-
+ 
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
-
+ 
 @media (max-width: 480px) {
   .logout-confirm-popup {
     padding: 24px 18px;
   }
-
+ 
   .logout-confirm-actions {
     gap: 10px;
   }
 }
-
+ 
 /* =========================================
    QUOTATION PAGE - INTERNAL SCROLLING
-   Keep sidebar and toolbar fixed
 ========================================= */
-
+ 
 .page-content:has(> app-quotation) {
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
   min-height: 0 !important;
 }
-
+ 
 .page-content:has(> app-quotation) > app-quotation {
   display: block !important;
   flex: 1 1 0 !important;
@@ -538,19 +547,18 @@
   overflow-y: auto !important;
   box-sizing: border-box !important;
 }
-
+ 
 /* =========================================
    USER MANAGEMENT - INTERNAL SCROLLING
-   Keep sidebar and toolbar fixed
 ========================================= */
-
+ 
 .page-content:has(> app-user-management) {
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
   min-height: 0 !important;
 }
-
+ 
 .page-content:has(> app-user-management) > app-user-management {
   display: block !important;
   flex: 1 1 0 !important;
@@ -561,3 +569,5 @@
   overflow: hidden !important;
   box-sizing: border-box !important;
 }
+ 
+ 

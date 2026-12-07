@@ -52,10 +52,13 @@ export class Clients implements OnInit {
   readonly pageSize = 5;
   currentPage = 0;
 
+  // CLIENT DETAILS POPUP
   selected: ClientDto | null = null;
   versions: ClientVersionDto[] = [];
   detailError = '';
+  detailLoading = false;
 
+  // EDIT
   editing = false;
   saving = false;
   editError = '';
@@ -87,17 +90,23 @@ export class Clients implements OnInit {
         this.clients = data;
         this.loading = false;
 
-        // Keep the selected record in sync with the refreshed list.
+        // Keep selected client synchronized after refresh.
         if (this.selected) {
-          this.selected =
-            data.find(c => c.id === this.selected!.id) ?? this.selected;
+          const refreshedClient =
+            data.find(c => c.id === this.selected!.id);
+
+          if (refreshedClient) {
+            this.selected = refreshedClient;
+          }
         }
 
-        // Keep the current page valid after refreshing.
+        // Keep current page valid.
         this.adjustPage();
 
         // Open a client if an ID is provided in the URL.
-        const id = Number(this.route.snapshot.queryParamMap.get('id'));
+        const id = Number(
+          this.route.snapshot.queryParamMap.get('id')
+        );
 
         if (!this.selected && id) {
           const client = data.find(x => x.id === id);
@@ -111,7 +120,11 @@ export class Clients implements OnInit {
       },
 
       error: err => {
-        this.errorMessage = errorMessage(err, 'Could not load clients.');
+        this.errorMessage = errorMessage(
+          err,
+          'Could not load clients.'
+        );
+
         this.loading = false;
         this.cdr.markForCheck();
       }
@@ -119,7 +132,7 @@ export class Clients implements OnInit {
   }
 
   // --------------------------------------------------------------
-  // SEARCH AND FILTER
+  // SEARCH
   // --------------------------------------------------------------
 
   get filteredClients(): ClientDto[] {
@@ -135,7 +148,6 @@ export class Clients implements OnInit {
   }
 
   onSearchChange(): void {
-    // Always start from the first page after searching.
     this.currentPage = 0;
   }
 
@@ -153,7 +165,9 @@ export class Clients implements OnInit {
   }
 
   get totalPages(): number {
-    return Math.ceil(this.filteredClients.length / this.pageSize);
+    return Math.ceil(
+      this.filteredClients.length / this.pageSize
+    );
   }
 
   get showingFrom(): number {
@@ -192,37 +206,73 @@ export class Clients implements OnInit {
   }
 
   // --------------------------------------------------------------
-  // SELECT CLIENT
+  // OPEN CLIENT DETAILS POPUP
   // --------------------------------------------------------------
 
   select(c: ClientDto): void {
+
+    // Open the popup immediately using the selected row.
     this.selected = c;
+
     this.versions = [];
     this.detailError = '';
+    this.detailLoading = true;
+
     this.editing = false;
     this.editError = '';
     this.editOk = '';
 
+    this.form = this.emptyForm();
+
+    this.cdr.markForCheck();
+
+    // Load complete client information.
     this.api.client(c.id).subscribe({
       next: full => {
-        if (this.selected?.id === full.id) {
+
+        // Prevent an older request from replacing another
+        // client's details if the user clicks quickly.
+        if (this.selected?.id === c.id) {
           this.selected = full;
           this.cdr.markForCheck();
         }
       },
 
-      error: () => {
-        // The list row already holds the client data.
+      error: err => {
+        if (this.selected?.id === c.id) {
+          this.detailError = errorMessage(
+            err,
+            'Could not load complete client details.'
+          );
+
+          this.cdr.markForCheck();
+        }
       }
     });
 
+    // Load version history.
     this.loadVersions(c.id);
+  }
 
-    setTimeout(() => {
-      document
-        .getElementById('client-detail')
-        ?.scrollIntoView({ behavior: 'smooth' });
-    }, 100);
+  // --------------------------------------------------------------
+  // CLOSE CLIENT DETAILS POPUP
+  // --------------------------------------------------------------
+
+  closeDetail(): void {
+    this.selected = null;
+
+    this.versions = [];
+    this.detailError = '';
+    this.detailLoading = false;
+
+    this.editing = false;
+    this.saving = false;
+    this.editError = '';
+    this.editOk = '';
+
+    this.form = this.emptyForm();
+
+    this.cdr.markForCheck();
   }
 
   // --------------------------------------------------------------
@@ -230,17 +280,33 @@ export class Clients implements OnInit {
   // --------------------------------------------------------------
 
   private loadVersions(id: number): void {
+
     this.api.clientVersions(id).subscribe({
       next: v => {
+
+        // Only update the currently opened client.
+        if (this.selected?.id !== id) {
+          return;
+        }
+
         // Newest version first.
         this.versions = [...v].sort(
           (a, b) => b.versionNo - a.versionNo
         );
 
+        this.detailLoading = false;
+
         this.cdr.markForCheck();
       },
 
       error: err => {
+
+        if (this.selected?.id !== id) {
+          return;
+        }
+
+        this.detailLoading = false;
+
         this.detailError = errorMessage(
           err,
           'Could not load version history.'
@@ -249,11 +315,6 @@ export class Clients implements OnInit {
         this.cdr.markForCheck();
       }
     });
-  }
-
-  closeDetail(): void {
-    this.selected = null;
-    this.editing = false;
   }
 
   // --------------------------------------------------------------
@@ -296,6 +357,7 @@ export class Clients implements OnInit {
     }
 
     this.form = this.formFrom(this.selected);
+
     this.editing = true;
     this.editError = '';
     this.editOk = '';
@@ -319,9 +381,11 @@ export class Clients implements OnInit {
   cancelEdit(): void {
     this.editing = false;
     this.editError = '';
+    this.cdr.markForCheck();
   }
 
   loadIdentityTypes(resetType = false): void {
+
     if (resetType) {
       this.form.identityType = '';
     }
@@ -331,7 +395,9 @@ export class Clients implements OnInit {
       return;
     }
 
-    this.api.identityTypes(this.form.identityCountry).subscribe({
+    this.api.identityTypes(
+      this.form.identityCountry
+    ).subscribe({
       next: t => {
         this.identityTypes = t;
         this.cdr.markForCheck();
@@ -348,9 +414,8 @@ export class Clients implements OnInit {
   // DETECT CHANGED FIELDS
   // --------------------------------------------------------------
 
-  // Only fields that really changed are sent.
-  // Identity number is write-only.
   private changes(): ClientUpdate {
+
     const c = this.selected!;
     const f = this.form;
 
@@ -369,6 +434,7 @@ export class Clients implements OnInit {
     ];
 
     for (const [key, value, old] of cmp) {
+
       const v = value.trim();
 
       if (v !== '' && v !== (old ?? '')) {
@@ -376,6 +442,7 @@ export class Clients implements OnInit {
       }
     }
 
+    // Identity number is write-only.
     if (f.identityNumber.trim()) {
       body.identityNumber = f.identityNumber.trim();
     }
@@ -388,6 +455,7 @@ export class Clients implements OnInit {
   // --------------------------------------------------------------
 
   save(): void {
+
     if (!this.selected) {
       return;
     }
@@ -406,7 +474,9 @@ export class Clients implements OnInit {
     const id = this.selected.id;
 
     this.api.updateClient(id, body).subscribe({
+
       next: updated => {
+
         this.saving = false;
         this.editing = false;
         this.editOk = 'Client updated.';
@@ -418,15 +488,17 @@ export class Clients implements OnInit {
         );
 
         this.adjustPage();
+
+        // Refresh version history after updating.
         this.loadVersions(id);
 
         this.cdr.markForCheck();
       },
 
       error: err => {
+
         this.saving = false;
 
-        // Display server-side validation and error messages.
         this.editError = errorMessage(
           err,
           'Could not save the client.'

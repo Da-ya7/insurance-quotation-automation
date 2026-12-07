@@ -1,24 +1,17 @@
-
 <div class="cf-page">
-  <!-- HEADER -->
-  <header class="cf-header">
-    <div class="cf-header-inner">
-      <div class="cf-brand">
-        <span class="cf-logo">IQ</span>
-        <div class="cf-brand-text">
-          <strong>IQAS</strong>
-          <small>Insurance Quotation Automation System</small>
-        </div>
-      </div>
-      <div class="cf-header-secure">
-        <span class="cf-secure-icon">✓</span>
-        <span>Secure Application</span>
-      </div>
-    </div>
-  </header>
 
   <!-- HERO -->
   <section class="cf-hero">
+    <!-- WENXT LOGO - LEFT SIDE -->
+    <div class="cf-hero-decoration">
+      <img
+        src="assets/iqas-wenxt-logo.webp.png"
+        alt="WENXT Logo"
+        class="cf-hero-logo"
+      />
+    </div>
+
+    <!-- HERO CONTENT - RIGHT SIDE -->
     <div class="cf-hero-content">
       <span class="cf-eyebrow">YOUR INSURANCE, MADE SIMPLE</span>
       <h1>Get your insurance quotation</h1>
@@ -32,12 +25,10 @@
         <span>✓ Quick quotation</span>
       </div>
     </div>
-    <div class="cf-hero-decoration">
-      <div class="cf-hero-icon">🛡</div>
-    </div>
   </section>
 
   <main class="cf-main">
+
     <!-- LOADING -->
     @if (loading()) {
       <div class="cf-card cf-center">
@@ -113,7 +104,7 @@
           </div>
 
           <div class="cf-completion-email">
-            <div class="cf-email-icon">✉</div>
+            <div class="cf-email-icon">✉️</div>
             <div>
               <h3>Email Confirmation</h3>
               <p>{{ r.message }}</p>
@@ -531,7 +522,6 @@
                     }
 
                     @else if (f.fieldName === 'countryOfResidence') {
-                      <!-- SEARCHABLE COUNTRY OF RESIDENCE -->
                       <div class="cf-custom-dropdown">
                         <button
                           type="button"
@@ -645,7 +635,6 @@
                     <i class="cf-req">*</i>
                   }
 
-                  <!-- ID ISSUING COUNTRY -->
                   @if (f.fieldName === 'identityCountry') {
                     <div class="cf-custom-dropdown">
                       <button
@@ -695,7 +684,6 @@
                     </div>
                   }
 
-                  <!-- IDENTITY DOCUMENT TYPE -->
                   @else if (isIdentityTypeField(f.fieldName)) {
                     <div class="cf-custom-dropdown">
                       <button
@@ -745,7 +733,6 @@
                     </div>
                   }
 
-                  <!-- IDENTITY NUMBER -->
                   @else if (isIdentityNumberField(f.fieldName)) {
                     <input
                       class="cf-input"
@@ -805,7 +792,6 @@
                     <i class="cf-req">*</i>
                   }
 
-                  <!-- SEARCHABLE COUNTRY FIELDS -->
                   @if (isSearchableCountryField(f.fieldName)) {
                     <div class="cf-custom-dropdown">
                       <button
@@ -855,7 +841,6 @@
                     </div>
                   }
 
-                  <!-- OTHER COUNTRY FIELDS -->
                   @else if (isCountryField(f.fieldName)) {
                     <input
                       class="cf-input"
@@ -875,7 +860,6 @@
                     </datalist>
                   }
 
-                  <!-- OTHER TRAVEL FIELDS -->
                   @else {
                     <input
                       class="cf-input"
@@ -1257,4 +1241,5 @@
       <span>Secure online application</span>
     </div>
   </footer>
+
 </div>

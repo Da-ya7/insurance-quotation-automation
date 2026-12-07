@@ -21,22 +21,43 @@
 
     <div class="summary-card clickable" (click)="quickFilter('', '')">
       <div class="summary-icon">✉</div>
-      <div><span>Total Emails</span><strong>{{ summary.total }}</strong></div>
+      <div>
+        <span>Total Emails</span>
+        <strong>{{ summary.total }}</strong>
+      </div>
     </div>
 
     <div class="summary-card clickable" (click)="quickFilter('NEW_REQUEST', '')">
       <div class="summary-icon">✚</div>
-      <div><span>Quotation Requests</span><strong>{{ summary.newRequests }}</strong></div>
+      <div>
+        <span>Quotation Requests</span>
+        <strong>{{ summary.newRequests }}</strong>
+      </div>
     </div>
 
     <div class="summary-card clickable" (click)="quickFilter('', 'PROCESSED')">
       <div class="summary-icon processed-icon">✓</div>
-      <div><span>Processed</span><strong>{{ summary.processed }}</strong></div>
+      <div>
+        <span>Processed</span>
+        <strong>{{ summary.processed }}</strong>
+      </div>
     </div>
 
-    <div class="summary-card">
+    <!-- CLICKABLE QUOTATIONS CARD -->
+    <div class="summary-card clickable"
+         role="button"
+         tabindex="0"
+         aria-label="Open Quotations page"
+         (click)="goToQuotations()"
+         (keydown.enter)="goToQuotations()"
+         (keydown.space)="goToQuotations(); $event.preventDefault()">
+
       <div class="summary-icon quotation-icon">▣</div>
-      <div><span>Quotations</span><strong>{{ summary.quotations }}</strong></div>
+
+      <div>
+        <span>Quotations</span>
+        <strong>{{ summary.quotations }}</strong>
+      </div>
     </div>
 
   </div>
@@ -47,6 +68,7 @@
     <!-- LEFT EMAIL LIST -->
     <div class="email-list">
 
+      <!-- FIXED: LIST HEADER -->
       <div class="list-header">
         <div>
           <h2>Client Emails</h2>
@@ -57,6 +79,7 @@
           aria-label="Refresh emails" (click)="refresh()">↻</button>
       </div>
 
+      <!-- FIXED: SEARCH -->
       <div class="search-box">
         <span>⌕</span>
         <input type="text"
@@ -66,6 +89,7 @@
           aria-label="Search emails" />
       </div>
 
+      <!-- FIXED: FILTERS -->
       <div class="filter-selects">
         <select class="x-select" [(ngModel)]="kind"
           (ngModelChange)="applyFilters()" aria-label="Filter by kind">
@@ -80,43 +104,59 @@
         <button type="button" class="x-btn x-sm" (click)="clearFilters()">Clear</button>
       </div>
 
-      <!-- EMAIL ITEMS: 10 PER PAGE -->
-      <div class="email-item"
-        *ngFor="let email of paginatedEmails"
-        [class.selected]="selectedId === email.id"
-        role="button"
-        tabindex="0"
-        [attr.aria-label]="'Open email from ' + email.senderEmail"
-        [attr.aria-pressed]="selectedId === email.id"
-        (click)="selectEmail(email)"
-        (keydown.enter)="selectEmail(email)"
-        (keydown.space)="selectEmail(email); $event.preventDefault()">
+      <!-- SCROLLABLE: EMAIL RECORDS ONLY -->
+      <div class="email-records">
 
-        <div class="email-avatar" [ngClass]="avatarColor(email.id)">
-          {{ initials(email.senderEmail.split('@')[0], email.senderEmail) }}
-        </div>
+        <!-- EMAIL ITEMS: 10 PER PAGE -->
+        <div class="email-item"
+          *ngFor="let email of paginatedEmails"
+          [class.selected]="selectedId === email.id"
+          role="button"
+          tabindex="0"
+          [attr.aria-label]="'Open email from ' + email.senderEmail"
+          [attr.aria-pressed]="selectedId === email.id"
+          (click)="selectEmail(email)"
+          (keydown.enter)="selectEmail(email)"
+          (keydown.space)="selectEmail(email); $event.preventDefault()">
 
-        <div class="email-details">
-          <div class="email-top">
-            <strong>{{ email.senderEmail }}</strong>
-            <span class="email-time">{{ shortDate(email.receivedAt) }}</span>
+          <div class="email-avatar" [ngClass]="avatarColor(email.id)">
+            {{ initials(email.senderEmail.split('@')[0], email.senderEmail) }}
           </div>
 
-          <div class="email-subject">{{ email.subject }}</div>
+          <div class="email-details">
+            <div class="email-top">
+              <strong>{{ email.senderEmail }}</strong>
+              <span class="email-time">{{ shortDate(email.receivedAt) }}</span>
+            </div>
 
-          <div class="email-bottom">
-            <span class="x-badge" [ngClass]="kindClass(email.kind)">
-              {{ email.kindLabel || kindLabel(email.kind) }}
-            </span>
-            <span class="x-badge" [ngClass]="statusClass(email.status)">
-              {{ email.statusLabel || statusLabel(email.status) }}
-            </span>
-            <span class="x-muted" *ngIf="email.clientCode">{{ email.clientCode }}</span>
+            <div class="email-subject">{{ email.subject }}</div>
+
+            <div class="email-bottom">
+              <span class="x-badge" [ngClass]="kindClass(email.kind)">
+                {{ email.kindLabel || kindLabel(email.kind) }}
+              </span>
+
+              <span class="x-badge" [ngClass]="statusClass(email.status)">
+                {{ email.statusLabel || statusLabel(email.status) }}
+              </span>
+
+              <span class="x-muted" *ngIf="email.clientCode">{{ email.clientCode }}</span>
+            </div>
           </div>
         </div>
+
+        <!-- EMPTY STATES -->
+        <div *ngIf="loading && emails.length === 0" class="empty-emails">
+          Loading emails...
+        </div>
+
+        <div *ngIf="!loading && filteredEmails.length === 0" class="empty-emails">
+          No emails found.
+        </div>
+
       </div>
 
-      <!-- PREVIOUS / NEXT -->
+      <!-- FIXED: PREVIOUS / NEXT -->
       <div class="pagination" *ngIf="filteredEmails.length > 0">
         <button type="button" class="x-btn x-sm"
           (click)="previousPage()"
@@ -129,14 +169,6 @@
           [disabled]="currentPage + 1 >= totalPages">
           Next
         </button>
-      </div>
-
-      <div *ngIf="loading && emails.length === 0" class="empty-emails">
-        Loading emails...
-      </div>
-
-      <div *ngIf="!loading && filteredEmails.length === 0" class="empty-emails">
-        No emails found.
       </div>
 
     </div>
@@ -154,6 +186,7 @@
           <span class="x-badge" [ngClass]="kindClass(email.kind)">
             {{ email.kindLabel || kindLabel(email.kind) }}
           </span>
+
           <span class="x-badge" [ngClass]="statusClass(email.status)">
             {{ email.statusLabel || statusLabel(email.status) }}
           </span>
@@ -164,6 +197,7 @@
         <div class="large-avatar" [ngClass]="avatarColor(email.id)">
           {{ initials(email.senderEmail.split('@')[0], email.senderEmail) }}
         </div>
+
         <div>
           <strong>{{ email.senderEmail }}</strong>
           <span>Received {{ shortDate(email.receivedAt) }}</span>
@@ -205,8 +239,10 @@
                 [queryParams]="{ id: email.requestId }">
                 {{ email.requestReference || ('#' + email.requestId) }}
               </a>
+
               <ng-container *ngIf="!email.requestId">-</ng-container>
             </strong>
+
             <small *ngIf="email.requestStatusLabel">{{ email.requestStatusLabel }}</small>
           </div>
 
@@ -216,6 +252,7 @@
               <ng-container *ngIf="email.clientId">
                 {{ email.clientCode }} · {{ email.clientName || 'Name not provided' }}
               </ng-container>
+
               <ng-container *ngIf="!email.clientId">-</ng-container>
             </strong>
           </div>

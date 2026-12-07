@@ -1,10 +1,11 @@
+
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, of } from 'rxjs';
+import { forkJoin } from 'rxjs';
 
 import {
   ApiService,
@@ -48,7 +49,7 @@ export class Quotationrequest {
   private router = inject(Router);
   private location = inject(Location);
 
-  // Demo timing: reminder after 5 minutes; auto-close after 10 minutes.
+  // Reminder after 5 minutes; automatic closure after 10 minutes.
   private readonly responseDeadlineMinutes = 10;
   private readonly reminderAfterMinutes = 5;
 
@@ -81,6 +82,9 @@ export class Quotationrequest {
 
   detail: RequestDetailDto | null = null;
   detailError = '';
+  detailLoading = false;
+
+  private detailLoadSequence = 0;
 
   searchText = '';
   group = '';
@@ -91,7 +95,7 @@ export class Quotationrequest {
 
   selectedId: number | null = null;
 
-  // Automatically scroll to the selected client's detail section.
+  // Automatically scroll to the selected request details.
   private shouldScrollToDetails = false;
 
   loading = true;
@@ -111,6 +115,10 @@ export class Quotationrequest {
   // Identifies a Viewer submission confirmation.
   pendingViewerSubmission = false;
 
+  // =========================================================
+  // USER ROLE
+  // =========================================================
+
   get loggedInRole(): string {
     return currentRole().toUpperCase().replace('ROLE_', '');
   }
@@ -124,27 +132,18 @@ export class Quotationrequest {
       || this.loggedInRole === 'ADMIN';
   }
 
+  // =========================================================
+  // AUTOMATIC POLLING
+  // LOAD REQUEST LIST AND SUMMARY
+  // =========================================================
+
   private poller = startPolling(
     () => forkJoin({
       list: this.api.requests(this.status, this.group),
-
-      summary: this.api.requestSummary(),
-
-      detail: this.selectedId !== null
-        ? this.api.request(this.selectedId).pipe(
-            catchError(err => {
-              this.detailError = errorMessage(
-                err,
-                'Could not load request details.'
-              );
-
-              return of(null);
-            })
-          )
-        : of(null)
+      summary: this.api.requestSummary()
     }),
 
-    ({ list, summary, detail }) => {
+    ({ list, summary }) => {
 
       this.requests = list;
       this.summary = summary;
@@ -153,35 +152,11 @@ export class Quotationrequest {
         this.statusOptions.set(r.status, r.statusLabel);
       });
 
-      if (detail) {
-        this.detail = detail;
-        this.detailError = '';
-      }
-
       this.adjustPage();
 
       this.loading = false;
       this.errorMessage = '';
       this.lastUpdated = new Date();
-
-      // Scroll only after the selected client's details are loaded.
-      if (
-        this.shouldScrollToDetails &&
-        this.selectedId !== null &&
-        detail
-      ) {
-        this.shouldScrollToDetails = false;
-
-        this.cdr.detectChanges();
-
-        setTimeout(() => {
-          document.getElementById('request-detail')
-            ?.scrollIntoView({
-              behavior: 'smooth',
-              block: 'start'
-            });
-        }, 0);
-      }
 
       this.cdr.markForCheck();
     },
@@ -193,6 +168,83 @@ export class Quotationrequest {
     }
   );
 
+  // =========================================================
+  // LOAD REQUEST DETAILS INDEPENDENTLY
+  // =========================================================
+
+  private loadRequestDetail(requestId: number): void {
+
+    const sequence = ++this.detailLoadSequence;
+
+    this.detail = null;
+    this.detailError = '';
+    this.detailLoading = true;
+
+    this.cdr.markForCheck();
+
+    this.api.request(requestId).subscribe({
+
+      next: response => {
+
+        // Ignore an outdated response if another request
+        // has been selected while this request was loading.
+        if (
+          sequence !== this.detailLoadSequence ||
+          this.selectedId !== requestId
+        ) {
+          return;
+        }
+
+        this.detail = response;
+        this.detailError = '';
+        this.detailLoading = false;
+
+        this.cdr.detectChanges();
+
+        // Scroll only after the selected request details load.
+        if (this.shouldScrollToDetails) {
+
+          this.shouldScrollToDetails = false;
+
+          setTimeout(() => {
+            document.getElementById('request-detail')
+              ?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start'
+              });
+          }, 0);
+        }
+
+        this.cdr.markForCheck();
+      },
+
+      error: err => {
+
+        if (
+          sequence !== this.detailLoadSequence ||
+          this.selectedId !== requestId
+        ) {
+          return;
+        }
+
+        this.detail = null;
+        this.detailError = errorMessage(
+          err,
+          'Could not load request details.'
+        );
+        this.detailLoading = false;
+
+        this.shouldScrollToDetails = false;
+
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  // =========================================================
+  // QUERY PARAMETER SUBSCRIPTION
+  // =========================================================
+
   constructor() {
 
     this.route.queryParamMap
@@ -202,7 +254,8 @@ export class Quotationrequest {
         const g = params.get('group') ?? '';
         const s = params.get('status') ?? '';
         const response = params.get('response') ?? '';
-        const approval = params.get('approval') ?? '';
+        const approval =
+          (params.get('approval') ?? '').toUpperCase();
 
         const idParam = params.get('id');
 
@@ -211,36 +264,46 @@ export class Quotationrequest {
             ? Number(idParam)
             : null;
 
-        const changed =
+        const filtersChanged =
           g !== this.group ||
           s !== this.status ||
           response !== this.responseFilter ||
-          approval !== this.approvalFilter ||
-          id !== this.selectedId;
+          approval !== this.approvalFilter;
 
-        if (
-          g !== this.group ||
-          s !== this.status ||
-          response !== this.responseFilter ||
-          approval !== this.approvalFilter
-        ) {
+        const idChanged = id !== this.selectedId;
+
+        if (filtersChanged) {
           this.currentPage = 0;
-        }
-
-        if (id !== this.selectedId) {
-          this.detail = null;
-          this.detailError = '';
-
-          this.shouldScrollToDetails = id !== null;
         }
 
         this.group = g;
         this.status = s;
         this.responseFilter = response;
         this.approvalFilter = approval;
-        this.selectedId = id;
 
-        if (changed) {
+        if (idChanged) {
+
+          this.selectedId = id;
+
+          if (id !== null) {
+
+            this.shouldScrollToDetails = true;
+            this.loadRequestDetail(id);
+
+          } else {
+
+            this.detailLoadSequence++;
+
+            this.detail = null;
+            this.detailError = '';
+            this.detailLoading = false;
+            this.shouldScrollToDetails = false;
+
+            this.cdr.markForCheck();
+          }
+        }
+
+        if (filtersChanged) {
           this.poller.refresh();
         }
       });
@@ -248,7 +311,7 @@ export class Quotationrequest {
 
   // =========================================================
   // CLIENT RESPONSE STATUS
-  // This must represent the LATEST quotation for the request.
+  // THIS REPRESENTS THE LATEST QUOTATION RESPONSE.
   // =========================================================
 
   getResponseStatus(request: RequestDto): string {
@@ -268,7 +331,7 @@ export class Quotationrequest {
       return 'REJECTED';
     }
 
-    // A quotation closed without a client response.
+    // Closed without a client response.
     if (
       request.closedAt &&
       (request.closureReason ?? '').toUpperCase() === 'NO_RESPONSE'
@@ -294,8 +357,47 @@ export class Quotationrequest {
       return 'NOT_SENT';
     }
 
-    // Sent quotation, waiting for the client's response.
+    // Quotation sent, waiting for the client's response.
     return 'PENDING';
+  }
+
+  // =========================================================
+  // CHECK WHETHER THE CLIENT HAS RESPONDED
+  // =========================================================
+
+  hasClientResponded(request: RequestDto): boolean {
+
+    const responseStatus = this.getResponseStatus(request);
+
+    return responseStatus === 'ACCEPTED'
+      || responseStatus === 'REJECTED';
+  }
+
+  // =========================================================
+  // CHECK WHETHER THE CLIENT HAS ACCEPTED
+  // ONLY CLIENT ACCEPTANCE ALLOWS INTERNAL APPROVAL.
+  // =========================================================
+
+  hasClientAccepted(request: RequestDto): boolean {
+    return this.getResponseStatus(request) === 'ACCEPTED';
+  }
+
+  // =========================================================
+  // INTERNAL APPROVAL STATUS
+  // THIS IS SEPARATE FROM THE CLIENT EMAIL RESPONSE.
+  // =========================================================
+
+  getInternalApprovalStatus(request: RequestDto): string {
+
+    return (request.approvalStatus ?? '').trim().toUpperCase();
+  }
+
+  isInternallyApproved(request: RequestDto): boolean {
+    return this.getInternalApprovalStatus(request) === 'APPROVED';
+  }
+
+  isInternallyRejected(request: RequestDto): boolean {
+    return this.getInternalApprovalStatus(request) === 'REJECTED';
   }
 
   // =========================================================
@@ -362,6 +464,7 @@ export class Quotationrequest {
 
   // =========================================================
   // ADMIN / APPROVER BUTTON VISIBILITY
+  // ONLY CLIENT-ACCEPTED REQUESTS CAN BE DECIDED.
   // =========================================================
 
   canDecideRequest(request: RequestDto): boolean {
@@ -370,16 +473,18 @@ export class Quotationrequest {
       return false;
     }
 
-    // Internal approval actions are allowed only after the
-    // client accepts the latest quotation.
-    if (this.getResponseStatus(request) !== 'ACCEPTED') {
+    // A client rejection, pending response, or closed request
+    // must never allow an internal approval decision.
+    if (!this.hasClientAccepted(request)) {
       return false;
     }
 
+    const approvalStatus =
+      this.getInternalApprovalStatus(request);
+
     // A pending Viewer submission can still be decided.
     // Final decisions cannot be changed.
-    return !request.approvalStatus
-      || request.approvalStatus === 'PENDING';
+    return !approvalStatus || approvalStatus === 'PENDING';
   }
 
   // =========================================================
@@ -389,6 +494,7 @@ export class Quotationrequest {
   getApprovalWaitingMessage(request: RequestDto): string {
 
     switch (this.getResponseStatus(request)) {
+
       case 'NOT_SENT':
         return 'Quotation Not Sent';
 
@@ -396,7 +502,7 @@ export class Quotationrequest {
         return 'Waiting for Client Response';
 
       case 'REJECTED':
-        return 'Client Rejected';
+        return 'Client Rejected - Internal Approval Not Allowed';
 
       case 'CLOSED':
         return (request.closureReason ?? '').toUpperCase() === 'NO_RESPONSE'
@@ -427,7 +533,20 @@ export class Quotationrequest {
 
     const request = this.requests.find(r => r.id === requestId);
 
-    if (request?.approvalStatus) {
+    if (!request) {
+      this.approvalError =
+        'Request not found. Please refresh the page.';
+      return;
+    }
+
+    // Viewer cannot submit a request unless the client accepted.
+    if (!this.hasClientAccepted(request)) {
+      this.approvalError =
+        'Only a client-accepted quotation can be submitted for internal approval.';
+      return;
+    }
+
+    if (this.getInternalApprovalStatus(request)) {
       this.approvalError =
         'An approval request has already been submitted or decided.';
       return;
@@ -464,20 +583,24 @@ export class Quotationrequest {
     const request = this.requests.find(r => r.id === requestId);
 
     if (!request) {
-      this.approvalError = 'Request not found. Please refresh the page.';
+      this.approvalError =
+        'Request not found. Please refresh the page.';
       return;
     }
 
-    // Frontend guard: client must accept the latest quotation first.
-    if (this.getResponseStatus(request) !== 'ACCEPTED') {
+    // Client rejection must block BOTH internal decisions.
+    if (!this.hasClientAccepted(request)) {
       this.approvalError =
-        'The client must accept the latest quotation before an internal approval decision.';
+        'The client must accept the quotation before an internal approval decision.';
       return;
     }
+
+    const approvalStatus =
+      this.getInternalApprovalStatus(request);
 
     if (
-      request.approvalStatus === 'APPROVED' ||
-      request.approvalStatus === 'REJECTED'
+      approvalStatus === 'APPROVED' ||
+      approvalStatus === 'REJECTED'
     ) {
       this.approvalError =
         'This request already has a final approval decision.';
@@ -555,6 +678,23 @@ export class Quotationrequest {
       return;
     }
 
+    const request = this.requests.find(r => r.id === requestId);
+
+    // Recheck client acceptance immediately before the API call.
+    if (!request || !this.hasClientAccepted(request)) {
+      this.approvalError =
+        'Only a client-accepted quotation can be submitted for internal approval. Please refresh the page.';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    if (this.getInternalApprovalStatus(request)) {
+      this.approvalError =
+        'An approval request has already been submitted or decided.';
+      this.cdr.markForCheck();
+      return;
+    }
+
     this.approvalActionRequestId = requestId;
     this.approvalMessage = '';
     this.approvalError = '';
@@ -563,6 +703,7 @@ export class Quotationrequest {
       `/api/request-approvals/requests/${requestId}/submit`,
       {}
     ).subscribe({
+
       next: response => {
 
         this.requests = this.requests.map(r =>
@@ -584,6 +725,7 @@ export class Quotationrequest {
       },
 
       error: err => {
+
         this.approvalError = errorMessage(
           err,
           'Could not submit the approval request.'
@@ -612,20 +754,22 @@ export class Quotationrequest {
       return;
     }
 
-    // Re-check before making the backend call. The client response
-    // may have changed after the confirmation popup was opened.
     const request = this.requests.find(r => r.id === requestId);
 
-    if (!request || this.getResponseStatus(request) !== 'ACCEPTED') {
+    // Recheck client acceptance immediately before the API call.
+    if (!request || !this.hasClientAccepted(request)) {
       this.approvalError =
-        'The client must accept the latest quotation before an internal approval decision. Please refresh the page.';
+        'Only a client-accepted quotation can receive an internal approval decision. Please refresh the page.';
       this.cdr.markForCheck();
       return;
     }
 
+    const approvalStatus =
+      this.getInternalApprovalStatus(request);
+
     if (
-      request.approvalStatus === 'APPROVED' ||
-      request.approvalStatus === 'REJECTED'
+      approvalStatus === 'APPROVED' ||
+      approvalStatus === 'REJECTED'
     ) {
       this.approvalError =
         'This request already has a final approval decision.';
@@ -646,6 +790,7 @@ export class Quotationrequest {
         comments: null
       }
     ).subscribe({
+
       next: response => {
 
         this.requests = this.requests.map(r =>
@@ -667,6 +812,7 @@ export class Quotationrequest {
       },
 
       error: err => {
+
         this.approvalError = errorMessage(
           err,
           `Could not ${action} this request.`
@@ -820,7 +966,7 @@ export class Quotationrequest {
         }
 
         return new Date(b.sentAt!).getTime() -
-               new Date(a.sentAt!).getTime();
+          new Date(a.sentAt!).getTime();
       });
 
     return sentQuotations[0] ?? null;
@@ -921,7 +1067,6 @@ export class Quotationrequest {
       return 2;
     }
 
-    // Client responded before the reminder.
     return 1;
   }
 
@@ -1091,6 +1236,7 @@ export class Quotationrequest {
 
   // =========================================================
   // SUMMARY CARD COUNTS
+  // CLIENT EMAIL RESPONSE COUNTS
   // =========================================================
 
   get acceptedCount(): number {
@@ -1113,35 +1259,67 @@ export class Quotationrequest {
     return this.summary?.total ?? this.requests.length;
   }
 
+  // =========================================================
+  // INTERNAL USER APPROVAL COUNTS
+  // COUNTS USE ONLY INTERNAL APPROVAL STATUS.
+  // =========================================================
+
   get userAcceptedCount(): number {
+
     return this.requests.filter(
-      r => r.approvalStatus === 'APPROVED'
+      r => this.getInternalApprovalStatus(r) === 'APPROVED'
     ).length;
+  }
+
+  get userApprovedCount(): number {
+    return this.userAcceptedCount;
   }
 
   get userRejectedCount(): number {
+
     return this.requests.filter(
-      r => r.approvalStatus === 'REJECTED'
+      r => this.getInternalApprovalStatus(r) === 'REJECTED'
     ).length;
   }
 
+  // =========================================================
+  // FILTER LABELS
+  // =========================================================
+
   get responseLabel(): string {
 
-    switch (this.responseFilter) {
-      case 'ACCEPTED': return 'Client Accepted';
-      case 'REJECTED': return 'Client Rejected';
-      case 'PENDING': return 'Pending';
-      case 'CLOSED': return 'Closed';
-      case 'NOT_SENT': return 'Not sent';
-      default: return 'All responses';
+    switch (this.responseFilter.trim().toUpperCase()) {
+      case 'ACCEPTED':
+        return 'Client Accepted';
+
+      case 'REJECTED':
+        return 'Client Rejected';
+
+      case 'PENDING':
+        return 'Pending';
+
+      case 'CLOSED':
+        return 'Closed';
+
+      case 'NOT_SENT':
+        return 'Not sent';
+
+      default:
+        return 'All responses';
     }
   }
 
   get approvalLabel(): string {
-    switch (this.approvalFilter) {
-      case 'APPROVED': return 'User Accepted';
-      case 'REJECTED': return 'User Rejected';
-      default: return '';
+
+    switch (this.approvalFilter.trim().toUpperCase()) {
+      case 'APPROVED':
+        return 'User Accepted';
+
+      case 'REJECTED':
+        return 'User Rejected';
+
+      default:
+        return '';
     }
   }
 
@@ -1150,12 +1328,14 @@ export class Quotationrequest {
   // =========================================================
 
   get statusList(): { value: string; label: string }[] {
+
     return [...this.statusOptions.entries()]
       .map(([value, label]) => ({ value, label }));
   }
 
   // =========================================================
   // FILTERED REQUESTS
+  // CLIENT RESPONSE AND INTERNAL APPROVAL ARE SEPARATE.
   // =========================================================
 
   get filteredRequests(): RequestDto[] {
@@ -1166,20 +1346,30 @@ export class Quotationrequest {
 
       const matchesSearch =
         !search ||
-        r.reference.toLowerCase().includes(search) ||
+        (r.reference ?? '').toLowerCase().includes(search) ||
         (r.clientName ?? '').toLowerCase().includes(search) ||
         (r.clientCode ?? '').toLowerCase().includes(search) ||
         (r.destination ?? '').toLowerCase().includes(search) ||
         (r.insuranceType ?? '').toLowerCase().includes(search) ||
         (r.clientEmail ?? '').toLowerCase().includes(search);
 
+      if (!matchesSearch) {
+        return false;
+      }
+
+      // Client Accepted / Client Rejected:
+      // Filter only by the client's email response.
       const matchesResponse =
         !this.responseFilter ||
-        this.getResponseStatus(r) === this.responseFilter;
+        this.getResponseStatus(r) ===
+          this.responseFilter.trim().toUpperCase();
 
+      // User Accepted / User Rejected:
+      // Filter only by the internal Admin/Approver decision.
       const matchesApproval =
         !this.approvalFilter ||
-        r.approvalStatus === this.approvalFilter;
+        this.getInternalApprovalStatus(r) ===
+          this.approvalFilter.trim().toUpperCase();
 
       return matchesSearch && matchesResponse && matchesApproval;
     });
@@ -1219,12 +1409,176 @@ export class Quotationrequest {
   }
 
   // =========================================================
-  // DETAIL FIELD ENTRIES
+  // DETAIL FIELD ORDERING
   // =========================================================
 
+  private normalizeFieldKey(key: string): string {
+
+    return key
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/[_-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  private getFieldPriority(key: string): number {
+
+    const normalized = this.normalizeFieldKey(key);
+
+    // 1. Personal information
+    if (
+      /^(name|full name|client name|first name|last name|given name|surname)$/.test(normalized)
+    ) return 10;
+
+    if (
+      /^(email|email id|email address|client email)$/.test(normalized)
+    ) return 20;
+
+    if (
+      /^(phone|phone number|mobile|mobile number|contact number|telephone|contact phone)$/.test(normalized)
+    ) return 30;
+
+    if (
+      /^(date of birth|dob|birth date)$/.test(normalized)
+    ) return 40;
+
+    if (
+      /^(gender|sex)$/.test(normalized)
+    ) return 50;
+
+    // 2. Nationality and address information
+    if (
+      /^(nationality|citizenship)$/.test(normalized)
+    ) return 60;
+
+    if (
+      /^(country of residence|residence country|residential country)$/.test(normalized)
+    ) return 70;
+
+    if (
+      /^(state|province|city|district|postal code|zip code|pincode|pin code)$/.test(normalized)
+    ) return 80;
+
+    if (
+      /^(address|residential address|permanent address|street address)$/.test(normalized)
+    ) return 90;
+
+    // 3. Insurance information
+    if (
+      /^(insurance type|insurance|insurance category)$/.test(normalized)
+    ) return 100;
+
+    if (
+      /^(policy type|policy|plan type|plan)$/.test(normalized)
+    ) return 110;
+
+    // 4. Travel and insurance-specific information
+    if (
+      /^(origin|departure|departure country)$/.test(normalized)
+    ) return 120;
+
+    if (
+      /^(destination|destination country|travel destination)$/.test(normalized)
+    ) return 130;
+
+    if (
+      /^(travel start date|start date|departure date|from date)$/.test(normalized)
+    ) return 140;
+
+    if (
+      /^(travel end date|end date|return date|to date)$/.test(normalized)
+    ) return 150;
+
+    if (
+      /^(travel dates|date of travel)$/.test(normalized)
+    ) return 160;
+
+    if (
+      /^(purpose|purpose of travel|travel purpose)$/.test(normalized)
+    ) return 170;
+
+    if (
+      /^(travellers|travelers|number of travellers|number of travelers|number of persons)$/.test(normalized)
+    ) return 180;
+
+    // 5. Identity document information
+    if (
+      /^(identity type|identity document type|document type|id type)$/.test(normalized)
+    ) return 190;
+
+    if (
+      /^(identity number|identity document number|document number|id number|passport number)$/.test(normalized)
+    ) return 200;
+
+    if (
+      /^(document expiry date|expiry date|expiration date)$/.test(normalized)
+    ) return 210;
+
+    // Other submitted fields appear at the end.
+    return 1000;
+  }
+
+  // =========================================================
+  // FORMAT FIELD LABELS FOR DISPLAY
+  // =========================================================
+
+  private formatFieldLabel(key: string): string {
+
+    const normalized = key
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/[_-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const specialLabels: Record<string, string> = {
+      'dob': 'Date of Birth',
+      'email': 'Email',
+      'email id': 'Email ID',
+      'email address': 'Email Address',
+      'phone': 'Phone Number',
+      'phone number': 'Phone Number',
+      'mobile': 'Mobile Number',
+      'mobile number': 'Mobile Number',
+      'id': 'ID',
+      'id number': 'ID Number',
+      'id type': 'ID Type',
+      'dob date': 'Date of Birth',
+      'zip code': 'ZIP Code',
+      'pin code': 'PIN Code',
+      'pincode': 'PIN Code'
+    };
+
+    const special = specialLabels[normalized.toLowerCase()];
+
+    if (special) {
+      return special;
+    }
+
+    return normalized.replace(/\b\w/g, char => char.toUpperCase());
+  }
+
   get fieldEntries(): { key: string; value: string }[] {
-    return Object.entries(this.detail?.fields ?? {})
-      .map(([key, value]) => ({ key, value }));
+
+    const fields = this.detail?.fields ?? {};
+
+    return Object.entries(fields)
+      .map(([key, value], index) => ({
+        key: this.formatFieldLabel(key),
+        value: value == null || value === ''
+          ? '-'
+          : String(value),
+        priority: this.getFieldPriority(key),
+        originalIndex: index
+      }))
+      .sort((a, b) =>
+        a.priority - b.priority ||
+        a.originalIndex - b.originalIndex
+      )
+      .map(({ key, value }) => ({
+        key,
+        value
+      }));
   }
 
   // =========================================================
@@ -1236,12 +1590,14 @@ export class Quotationrequest {
   }
 
   previousPage(): void {
+
     if (this.currentPage > 0) {
       this.currentPage--;
     }
   }
 
   nextPage(): void {
+
     if (this.currentPage + 1 < this.totalPages) {
       this.currentPage++;
     }
@@ -1273,6 +1629,10 @@ export class Quotationrequest {
     });
   }
 
+  // =========================================================
+  // APPLY GROUP AND STATUS FILTERS
+  // =========================================================
+
   applyFilters(): void {
 
     this.currentPage = 0;
@@ -1280,7 +1640,8 @@ export class Quotationrequest {
     this.navigateQuery({
       group: this.group || null,
       status: this.status || null,
-      response: null
+      response: null,
+      approval: null
     });
   }
 
@@ -1301,9 +1662,13 @@ export class Quotationrequest {
     });
   }
 
+  // =========================================================
+  // CLIENT EMAIL RESPONSE CARD FILTERS
+  // =========================================================
+
   filterResponse(response: string): void {
 
-    this.responseFilter = response;
+    this.responseFilter = response.trim().toUpperCase();
     this.approvalFilter = '';
     this.group = '';
     this.status = '';
@@ -1313,14 +1678,18 @@ export class Quotationrequest {
     this.navigateQuery({
       group: null,
       status: null,
-      response: response || null,
+      response: this.responseFilter || null,
       approval: null
     });
   }
 
+  // =========================================================
+  // INTERNAL USER / ADMIN APPROVAL CARD FILTERS
+  // =========================================================
+
   filterApproval(approval: string): void {
 
-    this.approvalFilter = approval;
+    this.approvalFilter = approval.trim().toUpperCase();
     this.responseFilter = '';
     this.group = '';
     this.status = '';
@@ -1331,30 +1700,49 @@ export class Quotationrequest {
       group: null,
       status: null,
       response: null,
-      approval: approval || null
+      approval: this.approvalFilter || null
     });
   }
 
+  // =========================================================
+  // OPEN REQUEST DETAILS
+  // =========================================================
+
   select(r: RequestDto): void {
+
     this.navigateQuery({
       id: String(r.id)
     });
   }
 
+  // =========================================================
+  // CLOSE REQUEST DETAILS
+  // =========================================================
+
   closeDetail(): void {
+
     this.navigateQuery({
       id: null
     });
   }
 
   // =========================================================
-  // REFRESH AND CLEAR
+  // REFRESH
   // =========================================================
 
   refresh(): void {
+
     this.loading = true;
     this.poller.refresh();
+
+    if (this.selectedId !== null) {
+      this.loadRequestDetail(this.selectedId);
+    }
   }
+
+  // =========================================================
+  // CLEAR FILTERS
+  // =========================================================
 
   clearFilters(): void {
 
@@ -1368,6 +1756,10 @@ export class Quotationrequest {
       approval: null
     });
   }
+
+  // =========================================================
+  // BACK NAVIGATION
+  // =========================================================
 
   goBack(): void {
     goBackOrHome(this.location, this.router);

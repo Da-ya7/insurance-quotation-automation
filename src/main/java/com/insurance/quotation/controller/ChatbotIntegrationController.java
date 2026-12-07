@@ -42,6 +42,19 @@ public class ChatbotIntegrationController {
 
             @Valid @RequestBody QuotationFormRequest form) {
 
+        // Temporary diagnostics: never print the actual API key.
+        System.out.println("CHATBOT KEY CONFIGURED: "
+                + (configuredApiKey != null
+                && !configuredApiKey.isBlank()));
+
+        System.out.println("CHATBOT CONFIGURED KEY LENGTH: "
+                + (configuredApiKey == null
+                ? 0 : configuredApiKey.length()));
+
+        System.out.println("CHATBOT RECEIVED KEY LENGTH: "
+                + (suppliedApiKey == null
+                ? 0 : suppliedApiKey.length()));
+
         // Reject requests if the server API key is not configured.
         if (configuredApiKey == null
                 || configuredApiKey.isBlank()
@@ -58,6 +71,9 @@ public class ChatbotIntegrationController {
                 configuredApiKey.getBytes(StandardCharsets.UTF_8),
                 suppliedApiKey.getBytes(StandardCharsets.UTF_8)
         );
+
+        // Diagnostic result: true means both keys match.
+        System.out.println("CHATBOT API KEY MATCH: " + validKey);
 
         if (!validKey) {
             return ResponseEntity

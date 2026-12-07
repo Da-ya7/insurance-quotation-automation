@@ -4,7 +4,6 @@
   <!-- PAGE HEADER -->
   <div class="quotation-header">
     <div class="header-left">
-
       <button
         type="button"
         class="back-arrow-btn"
@@ -16,21 +15,20 @@
 
       <div class="header-content">
         <h1>Quotations</h1>
-        <p>Manage generated insurance quotations<span *ngIf="lastUpdated"> · updated {{ lastUpdated | date:'mediumTime' }}</span></p>
+        <p>
+          Manage generated insurance quotations
+          <span *ngIf="lastUpdated"> · updated {{ lastUpdated | date:'mediumTime' }}</span>
+        </p>
       </div>
-
     </div>
   </div>
 
   <!-- TOP OVERVIEW -->
   <div class="overview">
-
     <div class="overview-main">
       <div class="overview-label">TOTAL QUOTATIONS</div>
       <div class="overview-number">{{ summary?.total ?? 0 }}</div>
-      <div class="overview-description">
-        Insurance quotations generated
-      </div>
+      <div class="overview-description">Insurance quotations generated</div>
     </div>
 
     <div class="overview-item">
@@ -48,7 +46,6 @@
         <strong>{{ summary?.notSent ?? 0 }}</strong>
       </div>
     </div>
-
   </div>
 
   <!-- MAIN WORKSPACE -->
@@ -56,13 +53,11 @@
 
     <!-- FILTER PANEL -->
     <aside class="filter-panel">
-
       <h3>Quotation Filters</h3>
       <p class="filter-description">Find quotations quickly</p>
 
       <div class="filter-section">
         <label>Search</label>
-
         <div class="search-field">
           <span>⌕</span>
           <input
@@ -77,26 +72,38 @@
       <div class="filter-section">
         <label>Status</label>
 
-        <button type="button" class="filter-option"
-          [class.selected]="statusFilter === ''" (click)="setStatus('')">
+        <button
+          type="button"
+          class="filter-option"
+          [class.selected]="statusFilter === ''"
+          (click)="setStatus('')">
           <span>All Quotations</span>
           <b>{{ summary?.total ?? 0 }}</b>
         </button>
 
-        <button type="button" class="filter-option"
-          [class.selected]="statusFilter === 'SENT'" (click)="setStatus('SENT')">
+        <button
+          type="button"
+          class="filter-option"
+          [class.selected]="statusFilter === 'SENT'"
+          (click)="setStatus('SENT')">
           <span>Sent</span>
           <b>{{ summary?.sent ?? 0 }}</b>
         </button>
 
-        <button type="button" class="filter-option"
-          [class.selected]="statusFilter === 'DRAFT'" (click)="setStatus('DRAFT')">
+        <button
+          type="button"
+          class="filter-option"
+          [class.selected]="statusFilter === 'DRAFT'"
+          (click)="setStatus('DRAFT')">
           <span>Not sent</span>
           <b>{{ summary?.notSent ?? 0 }}</b>
         </button>
 
-        <button type="button" class="filter-option"
-          [class.selected]="statusFilter === 'SUPERSEDED'" (click)="setStatus('SUPERSEDED')">
+        <button
+          type="button"
+          class="filter-option"
+          [class.selected]="statusFilter === 'SUPERSEDED'"
+          (click)="setStatus('SUPERSEDED')">
           <span>Superseded</span>
           <b>{{ summary?.superseded ?? 0 }}</b>
         </button>
@@ -105,7 +112,6 @@
       <button type="button" class="clear-filter" (click)="clearFilters()">
         Clear Filters
       </button>
-
     </aside>
 
     <!-- QUOTATION CONTENT -->
@@ -127,32 +133,42 @@
         </button>
       </div>
 
-      <p class="x-banner x-error" *ngIf="errorMessage">{{ errorMessage }}</p>
-      <p class="x-banner x-error" *ngIf="actionError">{{ actionError }}</p>
+      <p class="x-banner x-error" *ngIf="errorMessage">
+        {{ errorMessage }}
+      </p>
 
-      <!-- QUOTATION CARDS: 5 RECORDS PER PAGE -->
-      <div class="quotation-card" *ngFor="let q of paginatedQuotations"
-           [class.x-faded]="q.status === 'SUPERSEDED'"
-           [class.x-row-selected]="q.id === selectedId">
+      <p class="x-banner x-error" *ngIf="actionError">
+        {{ actionError }}
+      </p>
+
+      <!-- QUOTATION CARDS -->
+      <div
+        class="quotation-card"
+        *ngFor="let q of paginatedQuotations"
+        [class.x-faded]="q.status === 'SUPERSEDED'"
+        [class.x-row-selected]="q.id === selectedId">
 
         <div class="quotation-top">
           <div class="quotation-number">
             {{ q.quotationNumber }}
             <span class="x-badge x-blue ver">V{{ q.versionNo }}</span>
           </div>
+
           <span class="x-badge" [ngClass]="statusClass(q.status)">
             {{ q.statusLabel || statusLabel(q.status) }}
           </span>
         </div>
 
         <div class="quotation-details">
-
           <div class="customer">
             <div class="customer-avatar" [ngClass]="avatarColor(q.requestId)">
               {{ initials(q.clientName, q.clientEmail) }}
             </div>
+
             <div>
-              <strong>{{ q.clientCode }} · {{ q.clientName || 'Name not provided' }}</strong>
+              <strong>
+                {{ q.clientCode }} · {{ q.clientName || 'Name not provided' }}
+              </strong>
               <span>{{ q.clientEmail }}</span>
               <span *ngIf="q.insuranceType">{{ q.insuranceType }}</span>
             </div>
@@ -163,99 +179,64 @@
               <small>Premium</small>
               <strong>{{ money(q.premium, q.currency) }}</strong>
             </div>
+
             <div>
               <small>Tax</small>
               <strong>{{ money(q.tax, q.currency) }}</strong>
             </div>
+
             <div>
               <small>Total</small>
               <strong class="premium">{{ money(q.total, q.currency) }}</strong>
             </div>
           </div>
-
         </div>
 
         <div class="quotation-footer">
           <span>
             Created {{ shortDate(q.createdAt) }}
-            <ng-container *ngIf="q.sentAt"> · Sent {{ shortDate(q.sentAt) }}</ng-container>
+            <ng-container *ngIf="q.sentAt">
+              · Sent {{ shortDate(q.sentAt) }}
+            </ng-container>
           </span>
 
           <div class="quotation-actions">
-            <button type="button" class="outline-btn" (click)="select(q)">Details</button>
-            <button type="button" class="outline-btn"
-              [disabled]="!q.hasPdf" (click)="openPdf(q)">View PDF</button>
-            <button type="button" class="pdf-btn"
-              [class.disabled]="!q.hasPdf" [disabled]="!q.hasPdf"
-              (click)="downloadPdf(q)">↓ Download PDF</button>
+            <button
+              type="button"
+              class="outline-btn"
+              (click)="select(q)">
+              Details
+            </button>
+
+            <button
+              type="button"
+              class="outline-btn"
+              [disabled]="!q.hasPdf"
+              (click)="openPdf(q)">
+              View PDF
+            </button>
+
+            <button
+              type="button"
+              class="pdf-btn"
+              [class.disabled]="!q.hasPdf"
+              [disabled]="!q.hasPdf"
+              (click)="downloadPdf(q)">
+              ↓ Download PDF
+            </button>
           </div>
         </div>
-
       </div>
 
-      <p *ngIf="loading && quotations.length === 0" class="x-muted">Loading quotations...</p>
-
-      <p *ngIf="!loading && !errorMessage && filteredQuotations.length === 0" class="x-empty">
-        No quotations found.
+      <p *ngIf="loading && quotations.length === 0" class="x-muted">
+        Loading quotations...
       </p>
 
-      <!-- DETAILS PANEL -->
-      <div class="x-panel detail-panel" *ngIf="selectedId !== null">
-        <div class="detail-head">
-          <h3>Quotation {{ detail?.quotationNumber }}</h3>
-          <button type="button" class="x-btn x-sm" (click)="closeDetail()">Close</button>
-        </div>
-
-        <p class="x-banner x-error" *ngIf="detailError">{{ detailError }}</p>
-        <p class="x-muted" *ngIf="!detail && !detailError">Loading details...</p>
-
-        <ng-container *ngIf="detail as d">
-          <span class="x-badge x-blue">V{{ d.versionNo }}</span>
-          <span class="x-badge" [ngClass]="statusClass(d.status)" style="margin-left:6px">{{ d.statusLabel || statusLabel(d.status) }}</span>
-
-          <dl class="x-kv" style="margin-top:12px">
-            <dt>Client</dt><dd>{{ d.clientCode }} · {{ d.clientName || 'Name not provided' }}</dd>
-            <dt>Email</dt><dd>{{ d.clientEmail }}</dd>
-            <dt>Insurance type</dt><dd>{{ d.insuranceType || '-' }}</dd>
-            <dt>Request</dt>
-            <dd><a class="x-link" routerLink="/quotation-requests" [queryParams]="{ id: d.requestId }">{{ d.requestReference || ('#' + d.requestId) }}</a></dd>
-            <dt>Created</dt><dd>{{ shortDate(d.createdAt) }}</dd>
-            <dt>Sent</dt><dd>{{ d.sentAt ? shortDate(d.sentAt) : 'Not sent' }}</dd>
-          </dl>
-
-          <h4>Line items</h4>
-          <table class="x-table">
-            <tbody>
-              <tr *ngFor="let it of d.items"><td>{{ it.description }}</td><td style="text-align:right">{{ money(it.amount, d.currency) }}</td></tr>
-              <tr><td>Premium</td><td style="text-align:right">{{ money(d.premium, d.currency) }}</td></tr>
-              <tr><td>Tax</td><td style="text-align:right">{{ money(d.tax, d.currency) }}</td></tr>
-              <tr><td><strong>Total</strong></td><td style="text-align:right"><strong>{{ money(d.total, d.currency) }}</strong></td></tr>
-            </tbody>
-          </table>
-
-          <div class="detail-actions">
-            <button type="button" class="outline-btn" [disabled]="!d.hasPdf" (click)="openPdf(d)">View PDF</button>
-            <button type="button" class="pdf-btn" [disabled]="!d.hasPdf" (click)="downloadPdf(d)">↓ Download PDF</button>
-          </div>
-
-          <h4>Version history</h4>
-          <p class="x-muted" *ngIf="!history.length">No other versions.</p>
-          <table class="x-table" *ngIf="history.length">
-            <thead><tr><th>Number</th><th>Version</th><th>Status</th><th>Total</th><th>Client v.</th><th>Created</th><th>Sent</th></tr></thead>
-            <tbody>
-              <tr *ngFor="let h of history" [class.x-faded]="h.status === 'SUPERSEDED'">
-                <td><a class="x-link" routerLink="/quotations" [queryParams]="{ id: h.id }">{{ h.quotationNumber }}</a></td>
-                <td>V{{ h.versionNo }}</td>
-                <td><span class="x-badge" [ngClass]="statusClass(h.status)">{{ statusLabel(h.status) }}</span></td>
-                <td>{{ money(h.total, d.currency) }}</td>
-                <td>{{ h.clientVersionNo ? 'v' + h.clientVersionNo : '-' }}</td>
-                <td>{{ shortDate(h.createdAt) }}</td>
-                <td>{{ h.sentAt ? shortDate(h.sentAt) : '-' }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </ng-container>
-      </div>
+      <p
+        *ngIf="!loading && !errorMessage && filteredQuotations.length === 0"
+        class="x-empty">
+        No quotations found.
+      </p>
 
       <!-- PAGINATION -->
       <div class="pagination">
@@ -284,6 +265,331 @@
       </div>
 
     </main>
+  </div>
+
+  <!-- QUOTATION DETAILS MODAL
+       Kept outside quotation-workspace to avoid clipping by content scrolling. -->
+  <div
+    class="quotation-modal-overlay"
+    *ngIf="selectedId !== null"
+    (click)="closeDetail()">
+
+    <section
+      class="quotation-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quotation-modal-title"
+      (click)="$event.stopPropagation()">
+
+      <!-- MODAL HEADER -->
+      <header class="quotation-modal-header">
+        <div class="quotation-modal-heading">
+          <div class="quotation-modal-icon">▤</div>
+
+          <div class="quotation-modal-title-content">
+            <h3 id="quotation-modal-title">Quotation Details</h3>
+
+            <p *ngIf="detail as d">
+              {{ d.quotationNumber }} · Version {{ d.versionNo }}
+            </p>
+
+            <p *ngIf="!detail && !detailError">
+              Retrieving quotation information...
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="quotation-modal-close"
+          (click)="closeDetail()"
+          aria-label="Close quotation details"
+          title="Close">
+          &times;
+        </button>
+      </header>
+
+      <!-- MODAL SCROLLABLE BODY -->
+      <div class="quotation-modal-body">
+
+        <p class="x-banner x-error" *ngIf="detailError">
+          {{ detailError }}
+        </p>
+
+        <div
+          class="quotation-detail-loading"
+          *ngIf="!detail && !detailError">
+          <span class="quotation-loading-spinner"></span>
+          <p>Loading quotation details...</p>
+        </div>
+
+        <ng-container *ngIf="detail as d">
+
+          <!-- STATUS -->
+          <div class="quotation-detail-status">
+            <span class="x-badge x-blue">
+              Version {{ d.versionNo }}
+            </span>
+
+            <span class="x-badge" [ngClass]="statusClass(d.status)">
+              {{ d.statusLabel || statusLabel(d.status) }}
+            </span>
+          </div>
+
+          <!-- QUOTATION INFORMATION -->
+          <section class="quotation-detail-section">
+            <div class="quotation-section-heading">
+              <span class="quotation-section-icon">▤</span>
+              <div>
+                <h4>Quotation Information</h4>
+                <p>Client and quotation reference details</p>
+              </div>
+            </div>
+
+            <dl class="quotation-detail-grid">
+
+              <div class="quotation-detail-field">
+                <dt>Quotation Number</dt>
+                <dd>{{ d.quotationNumber }}</dd>
+              </div>
+
+              <div class="quotation-detail-field">
+                <dt>Client ID</dt>
+                <dd>{{ d.clientCode || '-' }}</dd>
+              </div>
+
+              <div class="quotation-detail-field">
+                <dt>Client Name</dt>
+                <dd>{{ d.clientName || 'Name not provided' }}</dd>
+              </div>
+
+              <div class="quotation-detail-field">
+                <dt>Email Address</dt>
+                <dd>{{ d.clientEmail || '-' }}</dd>
+              </div>
+
+              <div class="quotation-detail-field">
+                <dt>Insurance Type</dt>
+                <dd>{{ d.insuranceType || '-' }}</dd>
+              </div>
+
+              <div class="quotation-detail-field">
+                <dt>Request Reference</dt>
+                <dd>
+                  <a
+                    class="x-link"
+                    routerLink="/quotation-requests"
+                    [queryParams]="{ id: d.requestId }">
+                    {{ d.requestReference || ('#' + d.requestId) }}
+                  </a>
+                </dd>
+              </div>
+
+              <div class="quotation-detail-field">
+                <dt>Created Date</dt>
+                <dd>{{ shortDate(d.createdAt) }}</dd>
+              </div>
+
+              <div class="quotation-detail-field">
+                <dt>Sent Date</dt>
+                <dd>{{ d.sentAt ? shortDate(d.sentAt) : 'Not sent' }}</dd>
+              </div>
+
+            </dl>
+          </section>
+
+          <!-- PREMIUM SUMMARY -->
+          <section class="quotation-detail-section">
+            <div class="quotation-section-heading">
+              <span class="quotation-section-icon">₹</span>
+              <div>
+                <h4>Premium Summary</h4>
+                <p>Quotation amount breakdown</p>
+              </div>
+            </div>
+
+            <div class="quotation-premium-summary">
+
+              <div class="premium-summary-item">
+                <span>Premium</span>
+                <strong>{{ money(d.premium, d.currency) }}</strong>
+              </div>
+
+              <div class="premium-summary-item">
+                <span>Tax</span>
+                <strong>{{ money(d.tax, d.currency) }}</strong>
+              </div>
+
+              <div class="premium-summary-item total-amount">
+                <span>Total Amount</span>
+                <strong>{{ money(d.total, d.currency) }}</strong>
+              </div>
+
+            </div>
+          </section>
+
+          <!-- LINE ITEMS -->
+          <section class="quotation-detail-section">
+            <div class="quotation-section-heading">
+              <span class="quotation-section-icon">≡</span>
+              <div>
+                <h4>Quotation Line Items</h4>
+                <p>Individual charges included in this quotation</p>
+              </div>
+            </div>
+
+            <div class="quotation-modal-table-wrapper">
+              <table class="x-table quotation-modal-table">
+                <thead>
+                  <tr>
+                    <th>Description</th>
+                    <th class="amount-column">Amount</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  <tr *ngFor="let it of d.items">
+                    <td>{{ it.description }}</td>
+                    <td class="amount-column">
+                      {{ money(it.amount, d.currency) }}
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td>Premium</td>
+                    <td class="amount-column">
+                      {{ money(d.premium, d.currency) }}
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td>Tax</td>
+                    <td class="amount-column">
+                      {{ money(d.tax, d.currency) }}
+                    </td>
+                  </tr>
+
+                  <tr class="quotation-total-row">
+                    <td><strong>Total</strong></td>
+                    <td class="amount-column">
+                      <strong>{{ money(d.total, d.currency) }}</strong>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- VERSION HISTORY -->
+          <section class="quotation-detail-section">
+            <div class="quotation-section-heading">
+              <span class="quotation-section-icon">◷</span>
+              <div>
+                <h4>Version History</h4>
+                <p>Previous versions of this quotation</p>
+              </div>
+            </div>
+
+            <p class="x-muted" *ngIf="!history.length">
+              No previous versions are available for this quotation.
+            </p>
+
+            <div
+              class="quotation-modal-table-wrapper"
+              *ngIf="history.length">
+
+              <table class="x-table quotation-modal-table history-table">
+                <thead>
+                  <tr>
+                    <th>Quotation Number</th>
+                    <th>Version</th>
+                    <th>Status</th>
+                    <th>Total</th>
+                    <th>Client Version</th>
+                    <th>Created</th>
+                    <th>Sent</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  <tr
+                    *ngFor="let h of history"
+                    [class.x-faded]="h.status === 'SUPERSEDED'">
+
+                    <td>
+                      <a
+                        class="x-link"
+                        routerLink="/quotations"
+                        [queryParams]="{ id: h.id }">
+                        {{ h.quotationNumber }}
+                      </a>
+                    </td>
+
+                    <td>V{{ h.versionNo }}</td>
+
+                    <td>
+                      <span
+                        class="x-badge"
+                        [ngClass]="statusClass(h.status)">
+                        {{ statusLabel(h.status) }}
+                      </span>
+                    </td>
+
+                    <td>{{ money(h.total, d.currency) }}</td>
+
+                    <td>
+                      {{ h.clientVersionNo ? 'v' + h.clientVersionNo : '-' }}
+                    </td>
+
+                    <td>{{ shortDate(h.createdAt) }}</td>
+
+                    <td>{{ h.sentAt ? shortDate(h.sentAt) : '-' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+        </ng-container>
+      </div>
+
+      <!-- FIXED MODAL FOOTER -->
+      <footer
+        class="quotation-modal-footer"
+        *ngIf="detail as d">
+
+        <div class="quotation-modal-footer-note">
+          <span class="footer-status-dot"></span>
+          Quotation information
+        </div>
+
+        <div class="quotation-modal-actions">
+          <button
+            type="button"
+            class="outline-btn"
+            [disabled]="!d.hasPdf"
+            (click)="openPdf(d)">
+            View PDF
+          </button>
+
+          <button
+            type="button"
+            class="pdf-btn"
+            [disabled]="!d.hasPdf"
+            (click)="downloadPdf(d)">
+            ↓ Download PDF
+          </button>
+
+          <button
+            type="button"
+            class="quotation-modal-done"
+            (click)="closeDetail()">
+            Close
+          </button>
+        </div>
+      </footer>
+
+    </section>
   </div>
 
 </div>
