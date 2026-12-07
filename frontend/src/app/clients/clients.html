@@ -1,3 +1,4 @@
+
 <div class="client-page">
 
   <!-- PAGE HEADER -->
@@ -23,7 +24,6 @@
   <div class="summary-cards">
     <div class="summary-card">
       <div class="summary-icon clients-icon">👥</div>
-
       <div class="summary-info">
         <span>Total Clients</span>
         <strong>{{ clients.length }}</strong>
@@ -32,10 +32,9 @@
     </div>
   </div>
 
-  <!-- CLIENT MANAGEMENT CONTAINER -->
+  <!-- CLIENT MANAGEMENT -->
   <div class="client-container">
 
-    <!-- SECTION HEADER -->
     <div class="section-header">
       <div>
         <h2>Client Management</h2>
@@ -54,7 +53,6 @@
     <div class="toolbar">
       <div class="search-box">
         <span>⌕</span>
-
         <input
           type="text"
           placeholder="Search by name, code, email or phone..."
@@ -86,7 +84,6 @@
             <!-- CLIENT -->
             <td>
               <div class="client-cell">
-
                 <app-client-avatar
                   [name]="client.name"
                   [gender]="client.gender"
@@ -95,7 +92,9 @@
                 </app-client-avatar>
 
                 <div class="client-info">
-                  <strong>{{ client.name || 'Name not provided' }}</strong>
+                  <strong>
+                    {{ client.name || 'Name not provided' }}
+                  </strong>
                   <small class="code">{{ client.clientCode }}</small>
                 </div>
               </div>
@@ -132,21 +131,14 @@
             </td>
 
             <!-- VERSION -->
-            <td>
-              v{{ client.versionNo }}
-            </td>
+            <td>v{{ client.versionNo }}</td>
 
             <!-- REQUESTS -->
-            <td>
-              {{ client.requestCount }}
-            </td>
-
+            <td>{{ client.requestCount }}</td>
           </tr>
 
           <tr *ngIf="loading">
-            <td colspan="6">
-              Loading clients...
-            </td>
+            <td colspan="6">Loading clients...</td>
           </tr>
 
           <tr *ngIf="errorMessage">
@@ -156,9 +148,7 @@
           </tr>
 
           <tr *ngIf="!loading && !errorMessage && filteredClients.length === 0">
-            <td colspan="6">
-              No clients found.
-            </td>
+            <td colspan="6">No clients found.</td>
           </tr>
         </tbody>
       </table>
@@ -193,26 +183,33 @@
 
   </div>
 
-  <!-- CLIENT DETAILS POPUP -->
+  <!-- CLIENT DETAILS MODAL -->
   <div
     class="quotation-modal-overlay"
     *ngIf="selected as c"
     (click)="closeDetail()">
 
-    <div class="detail-head">
-      <h3>
-        {{ c.clientCode }} · {{ c.name || 'Name not provided' }}
-        <span class="x-badge x-blue">v{{ c.versionNo }}</span>
-      </h3>
+    <div
+      class="quotation-modal"
+      (click)="$event.stopPropagation()">
 
-      <div>
-        <button
-          type="button"
-          class="x-btn x-primary x-sm"
-          *ngIf="!editing"
-          (click)="startEdit()">
-          Edit
-        </button>
+      <!-- MODAL HEADER -->
+      <div class="detail-head">
+        <div>
+          <h3>
+            {{ c.clientCode }} · {{ c.name || 'Name not provided' }}
+            <span class="x-badge x-blue">v{{ c.versionNo }}</span>
+          </h3>
+        </div>
+
+        <div class="detail-head-actions">
+          <button
+            type="button"
+            class="x-btn x-primary x-sm"
+            *ngIf="!editing"
+            (click)="startEdit()">
+            Edit
+          </button>
 
           <button
             type="button"
@@ -222,258 +219,283 @@
             title="Close">
             &times;
           </button>
-
         </div>
       </div>
-    </div>
 
-    <p class="x-banner x-ok" *ngIf="editOk">{{ editOk }}</p>
-
-    <!-- CLIENT INFORMATION -->
-    <dl class="x-kv" *ngIf="!editing">
-
-      <dt>Client code</dt>
-      <dd>{{ c.clientCode }}</dd>
-
-      <dt>Name</dt>
-      <dd>{{ c.name || '-' }}</dd>
-
-      <dt>Email</dt>
-      <dd>{{ c.email }}</dd>
-
-      <dt>Phone</dt>
-      <dd>
-        {{ c.phone || '-' }}
-        <span
-          class="x-badge"
-          [ngClass]="c.phoneVerified ? 'x-green' : 'x-grey'">
-          {{ c.phoneVerified ? 'Verified' : 'Not verified' }}
-        </span>
-      </dd>
-
-              <div>
-                <dt>Date of Birth</dt>
-                <dd>{{ c.dateOfBirth || '-' }}</dd>
-              </div>
-
-      <dt>Gender</dt>
-      <dd>{{ c.gender ? statusLabel(c.gender) : '-' }}</dd>
-
-              <div>
-                <dt>Nationality</dt>
-                <dd>{{ c.nationality || '-' }}</dd>
-              </div>
-
-      <dt>Country of residence</dt>
-      <dd>{{ c.countryOfResidence || '-' }}</dd>
-
-      <dt>Identity</dt>
-      <dd>
-        {{ c.identityType || '-' }} {{ c.identityNumberMasked }}
-        <span class="x-muted" *ngIf="c.identityCountry">
-          ({{ c.identityCountry }})
-        </span>
-      </dd>
-
-      <dt>Quotation requests</dt>
-      <dd>{{ c.requestCount }}</dd>
-
-      <dt>Created</dt>
-      <dd>{{ shortDate(c.createdAt) }}</dd>
-
-      <dt>Last updated</dt>
-      <dd>{{ c.updatedAt ? shortDate(c.updatedAt) : '-' }}</dd>
-
-    </dl>
-
-    <!-- EDIT FORM -->
-    <form
-      *ngIf="editing"
-      class="edit-grid"
-      (ngSubmit)="save()">
-
-      <label>
-        Name
-        <input
-          class="x-input"
-          name="name"
-          [(ngModel)]="form.name" />
-      </label>
-
-      <label>
-        Email
-        <input
-          class="x-input"
-          type="email"
-          name="email"
-          [(ngModel)]="form.email" />
-      </label>
-
-      <label>
-        Phone
-        <input
-          class="x-input"
-          name="phone"
-          [(ngModel)]="form.phone" />
-      </label>
-
-      <label>
-        Date of birth
-        <input
-          class="x-input"
-          type="date"
-          name="dob"
-          [(ngModel)]="form.dateOfBirth" />
-      </label>
-
-      <label>
-        Gender
-        <select
-          class="x-select"
-          name="gender"
-          [(ngModel)]="form.gender">
-          <option value="">-</option>
-          <option value="MALE">Male</option>
-          <option value="FEMALE">Female</option>
-          <option value="OTHER">Other</option>
-          <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-        </select>
-      </label>
-
-      <label>
-        Nationality
-        <input
-          class="x-input"
-          name="nationality"
-          [(ngModel)]="form.nationality" />
-      </label>
-
-      <label>
-        Country of residence
-        <input
-          class="x-input"
-          name="residence"
-          [(ngModel)]="form.countryOfResidence" />
-      </label>
-
-      <label>
-        Identity country
-        <select
-          class="x-select"
-          name="idCountry"
-          [(ngModel)]="form.identityCountry"
-          (ngModelChange)="loadIdentityTypes(true)">
-          <option value="">-</option>
-          <option *ngFor="let k of countries" [value]="k.code">
-            {{ k.name }} ({{ k.code }})
-          </option>
-        </select>
-      </label>
-
-      <label>
-        Identity type
-        <select
-          class="x-select"
-          name="idType"
-          [(ngModel)]="form.identityType">
-          <option value="">-</option>
-          <option *ngFor="let t of identityTypes" [value]="t.code">
-            {{ t.label }}
-          </option>
-        </select>
-      </label>
-
-      <label>
-        Identity number (write-only, leave empty to keep)
-        <input
-          class="x-input"
-          name="idNumber"
-          [(ngModel)]="form.identityNumber"
-          autocomplete="off"
-          [placeholder]="c.identityNumberMasked || ''" />
-      </label>
-
-      <p class="x-banner x-error wide" *ngIf="editError">
-        {{ editError }}
+      <!-- SUCCESS MESSAGE -->
+      <p class="x-banner x-ok" *ngIf="editOk">
+        {{ editOk }}
       </p>
 
-      <div class="wide">
-        <button
-          type="submit"
-          class="x-btn x-primary"
-          [disabled]="saving">
-          {{ saving ? 'Saving...' : 'Save changes' }}
-        </button>
+      <!-- CLIENT AVATAR AND DETAILS -->
+      <div class="client-detail-profile" *ngIf="!editing">
+        <app-client-avatar
+          [name]="c.name"
+          [gender]="c.gender"
+          [fallback]="c.email"
+          size="large">
+        </app-client-avatar>
 
-                <button
-                  type="button"
-                  class="x-btn"
-                  (click)="cancelEdit()"
-                  [disabled]="saving">
-                  Cancel
-                </button>
+        <div>
+          <strong>{{ c.name || 'Name not provided' }}</strong>
+          <p>{{ c.clientCode }}</p>
+        </div>
+      </div>
 
-              </div>
+      <!-- CLIENT INFORMATION -->
+      <dl class="x-kv" *ngIf="!editing">
 
-            </form>
-          </section>
+        <dt>Client code</dt>
+        <dd>{{ c.clientCode }}</dd>
 
-          <!-- VERSION HISTORY -->
-          <section class="quotation-detail-section version-history">
+        <dt>Name</dt>
+        <dd>{{ c.name || '-' }}</dd>
 
-            <h4>Version History</h4>
+        <dt>Email</dt>
+        <dd>{{ c.email }}</dd>
 
-    <p class="x-banner x-error" *ngIf="detailError">
-      {{ detailError }}
-    </p>
+        <dt>Phone</dt>
+        <dd>
+          {{ c.phone || '-' }}
+          <span
+            class="x-badge"
+            [ngClass]="c.phoneVerified ? 'x-green' : 'x-grey'">
+            {{ c.phoneVerified ? 'Verified' : 'Not verified' }}
+          </span>
+        </dd>
 
-    <p class="x-muted" *ngIf="!versions.length && !detailError">
-      No version history.
-    </p>
+        <dt>Date of Birth</dt>
+        <dd>{{ c.dateOfBirth || '-' }}</dd>
 
-    <div class="scroll-x" *ngIf="versions.length">
-      <table class="x-table">
+        <dt>Gender</dt>
+        <dd>{{ c.gender ? statusLabel(c.gender) : '-' }}</dd>
 
-                <thead>
-                  <tr>
-                    <th>Version</th>
-                    <th>Time</th>
-                    <th>Changed Fields</th>
-                    <th>Changed By</th>
-                    <th>Source</th>
-                    <th>OTP</th>
-                    <th>Snapshot</th>
-                  </tr>
-                </thead>
+        <dt>Nationality</dt>
+        <dd>{{ c.nationality || '-' }}</dd>
 
-        <tbody>
-          <tr *ngFor="let v of versions">
-            <td>v{{ v.versionNo }}</td>
-            <td>{{ shortDate(v.createdAt) }}</td>
-            <td>{{ v.changedFields || '-' }}</td>
-            <td>{{ v.changedBy || '-' }}</td>
-            <td>{{ v.changeSource ? statusLabel(v.changeSource) : '-' }}</td>
+        <dt>Country of residence</dt>
+        <dd>{{ c.countryOfResidence || '-' }}</dd>
 
-                    <td>
-                      <span
-                        class="x-badge"
-                        [ngClass]="v.otpVerified ? 'x-green' : 'x-grey'">
-                        {{ v.otpVerified ? 'Verified' : 'No' }}
-                      </span>
-                    </td>
+        <dt>Identity</dt>
+        <dd>
+          {{ c.identityType || '-' }}
+          {{ c.identityNumberMasked }}
 
-            <td class="x-muted">
-              {{ v.name }} · {{ v.email }} · {{ v.phone }}
-              <ng-container *ngIf="v.identityType">
-                · {{ v.identityType }} {{ v.identityNumberMasked }}
-              </ng-container>
-            </td>
-          </tr>
-        </tbody>
+          <span class="x-muted" *ngIf="c.identityCountry">
+            ({{ c.identityCountry }})
+          </span>
+        </dd>
 
-      </table>
+        <dt>Quotation requests</dt>
+        <dd>{{ c.requestCount }}</dd>
+
+        <dt>Created</dt>
+        <dd>{{ shortDate(c.createdAt) }}</dd>
+
+        <dt>Last updated</dt>
+        <dd>{{ c.updatedAt ? shortDate(c.updatedAt) : '-' }}</dd>
+
+      </dl>
+
+      <!-- EDIT FORM -->
+      <form
+        *ngIf="editing"
+        class="edit-grid"
+        (ngSubmit)="save()">
+
+        <label>
+          Name
+          <input
+            class="x-input"
+            name="name"
+            [(ngModel)]="form.name" />
+        </label>
+
+        <label>
+          Email
+          <input
+            class="x-input"
+            type="email"
+            name="email"
+            [(ngModel)]="form.email" />
+        </label>
+
+        <label>
+          Phone
+          <input
+            class="x-input"
+            name="phone"
+            [(ngModel)]="form.phone" />
+        </label>
+
+        <label>
+          Date of birth
+          <input
+            class="x-input"
+            type="date"
+            name="dob"
+            [(ngModel)]="form.dateOfBirth" />
+        </label>
+
+        <label>
+          Gender
+          <select
+            class="x-select"
+            name="gender"
+            [(ngModel)]="form.gender">
+            <option value="">-</option>
+            <option value="MALE">Male</option>
+            <option value="FEMALE">Female</option>
+            <option value="OTHER">Other</option>
+            <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+          </select>
+        </label>
+
+        <label>
+          Nationality
+          <input
+            class="x-input"
+            name="nationality"
+            [(ngModel)]="form.nationality" />
+        </label>
+
+        <label>
+          Country of residence
+          <input
+            class="x-input"
+            name="residence"
+            [(ngModel)]="form.countryOfResidence" />
+        </label>
+
+        <label>
+          Identity country
+          <select
+            class="x-select"
+            name="idCountry"
+            [(ngModel)]="form.identityCountry"
+            (ngModelChange)="loadIdentityTypes(true)">
+            <option value="">-</option>
+            <option *ngFor="let k of countries" [value]="k.code">
+              {{ k.name }} ({{ k.code }})
+            </option>
+          </select>
+        </label>
+
+        <label>
+          Identity type
+          <select
+            class="x-select"
+            name="idType"
+            [(ngModel)]="form.identityType">
+            <option value="">-</option>
+            <option *ngFor="let t of identityTypes" [value]="t.code">
+              {{ t.label }}
+            </option>
+          </select>
+        </label>
+
+        <label>
+          Identity number (write-only, leave empty to keep)
+          <input
+            class="x-input"
+            name="idNumber"
+            [(ngModel)]="form.identityNumber"
+            autocomplete="off"
+            [placeholder]="c.identityNumberMasked || ''" />
+        </label>
+
+        <!-- EDIT ERROR -->
+        <p class="x-banner x-error wide" *ngIf="editError">
+          {{ editError }}
+        </p>
+
+        <!-- EDIT ACTIONS -->
+        <div class="wide edit-actions">
+          <button
+            type="submit"
+            class="x-btn x-primary"
+            [disabled]="saving">
+            {{ saving ? 'Saving...' : 'Save changes' }}
+          </button>
+
+          <button
+            type="button"
+            class="x-btn"
+            (click)="cancelEdit()"
+            [disabled]="saving">
+            Cancel
+          </button>
+        </div>
+
+      </form>
+
+      <!-- VERSION HISTORY -->
+      <section class="quotation-detail-section version-history">
+
+        <h4>Version History</h4>
+
+        <p class="x-banner x-error" *ngIf="detailError">
+          {{ detailError }}
+        </p>
+
+        <p class="x-muted" *ngIf="!versions.length && !detailError">
+          No version history.
+        </p>
+
+        <div class="scroll-x" *ngIf="versions.length">
+          <table class="x-table">
+
+            <thead>
+              <tr>
+                <th>Version</th>
+                <th>Time</th>
+                <th>Changed Fields</th>
+                <th>Changed By</th>
+                <th>Source</th>
+                <th>OTP</th>
+                <th>Snapshot</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr *ngFor="let v of versions">
+                <td>v{{ v.versionNo }}</td>
+
+                <td>{{ shortDate(v.createdAt) }}</td>
+
+                <td>{{ v.changedFields || '-' }}</td>
+
+                <td>{{ v.changedBy || '-' }}</td>
+
+                <td>
+                  {{ v.changeSource ? statusLabel(v.changeSource) : '-' }}
+                </td>
+
+                <td>
+                  <span
+                    class="x-badge"
+                    [ngClass]="v.otpVerified ? 'x-green' : 'x-grey'">
+                    {{ v.otpVerified ? 'Verified' : 'No' }}
+                  </span>
+                </td>
+
+                <td class="x-muted">
+                  {{ v.name }} · {{ v.email }} · {{ v.phone }}
+
+                  <ng-container *ngIf="v.identityType">
+                    · {{ v.identityType }}
+                    {{ v.identityNumberMasked }}
+                  </ng-container>
+                </td>
+              </tr>
+            </tbody>
+
+          </table>
+        </div>
+
+      </section>
+
     </div>
-
   </div>
 
 </div>

@@ -1,4 +1,5 @@
-﻿<div class="quotation-request-page">
+﻿
+<div class="quotation-request-page">
 
   <!-- TOP HEADER -->
   <div class="page-header">
@@ -187,7 +188,6 @@
     <!-- REQUEST TABLE -->
     <div class="table-wrapper">
 
-
       <table>
         <thead>
           <tr>
@@ -207,12 +207,7 @@
             <tr [class.x-row-selected]="request.id === selectedId">
 
               <!-- REQUEST ID -->
-              <!-- REQUEST ID -->
               <td>
-                <span class="request-id">
-                  {{ request.reference }}
-                </span>
-
                 <span class="request-id">
                   {{ request.reference }}
                 </span>
@@ -235,13 +230,11 @@
                       size="small">
                     </app-client-avatar>
 
-                  <strong>
-                    {{ request.clientCode }}
-                    ·
-                    {{ request.clientName || 'Name not provided' }}
-                  </strong>
-
-                  </div>
+                    <strong>
+                      {{ request.clientCode }}
+                      ·
+                      {{ request.clientName || 'Name not provided' }}
+                    </strong>
 
                   </div>
 
