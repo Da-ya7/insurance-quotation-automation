@@ -23,6 +23,7 @@
   <div class="summary-cards">
     <div class="summary-card">
       <div class="summary-icon clients-icon">👥</div>
+
       <div class="summary-info">
         <span>Total Clients</span>
         <strong>{{ clients.length }}</strong>
@@ -34,13 +35,17 @@
   <!-- CLIENT MANAGEMENT CONTAINER -->
   <div class="client-container">
 
+    <!-- SECTION HEADER -->
     <div class="section-header">
       <div>
         <h2>Client Management</h2>
         <p>View and manage your insurance clients</p>
       </div>
 
-      <button type="button" class="x-btn" (click)="load()">
+      <button
+        type="button"
+        class="x-btn"
+        (click)="load()">
         ↻ Refresh
       </button>
     </div>
@@ -49,6 +54,7 @@
     <div class="toolbar">
       <div class="search-box">
         <span>⌕</span>
+
         <input
           type="text"
           placeholder="Search by name, code, email or phone..."
@@ -77,29 +83,37 @@
             *ngFor="let client of paginatedClients"
             [class.x-row-selected]="selected?.id === client.id">
 
+            <!-- CLIENT -->
             <td>
               <div class="client-cell">
-                <div
-                  class="client-avatar"
-                  [ngClass]="avatarColor(client.id)">
-                  {{ initials(client.name, client.email) }}
-                </div>
+
+                <app-client-avatar
+                  [name]="client.name"
+                  [gender]="client.gender"
+                  [fallback]="client.email"
+                  size="small">
+                </app-client-avatar>
 
                 <div class="client-info">
+
                   <button
                     type="button"
                     class="client-name-link"
                     aria-haspopup="dialog"
                     title="View client details"
-                    (click)="select(client)">
+                    (click)="select(client); $event.stopPropagation()">
                     {{ client.name || 'Name not provided' }}
                   </button>
 
-                  <small class="code">{{ client.clientCode }}</small>
+                  <small class="code">
+                    {{ client.clientCode }}
+                  </small>
+
                 </div>
               </div>
             </td>
 
+            <!-- CONTACT -->
             <td>
               <div class="contact-info">
                 <span>{{ client.email }}</span>
@@ -107,14 +121,20 @@
               </div>
             </td>
 
+            <!-- IDENTITY -->
             <td>
               <span *ngIf="client.identityType">
                 {{ client.identityType }} · {{ client.identityNumberMasked }}
               </span>
 
-              <span *ngIf="!client.identityType" class="x-muted">-</span>
+              <span
+                *ngIf="!client.identityType"
+                class="x-muted">
+                -
+              </span>
             </td>
 
+            <!-- PHONE VERIFICATION -->
             <td>
               <span
                 class="x-badge"
@@ -123,20 +143,34 @@
               </span>
             </td>
 
-            <td>v{{ client.versionNo }}</td>
-            <td>{{ client.requestCount }}</td>
+            <!-- VERSION -->
+            <td>
+              v{{ client.versionNo }}
+            </td>
+
+            <!-- REQUESTS -->
+            <td>
+              {{ client.requestCount }}
+            </td>
+
           </tr>
 
           <tr *ngIf="loading">
-            <td colspan="6">Loading clients...</td>
+            <td colspan="6">
+              Loading clients...
+            </td>
           </tr>
 
           <tr *ngIf="errorMessage">
-            <td colspan="6" class="err">{{ errorMessage }}</td>
+            <td colspan="6" class="err">
+              {{ errorMessage }}
+            </td>
           </tr>
 
           <tr *ngIf="!loading && !errorMessage && filteredClients.length === 0">
-            <td colspan="6">No clients found.</td>
+            <td colspan="6">
+              No clients found.
+            </td>
           </tr>
         </tbody>
       </table>
@@ -184,18 +218,25 @@
       aria-labelledby="client-modal-title"
       (click)="$event.stopPropagation()">
 
-      <!-- POPUP HEADER - SAME STYLE AS QUOTATION POPUP -->
+      <!-- POPUP HEADER -->
       <div class="quotation-modal-header">
 
         <div class="quotation-modal-heading">
-          <div class="quotation-modal-icon">♙</div>
+
+          <div class="quotation-modal-icon">
+            ♙
+          </div>
 
           <div>
-            <h3 id="client-modal-title">Client Details</h3>
+            <h3 id="client-modal-title">
+              Client Details
+            </h3>
+
             <p>
               {{ c.clientCode }} · {{ c.name || 'Name not provided' }}
             </p>
           </div>
+
         </div>
 
         <div class="client-modal-header-actions">
@@ -207,7 +248,7 @@
           <button
             type="button"
             class="x-btn x-primary x-sm"
-            *ngIf="!editing"
+            *ngIf="!editing && !detailLoading"
             (click)="startEdit()">
             Edit
           </button>
@@ -227,7 +268,10 @@
       <!-- POPUP BODY -->
       <div class="quotation-modal-body client-modal-body">
 
-        <p class="x-banner x-ok" *ngIf="editOk">
+        <!-- SUCCESS MESSAGE -->
+        <p
+          class="x-banner x-ok"
+          *ngIf="editOk">
           {{ editOk }}
         </p>
 
@@ -237,13 +281,19 @@
           *ngIf="detailLoading">
 
           <span class="quotation-loading-spinner"></span>
-          <p>Loading client details...</p>
+
+          <p>
+            Loading client details...
+          </p>
+
         </div>
 
         <ng-container *ngIf="!detailLoading">
 
-          <!-- CLIENT INFORMATION -->
-          <section class="quotation-detail-section" *ngIf="!editing">
+          <!-- PERSONAL INFORMATION -->
+          <section
+            class="quotation-detail-section"
+            *ngIf="!editing">
 
             <h4>Personal Information</h4>
 
@@ -268,6 +318,7 @@
                 <dt>Phone Number</dt>
                 <dd>
                   {{ c.phone || '-' }}
+
                   <span
                     class="x-badge"
                     [ngClass]="c.phoneVerified ? 'x-green' : 'x-grey'">
@@ -283,7 +334,9 @@
 
               <div>
                 <dt>Gender</dt>
-                <dd>{{ c.gender ? statusLabel(c.gender) : '-' }}</dd>
+                <dd>
+                  {{ c.gender ? statusLabel(c.gender) : '-' }}
+                </dd>
               </div>
 
               <div>
@@ -300,7 +353,9 @@
           </section>
 
           <!-- IDENTITY INFORMATION -->
-          <section class="quotation-detail-section" *ngIf="!editing">
+          <section
+            class="quotation-detail-section"
+            *ngIf="!editing">
 
             <h4>Identity Information</h4>
 
@@ -325,7 +380,9 @@
           </section>
 
           <!-- CLIENT ACCOUNT INFORMATION -->
-          <section class="quotation-detail-section" *ngIf="!editing">
+          <section
+            class="quotation-detail-section"
+            *ngIf="!editing">
 
             <h4>Client Account Information</h4>
 
@@ -343,6 +400,7 @@
 
               <div class="total-amount">
                 <span>Phone Verification</span>
+
                 <strong>
                   {{ c.phoneVerified ? 'Verified' : 'Not Verified' }}
                 </strong>
@@ -359,13 +417,15 @@
 
               <div>
                 <dt>Last Updated</dt>
-                <dd>{{ c.updatedAt ? shortDate(c.updatedAt) : '-' }}</dd>
+                <dd>
+                  {{ c.updatedAt ? shortDate(c.updatedAt) : '-' }}
+                </dd>
               </div>
 
             </dl>
           </section>
 
-          <!-- EDIT FORM -->
+          <!-- EDIT CLIENT INFORMATION -->
           <section
             class="quotation-detail-section client-edit-section"
             *ngIf="editing">
@@ -378,6 +438,7 @@
 
               <label>
                 Name
+
                 <input
                   class="x-input"
                   name="name"
@@ -386,6 +447,7 @@
 
               <label>
                 Email
+
                 <input
                   class="x-input"
                   type="email"
@@ -395,6 +457,7 @@
 
               <label>
                 Phone
+
                 <input
                   class="x-input"
                   name="phone"
@@ -403,6 +466,7 @@
 
               <label>
                 Date of birth
+
                 <input
                   class="x-input"
                   type="date"
@@ -412,6 +476,7 @@
 
               <label>
                 Gender
+
                 <select
                   class="x-select"
                   name="gender"
@@ -422,11 +487,13 @@
                   <option value="FEMALE">Female</option>
                   <option value="OTHER">Other</option>
                   <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+
                 </select>
               </label>
 
               <label>
                 Nationality
+
                 <input
                   class="x-input"
                   name="nationality"
@@ -435,6 +502,7 @@
 
               <label>
                 Country of residence
+
                 <input
                   class="x-input"
                   name="residence"
@@ -443,6 +511,7 @@
 
               <label>
                 Identity country
+
                 <select
                   class="x-select"
                   name="idCountry"
@@ -451,14 +520,18 @@
 
                   <option value="">-</option>
 
-                  <option *ngFor="let k of countries" [value]="k.code">
+                  <option
+                    *ngFor="let k of countries"
+                    [value]="k.code">
                     {{ k.name }} ({{ k.code }})
                   </option>
+
                 </select>
               </label>
 
               <label>
                 Identity type
+
                 <select
                   class="x-select"
                   name="idType"
@@ -466,15 +539,21 @@
 
                   <option value="">-</option>
 
-                  <option *ngFor="let t of identityTypes" [value]="t.code">
+                  <option
+                    *ngFor="let t of identityTypes"
+                    [value]="t.code">
                     {{ t.label }}
                   </option>
+
                 </select>
               </label>
 
               <label class="full-width">
                 Identity number
-                <small>Write-only. Leave empty to keep the existing number.</small>
+
+                <small>
+                  Write-only. Leave empty to keep the existing number.
+                </small>
 
                 <input
                   class="x-input"
@@ -484,10 +563,14 @@
                   [placeholder]="c.identityNumberMasked || ''" />
               </label>
 
-              <p class="x-banner x-error full-width" *ngIf="editError">
+              <!-- EDIT ERROR -->
+              <p
+                class="x-banner x-error full-width"
+                *ngIf="editError">
                 {{ editError }}
               </p>
 
+              <!-- EDIT ACTIONS -->
               <div class="client-edit-actions full-width">
 
                 <button
@@ -515,15 +598,21 @@
 
             <h4>Version History</h4>
 
-            <p class="x-banner x-error" *ngIf="detailError">
+            <p
+              class="x-banner x-error"
+              *ngIf="detailError">
               {{ detailError }}
             </p>
 
-            <p class="x-muted" *ngIf="!versions.length && !detailError">
+            <p
+              class="x-muted"
+              *ngIf="!versions.length && !detailError">
               No version history.
             </p>
 
-            <div class="quotation-modal-table-wrapper" *ngIf="versions.length">
+            <div
+              class="quotation-modal-table-wrapper"
+              *ngIf="versions.length">
 
               <table class="x-table quotation-modal-table history-table">
 
@@ -540,15 +629,24 @@
                 </thead>
 
                 <tbody>
+
                   <tr *ngFor="let v of versions">
 
-                    <td>V{{ v.versionNo }}</td>
+                    <td>
+                      V{{ v.versionNo }}
+                    </td>
 
-                    <td>{{ shortDate(v.createdAt) }}</td>
+                    <td>
+                      {{ shortDate(v.createdAt) }}
+                    </td>
 
-                    <td>{{ v.changedFields || '-' }}</td>
+                    <td>
+                      {{ v.changedFields || '-' }}
+                    </td>
 
-                    <td>{{ v.changedBy || '-' }}</td>
+                    <td>
+                      {{ v.changedBy || '-' }}
+                    </td>
 
                     <td>
                       {{ v.changeSource ? statusLabel(v.changeSource) : '-' }}
@@ -571,10 +669,47 @@
                     </td>
 
                   </tr>
+
                 </tbody>
 
               </table>
             </div>
+              </table>
+            </div>
+          </section>
+
+        </ng-container>
+      </div>
+
+      <!-- POPUP FOOTER -->
+      <div class="quotation-modal-footer">
+
+        <button
+          type="button"
+          class="x-btn x-primary"
+          *ngIf="!editing && !detailLoading"
+          (click)="startEdit()">
+          Edit Client
+        </button>
+
+        <button
+          type="button"
+          class="x-btn"
+          *ngIf="editing"
+          (click)="cancelEdit()"
+          [disabled]="saving">
+          Cancel Editing
+        </button>
+
+        <button
+          type="button"
+          class="quotation-modal-done"
+          (click)="closeDetail()">
+          Close
+        </button>
+
+      </div>
+
           </section>
 
         </ng-container>

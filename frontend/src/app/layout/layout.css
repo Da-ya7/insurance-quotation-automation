@@ -60,11 +60,11 @@
   min-width: 76px;
   padding: 24px 10px;
 }
- 
+
 /* =====================================
    WENXT LOGO
 ===================================== */
- 
+
 .logo {
   display: flex;
   align-items: center;
@@ -88,7 +88,7 @@
   border: none;
   border-radius: 0;
 }
- 
+
 .wenxt-logo {
   display: block;
   width: 100%;
@@ -122,28 +122,28 @@
   border-radius: 2px;
   background: #334155;
 }
- 
+
 /* COLLAPSED SIDEBAR */
- 
+
 .sidebar-closed .logo {
   flex-direction: column;
   justify-content: center;
   gap: 8px;
 }
- 
+
 .sidebar-closed .logo-icon {
   justify-content: center;
   width: 45px;
   height: 45px;
   flex: 0 0 45px;
 }
- 
+
 .sidebar-closed .wenxt-logo {
   width: 45px;
   height: 45px;
   object-position: center;
 }
- 
+
 .sidebar-closed .nav-label,
 .sidebar-closed .footer-label {
   display: none;
@@ -298,7 +298,7 @@
 .page-content > router-outlet {
   display: none;
 }
- 
+
 .page-content > router-outlet + * {
   display: block !important;
   flex: 0 0 auto !important;
@@ -414,7 +414,7 @@
     min-width: 64px;
     padding: 20px 8px;
   }
- 
+
   .wenxt-logo {
     max-width: 150px;
   }

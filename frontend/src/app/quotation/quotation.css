@@ -1,4 +1,3 @@
-
 /* =====================================
    PAGE
 ===================================== */
@@ -712,20 +711,15 @@
   position: fixed;
   inset: 0;
   z-index: 100000;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   width: 100%;
   height: 100%;
   padding: 24px;
-
   background: rgba(15, 23, 42, 0.68);
-
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-
   overflow: hidden;
 }
 
@@ -736,28 +730,20 @@
 .quotation-modal {
   display: flex;
   flex-direction: column;
-
   position: relative;
-
   width: 100%;
   max-width: 1000px;
   max-height: 90vh;
-
   min-width: 0;
   min-height: 0;
-
   margin: auto;
-
   overflow: hidden;
-
   background: #ffffff;
   border: 1px solid #e3e8f0;
   border-radius: 16px;
-
   box-shadow:
     0 30px 80px rgba(15, 23, 42, 0.30),
     0 5px 20px rgba(15, 23, 42, 0.08);
-
   animation: quotationModalOpen 0.23s ease-out;
 }
 
@@ -782,17 +768,9 @@
   justify-content: space-between;
   align-items: center;
   gap: 18px;
-
   flex-shrink: 0;
-
   padding: 23px 27px;
-
-  background: linear-gradient(
-    125deg,
-    #172b4d 0%,
-    #263f6c 100%
-  );
-
+  background: linear-gradient(125deg, #172b4d 0%, #263f6c 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
@@ -807,23 +785,18 @@
   width: 45px;
   height: 45px;
   flex-shrink: 0;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   border-radius: 11px;
-
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.18);
-
   color: #ffffff;
   font-size: 21px;
 }
 
 .quotation-modal-heading h3 {
   margin: 0;
-
   color: #ffffff;
   font-size: 19px;
   font-weight: 700;
@@ -832,7 +805,6 @@
 
 .quotation-modal-heading p {
   margin: 6px 0 0;
-
   color: #c5d2e5;
   font-size: 12px;
   font-weight: 400;
@@ -842,22 +814,16 @@
   width: 37px;
   height: 37px;
   flex-shrink: 0;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   padding: 0;
-
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 9px;
-
   background: rgba(255, 255, 255, 0.09);
   color: #ffffff;
-
   font-size: 25px;
   line-height: 1;
-
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -873,20 +839,14 @@
 
 .quotation-modal-body {
   flex: 1 1 auto;
-
   min-width: 0;
   min-height: 0;
-
   padding: 25px 28px;
-
   background: #f7f8fc;
-
   overflow-x: hidden;
   overflow-y: auto;
-
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 #f7f8fc;
 }
@@ -910,13 +870,11 @@
 
 .quotation-detail-loading {
   min-height: 220px;
-
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 13px;
-
   color: #8490a3;
   font-size: 13px;
 }
@@ -928,11 +886,9 @@
 .quotation-loading-spinner {
   width: 30px;
   height: 30px;
-
   border: 3px solid #e5eaf2;
   border-top-color: #5267d8;
   border-radius: 50%;
-
   animation: quotationSpin 0.8s linear infinite;
 }
 
@@ -951,7 +907,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 9px;
-
   margin-bottom: 21px;
 }
 
@@ -971,11 +926,9 @@
 .quotation-detail-section {
   margin-bottom: 19px;
   padding: 21px 23px;
-
   background: #ffffff;
   border: 1px solid #e8ecf3;
   border-radius: 12px;
-
   box-shadow: 0 2px 8px rgba(25, 42, 70, 0.025);
 }
 
@@ -983,24 +936,19 @@
   display: flex;
   align-items: center;
   gap: 9px;
-
   margin: 0 0 19px;
   padding-bottom: 13px;
-
   color: #263650;
   font-size: 13px;
   font-weight: 700;
-
   border-bottom: 1px solid #edf0f5;
 }
 
 .quotation-detail-section h4::before {
   content: "";
-
   width: 3px;
   height: 16px;
   flex-shrink: 0;
-
   border-radius: 5px;
   background: #5267d8;
 }
@@ -1012,10 +960,8 @@
 .quotation-detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-
   column-gap: 35px;
   row-gap: 21px;
-
   margin: 0;
 }
 
@@ -1025,23 +971,19 @@
 
 .quotation-detail-grid dt {
   margin: 0 0 6px;
-
   color: #8994a6;
   font-size: 10px;
   font-weight: 700;
-
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
 .quotation-detail-grid dd {
   margin: 0;
-
   color: #29384f;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.5;
-
   overflow-wrap: anywhere;
 }
 
@@ -1070,12 +1012,9 @@
   flex-direction: column;
   justify-content: center;
   gap: 9px;
-
   min-width: 0;
   min-height: 88px;
-
   padding: 17px 19px;
-
   background: #f8f9fc;
   border: 1px solid #edf0f5;
   border-radius: 10px;
@@ -1116,12 +1055,9 @@
 .quotation-modal-table-wrapper {
   width: 100%;
   max-width: 100%;
-
   overflow-x: auto;
-
   border: 1px solid #edf0f5;
   border-radius: 9px;
-
   -webkit-overflow-scrolling: touch;
 }
 
@@ -1132,36 +1068,28 @@
 .quotation-modal-table {
   width: 100%;
   min-width: 500px;
-
   border-collapse: separate;
   border-spacing: 0;
 }
 
 .quotation-modal-table th {
   padding: 13px 16px;
-
   background: #f4f6fa;
-
   color: #758198;
   font-size: 10px;
   font-weight: 700;
-
   text-align: left;
   text-transform: uppercase;
   letter-spacing: 0.45px;
-
   border-bottom: 1px solid #e8edf4;
 }
 
 .quotation-modal-table td {
   padding: 13px 16px;
-
   background: #ffffff;
-
   color: #48566c;
   font-size: 12px;
   font-weight: 500;
-
   border-bottom: 1px solid #edf0f5;
 }
 
@@ -1200,10 +1128,8 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 10px;
-
   margin-top: 7px;
   padding: 19px 0 3px;
-
   border-top: 1px solid #e7ebf2;
 }
 
@@ -1212,13 +1138,10 @@
 .quotation-modal-done {
   min-height: 39px;
   padding: 9px 17px;
-
   border-radius: 7px;
-
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
-
   cursor: pointer;
   transition: all 0.2s ease;
 }

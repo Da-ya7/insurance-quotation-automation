@@ -86,9 +86,12 @@
     <div class="request-card" *ngFor="let g of paginatedGroups">
 
       <div class="client-block">
-        <div class="client-avatar" [ngClass]="avatarColor(g.requestId)">
-          {{ initials(g.clientName, g.clientEmail) }}
-        </div>
+        <app-client-avatar
+          [name]="g.clientName"
+          [gender]="g.clientGender"
+          [fallback]="g.clientEmail"
+          size="small">
+        </app-client-avatar>
 
         <div>
           <h3>{{ g.clientName || 'Name not provided' }}</h3>

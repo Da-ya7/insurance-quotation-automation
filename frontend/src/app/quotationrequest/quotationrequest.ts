@@ -1,4 +1,3 @@
-
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -33,10 +32,17 @@ import { errorMessage } from '../core/http-error';
 import { goBackOrHome } from '../core/nav';
 import { startPolling } from '../core/polling';
 
+import { ClientAvatarComponent } from '../shared/client-avatar/client-avatar.component';
+
 @Component({
   selector: 'app-quotationrequest',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    ClientAvatarComponent
+  ],
   templateUrl: './quotationrequest.html',
   styleUrl: './quotationrequest.css'
 })

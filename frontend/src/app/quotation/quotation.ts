@@ -5,18 +5,36 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, of } from 'rxjs';
+
 import {
-  ApiService, QuotationDetailDto, QuotationDto, QuotationHistoryDto, QuotationSummary
+  ApiService,
+  QuotationDetailDto,
+  QuotationDto,
+  QuotationHistoryDto,
+  QuotationSummary
 } from '../core/api.service';
-import { avatarColor, initials, money, shortDate, simpleStatusClass, statusLabel } from '../core/format';
+
+import {
+  money,
+  shortDate,
+  simpleStatusClass,
+  statusLabel
+} from '../core/format';
+
 import { errorMessage } from '../core/http-error';
 import { goBackOrHome } from '../core/nav';
 import { startPolling } from '../core/polling';
+import { ClientAvatarComponent } from '../shared/client-avatar/client-avatar.component';
 
 @Component({
   selector: 'app-quotation',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    ClientAvatarComponent
+  ],
   templateUrl: './quotation.html',
   styleUrl: './quotation.css'
 })
@@ -28,8 +46,6 @@ export class Quotation {
   private router = inject(Router);
   private location = inject(Location);
 
-  readonly initials = initials;
-  readonly avatarColor = avatarColor;
   readonly money = money;
   readonly shortDate = shortDate;
   readonly statusClass = simpleStatusClass;
@@ -46,7 +62,7 @@ export class Quotation {
   detailError = '';
 
   searchText = '';
-  statusFilter = ''; // '' | SENT | DRAFT | SUPERSEDED
+  statusFilter = '';
   selectedId: number | null = null;
   loading = true;
   errorMessage = '';
@@ -58,13 +74,20 @@ export class Quotation {
       list: this.api.quotations(this.statusFilter),
       summary: this.api.quotationSummary(),
       detail: this.selectedId !== null
-        ? this.api.quotation(this.selectedId).pipe(catchError(err => {
-            this.detailError = errorMessage(err, 'Could not load quotation details.');
-            return of(null);
-          }))
+        ? this.api.quotation(this.selectedId).pipe(
+            catchError(err => {
+              this.detailError = errorMessage(
+                err,
+                'Could not load quotation details.'
+              );
+              return of(null);
+            })
+          )
         : of(null),
       history: this.selectedId !== null
-        ? this.api.quotationHistory(this.selectedId).pipe(catchError(() => of(null)))
+        ? this.api.quotationHistory(this.selectedId).pipe(
+            catchError(() => of(null))
+          )
         : of(null)
     }),
     ({ list, summary, detail, history }) => {
@@ -95,33 +118,39 @@ export class Quotation {
   );
 
   constructor() {
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
-      const raw = (params.get('status') ?? '').toUpperCase();
-      const s = ['SENT', 'DRAFT', 'SUPERSEDED'].includes(raw) ? raw : '';
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed())
+      .subscribe(params => {
+        const raw = (params.get('status') ?? '').toUpperCase();
+        const s = ['SENT', 'DRAFT', 'SUPERSEDED'].includes(raw)
+          ? raw
+          : '';
 
-      const idParam = params.get('id');
-      const id = idParam && /^\d+$/.test(idParam) ? Number(idParam) : null;
+        const idParam = params.get('id');
+        const id = idParam && /^\d+$/.test(idParam)
+          ? Number(idParam)
+          : null;
 
-      const statusChanged = s !== this.statusFilter;
-      const changed = statusChanged || id !== this.selectedId;
+        const statusChanged = s !== this.statusFilter;
+        const changed = statusChanged || id !== this.selectedId;
 
-      if (statusChanged) {
-        this.currentPage = 0;
-      }
+        if (statusChanged) {
+          this.currentPage = 0;
+        }
 
-      if (id !== this.selectedId) {
-        this.detail = null;
-        this.history = [];
-        this.detailError = '';
-      }
+        if (id !== this.selectedId) {
+          this.detail = null;
+          this.history = [];
+          this.detailError = '';
+        }
 
-      this.statusFilter = s;
-      this.selectedId = id;
+        this.statusFilter = s;
+        this.selectedId = id;
 
-      if (changed) {
-        this.poller.refresh();
-      }
-    });
+        if (changed) {
+          this.poller.refresh();
+        }
+      });
   }
 
   get filteredQuotations(): QuotationDto[] {
@@ -223,12 +252,17 @@ export class Quotation {
 
     this.api.quotationPdf(q.id).subscribe({
       next: blob => {
-        const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+        const url = URL.createObjectURL(
+          new Blob([blob], { type: 'application/pdf' })
+        );
         window.open(url, '_blank');
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       },
       error: err => {
-        this.actionError = errorMessage(err, 'Could not open the PDF.');
+        this.actionError = errorMessage(
+          err,
+          'Could not open the PDF.'
+        );
         this.cdr.markForCheck();
       }
     });
@@ -247,7 +281,10 @@ export class Quotation {
         setTimeout(() => URL.revokeObjectURL(url), 10000);
       },
       error: err => {
-        this.actionError = errorMessage(err, 'Could not download the PDF.');
+        this.actionError = errorMessage(
+          err,
+          'Could not download the PDF.'
+        );
         this.cdr.markForCheck();
       }
     });

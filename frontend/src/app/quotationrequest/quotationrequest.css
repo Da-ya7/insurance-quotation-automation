@@ -1,4 +1,3 @@
-
 /* =====================================
    MAIN PAGE
 ===================================== */
@@ -10,7 +9,7 @@
   height: 100dvh;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow: hidden !important;
   box-sizing: border-box;
 }
 
@@ -27,11 +26,12 @@
   height: 100%;
   min-height: 0;
   min-width: 0;
+  max-height: 100%;
   background: #f5f7fb;
   padding: 18px 24px;
   font-family: Arial, Helvetica, sans-serif;
   color: #1f2937;
-  overflow: hidden;
+  overflow: hidden !important;
 }
 
 /* =====================================
@@ -219,7 +219,7 @@
   border: 1px solid #e5e9f0;
   border-radius: 14px;
   box-shadow: 0 3px 12px rgba(31, 41, 55, 0.04);
-  overflow: hidden;
+  overflow: hidden !important;
 }
 
 /* =====================================
@@ -344,7 +344,7 @@
   position: relative;
   display: block;
   flex: 1 1 0;
-  height: auto;
+  height: 0;
   width: 100%;
   min-width: 0;
   min-height: 0;
@@ -427,7 +427,7 @@ tbody tr.x-row-selected td {
 }
 
 /* =====================================
-   CLIENT DETAILS
+   CLIENT DETAILS AND AVATARS
 ===================================== */
 
 .client-cell {
@@ -469,6 +469,42 @@ tbody tr.x-row-selected td {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+}
+
+/* Avatar and client name in one row */
+
+.request-client-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.request-client-heading app-client-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.request-client-heading strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Popup client heading */
+
+.detail-client-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.detail-client-heading app-client-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
 }
 
 .client-details strong {
@@ -714,80 +750,57 @@ tbody tr.x-row-selected td {
   position: fixed !important;
   inset: 0 !important;
   z-index: 2147483000 !important;
-
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-
   width: 100vw !important;
   height: 100vh !important;
   height: 100dvh !important;
-
   padding: 20px !important;
   overflow: hidden !important;
-
   background: rgba(15, 23, 42, 0.65) !important;
   backdrop-filter: blur(3px);
-
   animation: requestDetailOverlayFade 0.2s ease;
-
   box-sizing: border-box !important;
 }
-
-/* Popup container */
 
 .request-detail-modal {
   position: relative !important;
-
   display: flex !important;
   flex-direction: column !important;
-
   width: 96vw !important;
   max-width: 1500px !important;
-
   height: 85vh !important;
   height: 85dvh !important;
-
   max-height: 85vh !important;
   max-height: 85dvh !important;
-
   min-height: 0 !important;
-
   margin: 0 !important;
   padding: 0 !important;
-
   overflow: hidden !important;
-
   background: #ffffff !important;
   border: 1px solid #e5e9f0 !important;
   border-radius: 14px !important;
-
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25) !important;
-
   animation: requestDetailModalAppear 0.22s ease;
-
   box-sizing: border-box !important;
 }
 
-/* Fixed popup header */
+/* =====================================
+   FIXED POPUP HEADER
+===================================== */
 
 .request-detail-modal-header {
   position: relative !important;
-
   display: block !important;
   flex: 0 0 auto !important;
-
   width: 100% !important;
   min-height: 65px !important;
-
   padding: 0 !important;
   margin: 0 !important;
-
   overflow: hidden !important;
-
   background: #ffffff !important;
   border-bottom: 1px solid #e5e7eb !important;
-
   box-sizing: border-box !important;
 }
 
@@ -795,15 +808,11 @@ tbody tr.x-row-selected td {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-
   gap: 15px !important;
-
   width: 100% !important;
   min-height: 65px !important;
-
   margin: 0 !important;
   padding: 12px 22px !important;
-
   box-sizing: border-box !important;
 }
 
@@ -820,31 +829,25 @@ tbody tr.x-row-selected td {
   font-size: 12px;
 }
 
-/* Close button */
+/* =====================================
+   CLOSE BUTTON
+===================================== */
 
 .request-detail-modal-close {
   display: flex;
   align-items: center;
   justify-content: center;
-
   flex: 0 0 38px;
-
   width: 38px;
   height: 38px;
-
   padding: 0;
-
   border: 1px solid #dfe4ec;
   border-radius: 9px;
-
   background: #ffffff;
   color: #475569;
-
   font-size: 23px;
   line-height: 1;
-
   cursor: pointer;
-
   transition: background 0.2s, border-color 0.2s;
 }
 
@@ -860,51 +863,37 @@ tbody tr.x-row-selected td {
 
 .request-detail-modal-body {
   position: relative !important;
-
   display: block !important;
   flex: 1 1 0% !important;
-
   width: 100% !important;
   height: 0 !important;
-
   min-width: 0 !important;
   min-height: 0 !important;
   max-height: none !important;
-
   padding: 18px 20px 24px !important;
   margin: 0 !important;
-
   overflow-x: hidden !important;
   overflow-y: auto !important;
-
   overscroll-behavior-y: contain !important;
   -webkit-overflow-scrolling: touch !important;
-
   scrollbar-width: thin;
   scrollbar-color: #aab4c4 #f1f3f6;
-
   box-sizing: border-box !important;
 }
 
 .request-detail-modal-body > .detail-panel {
   display: block !important;
-
   width: 100% !important;
   height: auto !important;
-
   min-width: 0 !important;
   min-height: 0 !important;
   max-height: none !important;
-
   margin: 0 !important;
   padding: 0 !important;
-
   overflow: visible !important;
-
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
-
   box-sizing: border-box !important;
 }
 
@@ -918,103 +907,38 @@ tbody tr.x-row-selected td {
 
 .request-detail-modal-body .request-detail-grid {
   display: grid !important;
-
   grid-template-columns:
     minmax(0, 1fr)
     minmax(0, 1fr)
     minmax(0, 1fr) !important;
-
   grid-template-areas: none !important;
-
   gap: 16px !important;
-
   align-items: start !important;
-
   width: 100% !important;
   height: auto !important;
-
   min-width: 0 !important;
   min-height: 0 !important;
-
   max-height: none !important;
-
   margin: 0 !important;
-
   overflow: visible !important;
 }
 
-.request-detail-modal-body .request-info-panel {
-  grid-area: auto !important;
-
-  display: block !important;
-
-  width: 100% !important;
-  min-width: 0 !important;
-
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-
-  padding: 18px !important;
-  margin: 0 !important;
-
-  overflow: visible !important;
-
-  border: 1px solid #e5e7eb !important;
-  border-radius: 12px !important;
-
-  background: #ffffff !important;
-
-  box-sizing: border-box !important;
-}
-
-.request-detail-modal-body .submitted-fields-panel {
-  grid-area: auto !important;
-
-  display: block !important;
-
-  width: 100% !important;
-  min-width: 0 !important;
-
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-
-  padding: 18px !important;
-  margin: 0 !important;
-
-  overflow: visible !important;
-
-  border: 1px solid #e5e7eb !important;
-  border-radius: 12px !important;
-
-  background: #ffffff !important;
-
-  box-sizing: border-box !important;
-}
-
+.request-detail-modal-body .request-info-panel,
+.request-detail-modal-body .submitted-fields-panel,
 .request-detail-modal-body .quotation-tracking-panel {
   grid-area: auto !important;
-
   display: block !important;
-
   width: 100% !important;
   min-width: 0 !important;
-
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
-
   padding: 18px !important;
   margin: 0 !important;
-
   overflow: visible !important;
-
   border: 1px solid #e5e7eb !important;
   border-radius: 12px !important;
-
   background: #ffffff !important;
-
   box-sizing: border-box !important;
 }
 
@@ -1033,13 +957,10 @@ tbody tr.x-row-selected td {
 
 .request-detail-modal-body .scroll-x {
   display: block !important;
-
   width: 100% !important;
   max-width: 100% !important;
-
   overflow-x: auto !important;
   overflow-y: hidden !important;
-
   -webkit-overflow-scrolling: touch !important;
 }
 
@@ -1145,22 +1066,16 @@ tbody tr.x-row-selected td {
 .approval-modal-overlay {
   position: fixed !important;
   inset: 0;
-
   width: 100vw;
   height: 100vh;
   min-height: 100vh;
-
   z-index: 2147483647;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   padding: 20px;
-
   background: rgba(15, 23, 42, 0.48);
   backdrop-filter: blur(2px);
-
   animation: approvalOverlayFade 0.2s ease;
 }
 
@@ -1642,315 +1557,7 @@ tbody tr.x-row-selected td {
 }
 
 /* =====================================
-   RESPONSIVE DESIGN
-===================================== */
-
-@media (max-width: 1100px) {
-  .quotation-request-page {
-    padding: 14px 16px;
-  }
-
-  .summary-cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-
-  .summary-card {
-    padding: 9px 11px;
-  }
-
-  .request-container {
-    flex: 1 1 0;
-    min-height: 0;
-  }
-
-  .table-wrapper {
-    flex: 1 1 0;
-    height: auto;
-    min-height: 0;
-    max-height: none;
-  }
-
-  .summary-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .toolbar {
-    flex-wrap: wrap;
-  }
-
-  .search-box {
-    flex: 1;
-    width: auto;
-  }
-
-  .request-detail-modal {
-    width: 96vw !important;
-    max-width: 96vw !important;
-  }
-
-  .request-detail-modal-body .request-detail-grid {
-    grid-template-columns:
-      minmax(0, 1fr)
-      minmax(0, 1fr)
-      minmax(0, 1fr) !important;
-  }
-
-  .request-detail-modal-body .quotation-tracking-panel {
-    order: 0 !important;
-  }
-}
-
-@media (max-width: 768px) {
-  .quotation-request-page {
-    padding: 10px;
-  }
-
-  .page-header {
-    margin-bottom: 8px;
-  }
-
-  .summary-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
-    margin-bottom: 8px;
-  }
-
-  .summary-card {
-    gap: 8px;
-    padding: 8px;
-  }
-
-  .card-icon {
-    width: 32px;
-    height: 32px;
-    font-size: 16px;
-  }
-
-  .card-info span {
-    font-size: 11px;
-  }
-
-  .card-info strong {
-    font-size: 17px;
-  }
-
-  .request-container {
-    flex: 1 1 0;
-    min-height: 0;
-  }
-
-  .table-wrapper {
-    flex: 1 1 0;
-    height: auto;
-    min-height: 0;
-    max-height: none;
-  }
-
-  .header-left {
-    align-items: flex-start;
-    gap: 11px;
-  }
-
-  .back-arrow-btn {
-    width: 38px;
-    height: 38px;
-  }
-
-  .header-content h1 {
-    font-size: 23px;
-  }
-
-  .header-content p {
-    font-size: 12px;
-    line-height: 1.5;
-  }
-
-  .summary-cards {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .summary-card {
-    padding: 17px;
-  }
-
-  .section-header {
-    align-items: flex-start;
-    padding: 20px 17px;
-  }
-
-  .section-header h2 {
-    font-size: 16px;
-  }
-
-  .section-header p {
-    line-height: 1.5;
-  }
-
-  .toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 16px 17px;
-  }
-
-  .search-box {
-    width: 100%;
-  }
-
-  .filter-box select {
-    width: 100%;
-  }
-
-  .table-wrapper {
-    flex: 1 1 0;
-    flex-basis: 0;
-    height: auto;
-    min-height: 0;
-    max-height: none;
-  }
-
-  .table-footer {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 17px;
-  }
-
-  .pagination {
-    flex-wrap: wrap;
-  }
-
-  .request-detail-modal-overlay {
-    align-items: center;
-    padding: 8px !important;
-  }
-
-  .request-detail-modal {
-    width: 100% !important;
-    max-width: 100% !important;
-
-    height: 92vh !important;
-    height: 92dvh !important;
-
-    max-height: 92vh !important;
-    max-height: 92dvh !important;
-
-    padding: 0 !important;
-    border-radius: 10px !important;
-  }
-
-  .request-detail-modal-header .detail-head {
-    padding: 12px 14px !important;
-  }
-
-  .request-detail-modal-header .detail-head h3 {
-    font-size: 18px;
-  }
-
-  .request-detail-modal-body {
-    padding: 14px 12px 20px !important;
-  }
-
-  .request-detail-modal-body > .detail-panel {
-    padding: 0 !important;
-  }
-
-  .request-detail-modal-body .request-detail-grid {
-    grid-template-columns: minmax(0, 1fr) !important;
-    gap: 14px !important;
-  }
-
-  .request-detail-modal-body .request-info-panel,
-  .request-detail-modal-body .submitted-fields-panel,
-  .request-detail-modal-body .quotation-tracking-panel {
-    width: 100% !important;
-    padding: 14px !important;
-  }
-
-  .tracking-step {
-    min-height: 120px;
-  }
-
-  .tracking-current-status {
-    padding: 13px;
-  }
-
-  .detail-head {
-    align-items: flex-start;
-  }
-
-  .tracking-response-success,
-  .tracking-response-rejected {
-    font-size: 16px;
-    padding: 12px;
-  }
-}
-
-@media (max-width: 400px) {
-  .header-content h1 {
-    font-size: 20px;
-  }
-
-  .back-arrow-btn {
-    width: 34px;
-    height: 34px;
-    font-size: 23px;
-  }
-
-  .card-info small {
-    font-size: 10px;
-  }
-
-  .request-detail-modal-header .detail-head {
-    gap: 8px;
-  }
-
-  .request-detail-modal-header .detail-head h3 {
-    font-size: 16px;
-  }
-
-  .request-detail-modal-body {
-    padding: 12px 10px 18px !important;
-  }
-}
-
-/* =====================================
-   POPUP LABELS AND HEADINGS
-===================================== */
-
-.request-info-panel .x-kv dt {
-  font-weight: 700 !important;
-}
-
-.request-info-panel .x-kv dt,
-.submitted-fields-panel .x-kv dt {
-  font-weight: 700 !important;
-}
-
-.request-info-panel .x-kv dd,
-.submitted-fields-panel .x-kv dd {
-  font-weight: 400;
-}
-
-.request-info-panel h4,
-.submitted-fields-panel h4,
-.request-info-panel .x-kv dt,
-.submitted-fields-panel .x-kv dt {
-  font-weight: 700 !important;
-}
-
-.request-info-panel .x-kv dd,
-.submitted-fields-panel .x-kv dd {
-  font-weight: 400;
-}
-
-.quotation-tracking-panel .tracking-heading h4 {
-  font-weight: 700 !important;
-}
-
-/* =====================================
-   RESPONSIVE DESIGN
+   RESPONSIVE - TABLET / SMALL DESKTOP
 ===================================== */
 
 @media (max-width: 1100px) {
@@ -2022,11 +1629,15 @@ tbody tr.x-row-selected td {
 ===================================== */
 
 @media (max-width: 768px) {
+  :host,
   .quotation-request-page {
-    padding: 8px;
     min-height: 0;
     max-height: 100%;
-    overflow: hidden;
+    overflow: hidden !important;
+  }
+
+  .quotation-request-page {
+    padding: 8px;
   }
 
   .page-header {
@@ -2054,7 +1665,7 @@ tbody tr.x-row-selected td {
     line-height: 1.3;
   }
 
-  /* Keep summary cards in two compact rows */
+  /* Compact summary cards */
 
   .summary-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2089,14 +1700,14 @@ tbody tr.x-row-selected td {
     font-size: 9px;
   }
 
-  /* Request container uses remaining screen height */
+  /* Request container uses remaining screen space */
 
   .request-container {
     display: flex;
     flex: 1 1 0;
     min-width: 0;
     min-height: 0;
-    overflow: hidden;
+    overflow: hidden !important;
   }
 
   .section-header {
@@ -2119,7 +1730,7 @@ tbody tr.x-row-selected td {
     font-size: 11px;
   }
 
-  /* Keep search and filters fixed */
+  /* Search and filters remain fixed */
 
   .toolbar {
     display: flex;
@@ -2168,7 +1779,6 @@ tbody tr.x-row-selected td {
     min-width: 900px;
   }
 
-  .th,
   th {
     padding: 10px 12px;
   }
@@ -2176,6 +1786,8 @@ tbody tr.x-row-selected td {
   td {
     padding: 11px 12px;
   }
+
+  /* Footer and pagination */
 
   .table-footer {
     flex: 0 0 auto;
@@ -2185,6 +1797,8 @@ tbody tr.x-row-selected td {
     padding: 7px 10px;
     font-size: 10px;
   }
+
+  /* Keep summary cards in two compact rows */
 
   .pagination {
     flex-wrap: wrap;
@@ -2253,6 +1867,10 @@ tbody tr.x-row-selected td {
     font-size: 15px;
     padding: 11px;
   }
+
+  .detail-head {
+    align-items: flex-start;
+  }
 }
 
 /* =====================================
@@ -2310,32 +1928,30 @@ tbody tr.x-row-selected td {
 }
 
 /* =====================================
-   FINAL VIEWPORT LOCK
-   Main page does not scroll.
-   Only the table and popup body scroll.
+   POPUP LABELS AND HEADINGS
 ===================================== */
 
-:host {
-  display: block;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden !important;
-  box-sizing: border-box;
+.request-info-panel .x-kv dt,
+.submitted-fields-panel .x-kv dt {
+  font-weight: 700 !important;
 }
 
-.quotation-request-page {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  max-height: 100%;
-  overflow: hidden !important;
+.request-info-panel .x-kv dd,
+.submitted-fields-panel .x-kv dd {
+  font-weight: 400;
 }
+
+.request-info-panel h4,
+.submitted-fields-panel h4,
+.quotation-tracking-panel .tracking-heading h4 {
+  font-weight: 700 !important;
+}
+
+/* =====================================
+   FINAL VIEWPORT LOCK
+   Main page does not scroll.
+   Only table and popup body scroll.
+===================================== */
 
 .page-header,
 .summary-cards,
@@ -2375,28 +1991,6 @@ tbody tr.x-row-selected td {
   overflow-y: auto !important;
   overscroll-behavior: contain !important;
 }
-
-/* Prevent accidental page scrolling on smaller screens */
-
-@media (max-width: 768px) {
-  :host,
-  .quotation-request-page {
-    min-height: 0;
-    max-height: 100%;
-    overflow: hidden !important;
-  }
-
-  .request-container {
-    min-height: 0;
-    overflow: hidden !important;
-  }
-
-  .table-wrapper {
-    min-height: 0;
-    overflow: auto;
-  }
-}
-
 
 /* =====================================
    APPROVE AND REJECT BUTTONS

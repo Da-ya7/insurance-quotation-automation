@@ -1,4 +1,3 @@
-
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -14,6 +13,7 @@ import {
 import { avatarColor, initials, shortDate, statusLabel } from '../core/format';
 import { errorMessage } from '../core/http-error';
 import { goBackOrHome } from '../core/nav';
+import { ClientAvatarComponent } from '../shared/client-avatar/client-avatar.component';
 
 interface EditForm {
   name: string;
@@ -31,7 +31,7 @@ interface EditForm {
 @Component({
   selector: 'app-clients',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ClientAvatarComponent],
   templateUrl: './clients.html',
   styleUrl: './clients.css'
 })
@@ -219,6 +219,7 @@ export class Clients implements OnInit {
     this.detailLoading = true;
 
     this.editing = false;
+    this.saving = false;
     this.editError = '';
     this.editOk = '';
 
@@ -230,8 +231,7 @@ export class Clients implements OnInit {
     this.api.client(c.id).subscribe({
       next: full => {
 
-        // Prevent an older request from replacing another
-        // client's details if the user clicks quickly.
+        // Prevent an older request replacing another client's details.
         if (this.selected?.id === c.id) {
           this.selected = full;
           this.cdr.markForCheck();
@@ -245,6 +245,7 @@ export class Clients implements OnInit {
             'Could not load complete client details.'
           );
 
+          this.detailLoading = false;
           this.cdr.markForCheck();
         }
       }
@@ -252,6 +253,15 @@ export class Clients implements OnInit {
 
     // Load version history.
     this.loadVersions(c.id);
+
+    // Preserve Code 2's smooth-scroll behavior.
+    setTimeout(() => {
+      if (this.selected?.id === c.id) {
+        document
+          .getElementById('client-detail')
+          ?.scrollIntoView({ behavior: 'smooth' });
+      }
+    }, 100);
   }
 
   // --------------------------------------------------------------
