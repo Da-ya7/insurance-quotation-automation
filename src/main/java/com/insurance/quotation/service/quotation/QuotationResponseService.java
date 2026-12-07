@@ -4,6 +4,7 @@ package com.insurance.quotation.service.quotation;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.Locale;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +46,8 @@ public class QuotationResponseService {
     public enum ResponseResult {
         ACCEPTED,
         REJECTED,
+        ALREADY_ACCEPTED,
+        ALREADY_REJECTED,
         ALREADY_RESPONDED,
         CLOSED,
         INVALID_TOKEN,
@@ -55,13 +58,6 @@ public class QuotationResponseService {
     // GENERATE SECURE RESPONSE TOKEN
     // ==========================================
 
-    /**
-     * Generates a secure token for a quotation.
-     *
-     * The token is included in the Accept and Reject links.
-     *
-     * If a token already exists, the existing token is reused.
-     */
     @Transactional
     public String ensureResponseToken(Quotation quotation) {
 
@@ -108,7 +104,6 @@ public class QuotationResponseService {
         // --------------------------------------
 
         if (token == null || token.isBlank()) {
-
             return ResponseResult.INVALID_TOKEN;
         }
 
@@ -117,12 +112,11 @@ public class QuotationResponseService {
         // --------------------------------------
 
         if (decision == null || decision.isBlank()) {
-
             return ResponseResult.INVALID_RESPONSE;
         }
 
         String normalizedDecision =
-                decision.trim().toUpperCase();
+                decision.trim().toUpperCase(Locale.ROOT);
 
         if (!normalizedDecision.equals("ACCEPT")
                 && !normalizedDecision.equals("REJECT")) {
@@ -147,16 +141,45 @@ public class QuotationResponseService {
         }
 
         // --------------------------------------
-        // CHECK EXISTING RESPONSE
+        // CHECK EXISTING FINAL RESPONSE
         // --------------------------------------
 
-        if (!"PENDING".equalsIgnoreCase(
-                quotation.getResponseStatus())) {
+        String existingStatus = quotation.getResponseStatus();
+
+        if ("ACCEPTED".equalsIgnoreCase(existingStatus)) {
 
             log.info(
-                    "Quotation {} already has final response status {}",
+                    "Quotation {} was already accepted. "
+                            + "Repeated decision ignored: {}",
                     quotation.getQuotationNumber(),
-                    quotation.getResponseStatus()
+                    normalizedDecision
+            );
+
+            return ResponseResult.ALREADY_ACCEPTED;
+        }
+
+        if ("REJECTED".equalsIgnoreCase(existingStatus)) {
+
+            log.info(
+                    "Quotation {} was already rejected. "
+                            + "Repeated decision ignored: {}",
+                    quotation.getQuotationNumber(),
+                    normalizedDecision
+            );
+
+            return ResponseResult.ALREADY_REJECTED;
+        }
+
+        // --------------------------------------
+        // CHECK OTHER EXISTING NON-PENDING STATUS
+        // --------------------------------------
+
+        if (!"PENDING".equalsIgnoreCase(existingStatus)) {
+
+            log.info(
+                    "Quotation {} already has response status {}",
+                    quotation.getQuotationNumber(),
+                    existingStatus
             );
 
             return ResponseResult.ALREADY_RESPONDED;
@@ -178,8 +201,6 @@ public class QuotationResponseService {
 
         LocalDateTime now = LocalDateTime.now();
 
-        quotation.setResponseAt(now);
-
         // ======================================
         // ACCEPT
         // ======================================
@@ -187,6 +208,8 @@ public class QuotationResponseService {
         if (normalizedDecision.equals("ACCEPT")) {
 
             quotation.setResponseStatus("ACCEPTED");
+
+            quotation.setResponseAt(now);
 
             quotationRepository.save(quotation);
 
@@ -205,6 +228,8 @@ public class QuotationResponseService {
         // ======================================
 
         quotation.setResponseStatus("REJECTED");
+
+        quotation.setResponseAt(now);
 
         quotation.setClosedAt(now);
 
@@ -336,10 +361,6 @@ public class QuotationResponseService {
         String originalMessageId =
                 quotation.getGmailMessageId();
 
-        // --------------------------------------
-        // THREAD INFORMATION MUST BE AVAILABLE
-        // --------------------------------------
-
         if (threadId == null || threadId.isBlank()
                 || originalMessageId == null
                 || originalMessageId.isBlank()) {
@@ -355,10 +376,6 @@ public class QuotationResponseService {
 
             return;
         }
-
-        // --------------------------------------
-        // SEND REPLY IN ORIGINAL THREAD
-        // --------------------------------------
 
         try {
 

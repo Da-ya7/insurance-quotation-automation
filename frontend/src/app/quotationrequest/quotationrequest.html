@@ -187,6 +187,7 @@
     <!-- REQUEST TABLE -->
     <div class="table-wrapper">
 
+
       <table>
         <thead>
           <tr>
@@ -206,7 +207,12 @@
             <tr [class.x-row-selected]="request.id === selectedId">
 
               <!-- REQUEST ID -->
+              <!-- REQUEST ID -->
               <td>
+                <span class="request-id">
+                  {{ request.reference }}
+                </span>
+
                 <span class="request-id">
                   {{ request.reference }}
                 </span>
@@ -229,11 +235,13 @@
                       size="small">
                     </app-client-avatar>
 
-                    <strong>
-                      {{ request.clientCode }}
-                      &#183;
-                      {{ request.clientName || 'Name not provided' }}
-                    </strong>
+                  <strong>
+                    {{ request.clientCode }}
+                    ·
+                    {{ request.clientName || 'Name not provided' }}
+                  </strong>
+
+                  </div>
 
                   </div>
 
@@ -287,7 +295,6 @@
                       }}
 
                     </button>
-
                   </div>
 
                   <!-- ADMIN / APPROVER WAITING STATUS -->
@@ -994,11 +1001,9 @@
             ? '✓'
             : pendingDecision === 'APPROVED' ? '✓' : '!'
         }}
-
       </div>
 
       <h3 id="approval-modal-title">
-
         <ng-container *ngIf="pendingViewerSubmission">
           Confirm Submission
         </ng-container>
@@ -1006,7 +1011,6 @@
         <ng-container *ngIf="!pendingViewerSubmission">
           Confirm {{ pendingDecision === 'APPROVED' ? 'Approval' : 'Rejection' }}
         </ng-container>
-
       </h3>
 
       <p *ngIf="pendingViewerSubmission">
@@ -1043,7 +1047,6 @@
       </div>
 
     </div>
-
   </div>
 
 </div>

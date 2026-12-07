@@ -189,4 +189,9 @@ export class IncomingEmails {
   goBack(): void {
     goBackOrHome(this.location, this.router);
   }
+
+  // Navigate to the Quotations page when the summary card is clicked.
+  goToQuotations(): void {
+    this.router.navigate(['/quotations']);
+  }
 }

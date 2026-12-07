@@ -1,10 +1,17 @@
-
+ 
 :host {
   display: block;
   min-height: 100vh;
   color: #172554;
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
 }
+ 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+ 
 
 *,
 *::before,
@@ -15,7 +22,7 @@
 /* =========================================================
    PAGE
 ========================================================= */
-
+ 
 .cf-page {
   min-height: 100vh;
   background: #f4f7fc;
@@ -23,18 +30,18 @@
   display: flex;
   flex-direction: column;
 }
-
+ 
 /* =========================================================
    HEADER
 ========================================================= */
-
+ 
 .cf-header {
   width: 100%;
   background: #0b1f46;
   color: #fff;
   box-shadow: 0 3px 14px rgba(11, 31, 70, .12);
 }
-
+ 
 .cf-header-inner {
   max-width: 1180px;
   min-height: 76px;
@@ -45,13 +52,13 @@
   align-items: center;
   gap: 20px;
 }
-
+ 
 .cf-brand {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-
+ 
 .cf-logo {
   width: 46px;
   height: 46px;
@@ -66,7 +73,7 @@
   letter-spacing: .5px;
   box-shadow: 0 5px 14px rgba(0, 0, 0, .15);
 }
-
+ 
 .cf-brand-text strong {
   display: block;
   color: #fff;
@@ -74,7 +81,7 @@
   font-weight: 750;
   letter-spacing: .2px;
 }
-
+ 
 .cf-brand-text small {
   display: block;
   margin-top: 4px;
@@ -82,7 +89,7 @@
   font-size: 11px;
   letter-spacing: .2px;
 }
-
+ 
 .cf-header-secure {
   display: flex;
   align-items: center;
@@ -91,7 +98,7 @@
   font-size: 12px;
   font-weight: 600;
 }
-
+ 
 .cf-secure-icon {
   width: 22px;
   height: 22px;
@@ -103,11 +110,11 @@
   font-size: 12px;
   font-weight: 800;
 }
-
+ 
 /* =========================================================
    HERO
 ========================================================= */
-
+ 
 .cf-hero {
   position: relative;
   overflow: hidden;
@@ -123,7 +130,7 @@
   background: linear-gradient(115deg, #102c5c 0%, #173f7e 58%, #24569a 100%);
   color: #fff;
 }
-
+ 
 .cf-hero::before,
 .cf-hero::after {
   content: "";
@@ -132,14 +139,14 @@
   border-radius: 50%;
   pointer-events: none;
 }
-
+ 
 .cf-hero::before {
   width: 360px;
   height: 360px;
   right: 4%;
   top: -220px;
 }
-
+ 
 .cf-hero::after {
   width: 260px;
   height: 260px;
@@ -186,7 +193,7 @@
   min-width: 0;
   max-width: 690px;
 }
-
+ 
 .cf-eyebrow,
 .cf-section-kicker {
   display: block;
@@ -196,11 +203,11 @@
   font-weight: 800;
   letter-spacing: 1.5px;
 }
-
+ 
 .cf-hero .cf-eyebrow {
   color: #a9c9ff;
 }
-
+ 
 .cf-hero h1 {
   margin: 0 0 12px;
   color: #fff;
@@ -209,7 +216,7 @@
   font-weight: 750;
   letter-spacing: -.8px;
 }
-
+ 
 .cf-hero p {
   max-width: 620px;
   margin: 0;
@@ -217,14 +224,14 @@
   font-size: 14px;
   line-height: 1.8;
 }
-
+ 
 .cf-hero-points {
   display: flex;
   flex-wrap: wrap;
   gap: 18px;
   margin-top: 20px;
 }
-
+ 
 .cf-hero-points span {
   color: #e3edff;
   font-size: 12px;
@@ -234,7 +241,7 @@
 /* =========================================================
    MAIN LAYOUT
 ========================================================= */
-
+ 
 .cf-main {
   width: 100%;
   max-width: 900px;
@@ -245,16 +252,16 @@
   gap: 20px;
   flex: 1;
 }
-
+ 
 .cf-form {
   display: grid;
   gap: 18px;
 }
-
+ 
 /* =========================================================
    BROWSER AUTOFILL PREVENTION
 ========================================================= */
-
+ 
 .cf-autofill-trap {
   position: absolute !important;
   width: 1px !important;
@@ -267,11 +274,11 @@
   clip-path: inset(50%) !important;
   white-space: nowrap !important;
 }
-
+ 
 /* =========================================================
    CARDS
 ========================================================= */
-
+ 
 .cf-card {
   display: block;
   width: 100%;
@@ -285,7 +292,7 @@
               0 12px 28px rgba(15, 35, 75, .035);
   overflow: visible;
 }
-
+ 
 .cf-card h2 {
   margin: 0 0 12px;
   color: #102c5c;
@@ -293,35 +300,35 @@
   line-height: 1.35;
   font-weight: 750;
 }
-
+ 
 .cf-card h3 {
   margin: 0;
   color: #102c5c;
   font-size: 17px;
   font-weight: 750;
 }
-
+ 
 .cf-card p {
   line-height: 1.7;
 }
-
+ 
 .cf-center {
   text-align: center;
   color: #64748b;
 }
-
+ 
 /* =========================================================
    SECTION HEADINGS
 ========================================================= */
-
+ 
 .cf-section-heading {
   margin-bottom: 22px;
 }
-
+ 
 .cf-section-heading h2 {
   margin: 0 0 7px;
 }
-
+ 
 .cf-section-heading p,
 .cf-card-heading p,
 .cf-section-title p {
@@ -330,29 +337,29 @@
   font-size: 13px;
   line-height: 1.65;
 }
-
+ 
 .cf-section-title {
   display: flex;
   align-items: flex-start;
   gap: 13px;
   margin-bottom: 22px;
 }
-
+ 
 .cf-section-title .cf-step {
   margin-top: 1px;
 }
-
+ 
 .cf-section-title h3 {
   margin: 0;
 }
-
+ 
 .cf-card-heading {
   display: flex;
   align-items: flex-start;
   gap: 15px;
   margin-bottom: 23px;
 }
-
+ 
 .cf-heading-icon {
   width: 43px;
   height: 43px;
@@ -365,19 +372,19 @@
   font-size: 13px;
   font-weight: 800;
 }
-
+ 
 .cf-card-heading .cf-section-kicker {
   margin-bottom: 5px;
 }
-
+ 
 .cf-card-heading h2 {
   margin: 0;
 }
-
+ 
 .cf-card-heading p {
   margin-top: 5px;
 }
-
+ 
 .cf-step {
   width: 31px;
   height: 31px;
@@ -390,11 +397,11 @@
   font-size: 13px;
   font-weight: 800;
 }
-
+ 
 /* =========================================================
    PROGRESS INDICATOR
 ========================================================= */
-
+ 
 .cf-progress-card {
   padding: 22px 25px;
   background: #fff;
@@ -402,7 +409,7 @@
   border-radius: 15px;
   box-shadow: 0 3px 12px rgba(15, 35, 75, .035);
 }
-
+ 
 .cf-progress-heading {
   display: flex;
   align-items: center;
@@ -410,18 +417,18 @@
   gap: 15px;
   margin-bottom: 23px;
 }
-
+ 
 .cf-progress-heading .cf-section-kicker {
   margin-bottom: 5px;
 }
-
+ 
 .cf-progress-heading h2 {
   margin: 0;
   color: #102c5c;
   font-size: 16px;
   font-weight: 750;
 }
-
+ 
 .cf-progress-label {
   padding: 7px 11px;
   border-radius: 20px;
@@ -431,13 +438,13 @@
   font-weight: 750;
   white-space: nowrap;
 }
-
+ 
 .cf-progress-steps {
   display: flex;
   align-items: center;
   width: 100%;
 }
-
+ 
 .cf-progress-step {
   min-width: 0;
   display: flex;
@@ -449,11 +456,11 @@
   font-weight: 650;
   text-align: center;
 }
-
+ 
 .cf-progress-step span:last-child {
   white-space: nowrap;
 }
-
+ 
 .cf-progress-number {
   width: 32px;
   height: 32px;
@@ -466,28 +473,28 @@
   font-size: 12px;
   font-weight: 800;
 }
-
+ 
 .cf-progress-active {
   color: #173f7e;
 }
-
+ 
 .cf-progress-active .cf-progress-number {
   border-color: #173f7e;
   background: #173f7e;
   color: #fff;
   box-shadow: 0 0 0 4px #e8efff;
 }
-
+ 
 .cf-progress-done {
   color: #15803d;
 }
-
+ 
 .cf-progress-done .cf-progress-number {
   border-color: #16a34a;
   background: #16a34a;
   color: #fff;
 }
-
+ 
 .cf-progress-line {
   height: 2px;
   min-width: 20px;
@@ -495,15 +502,15 @@
   margin: 0 10px 23px;
   background: #e2e8f0;
 }
-
+ 
 .cf-progress-line-done {
   background: #16a34a;
 }
-
+ 
 /* =========================================================
    FORM GRID AND LABELS
 ========================================================= */
-
+ 
 .cf-grid {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -515,7 +522,7 @@
   opacity: 1;
   overflow: visible;
 }
-
+ 
 .cf-grid > label {
   display: block !important;
   position: relative;
@@ -529,11 +536,11 @@
   font-weight: 700;
   line-height: 1.5;
 }
-
+ 
 .cf-wide {
   grid-column: 1 / -1;
 }
-
+ 
 label {
   display: block;
   min-width: 0;
@@ -542,11 +549,11 @@ label {
   font-weight: 700;
   line-height: 1.5;
 }
-
+ 
 /* =========================================================
    INPUTS
 ========================================================= */
-
+ 
 .cf-input {
   display: block;
   width: 100%;
@@ -564,41 +571,41 @@ label {
   font-weight: 450;
   transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
 }
-
+ 
 .cf-input::placeholder {
   color: #9aa8bb;
   opacity: 1;
 }
-
+ 
 .cf-input:hover:not(:disabled):not([readonly]) {
   border-color: #94a9c8;
 }
-
+ 
 .cf-input:focus {
   outline: none;
   border-color: #28589b;
   box-shadow: 0 0 0 3px rgba(40, 88, 155, .12);
 }
-
+ 
 .cf-input:disabled {
   background: #f1f5f9;
   color: #64748b;
   cursor: not-allowed;
 }
-
+ 
 .cf-input[readonly] {
   background: #f1f5f9;
   color: #475569;
   cursor: default;
 }
-
+ 
 .cf-req {
   margin-left: 3px;
   color: #dc2626;
   font-style: normal;
   font-weight: 800;
 }
-
+ 
 .cf-required-label {
   margin-left: 6px;
   color: #dc2626;
@@ -606,7 +613,7 @@ label {
   font-weight: 700;
   text-transform: uppercase;
 }
-
+ 
 .cf-field-note {
   display: block;
   margin-top: 6px;
@@ -614,7 +621,7 @@ label {
   font-size: 11px;
   font-weight: 650;
 }
-
+ 
 /* =========================================================
    TRAVEL INSURANCE DETAILS
 ========================================================= */
@@ -629,7 +636,7 @@ label {
   visibility: visible;
   opacity: 1;
 }
-
+ 
 .cf-card .cf-section-title + .cf-grid > label {
   display: block !important;
   min-width: 0;
@@ -642,11 +649,11 @@ label {
   visibility: visible;
   opacity: 1;
 }
-
+ 
 /* =========================================================
    PHONE INPUT
 ========================================================= */
-
+ 
 .cf-phone-group {
   display: flex;
   align-items: stretch;
@@ -654,7 +661,7 @@ label {
   width: 100%;
   margin-top: 8px;
 }
-
+ 
 .cf-phone-code {
   flex: 0 0 132px;
   width: 132px;
@@ -668,32 +675,32 @@ label {
   font-family: inherit;
   font-size: 12px;
 }
-
+ 
 .cf-phone-number {
   flex: 1;
   min-width: 0;
   width: 100%;
   margin-top: 0;
 }
-
+ 
 .cf-phone-code:focus,
 .cf-phone-number:focus {
   outline: none;
   border-color: #28589b;
   box-shadow: 0 0 0 3px rgba(40, 88, 155, .12);
 }
-
+ 
 .cf-phone-code:disabled,
 .cf-phone-number:disabled {
   background: #f1f5f9;
   color: #64748b;
   cursor: not-allowed;
 }
-
+ 
 /* =========================================================
    BUTTONS
 ========================================================= */
-
+ 
 .cf-btn {
   min-height: 43px;
   display: inline-flex;
@@ -712,39 +719,39 @@ label {
   transition: background .18s ease, border-color .18s ease,
               transform .18s ease, box-shadow .18s ease;
 }
-
+ 
 .cf-btn:hover:not(:disabled) {
   background: #0b2b60;
   border-color: #0b2b60;
   transform: translateY(-1px);
   box-shadow: 0 5px 14px rgba(23, 63, 126, .18);
 }
-
+ 
 .cf-btn:focus-visible {
   outline: 3px solid rgba(40, 88, 155, .25);
   outline-offset: 3px;
 }
-
+ 
 .cf-btn:disabled {
   opacity: .55;
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
 }
-
+ 
 .cf-btn-primary {
   background: #173f7e;
   border-color: #173f7e;
   color: #fff;
 }
-
+ 
 .cf-btn-full {
   width: 100%;
   margin-top: 18px;
   min-height: 47px;
   font-size: 14px;
 }
-
+ 
 .cf-btn-outline {
   margin-top: 12px;
   background: #fff;
@@ -752,34 +759,34 @@ label {
   color: #173f7e;
   box-shadow: none;
 }
-
+ 
 .cf-btn-outline:hover:not(:disabled) {
   background: #edf3ff;
   border-color: #9db4d7;
   color: #102c5c;
 }
-
+ 
 .cf-actions {
   margin-top: 4px;
 }
-
+ 
 .cf-submit-btn {
   min-width: 220px;
   min-height: 48px;
   padding: 12px 22px;
   font-size: 14px;
 }
-
+ 
 /* =========================================================
    INSURANCE TYPE SELECTION
 ========================================================= */
-
+ 
 .cf-types {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 13px;
 }
-
+ 
 .cf-type {
   min-width: 0;
   min-height: 90px;
@@ -797,37 +804,37 @@ label {
   transition: border-color .18s ease, background .18s ease,
               transform .18s ease, box-shadow .18s ease;
 }
-
+ 
 .cf-type:hover {
   border-color: #648bc4;
   background: #f0f5ff;
   transform: translateY(-2px);
   box-shadow: 0 7px 17px rgba(23, 63, 126, .08);
 }
-
+ 
 .cf-type:focus-visible {
   outline: 3px solid rgba(40, 88, 155, .2);
   outline-offset: 3px;
 }
-
+ 
 .cf-type-content {
   min-width: 0;
   display: grid;
   gap: 6px;
 }
-
+ 
 .cf-type-name {
   color: #102c5c;
   font-size: 14px;
   font-weight: 750;
 }
-
+ 
 .cf-type-description {
   color: #718096;
   font-size: 11px;
   line-height: 1.5;
 }
-
+ 
 .cf-type-go {
   width: 31px;
   height: 31px;
@@ -840,11 +847,11 @@ label {
   font-size: 17px;
   font-weight: 700;
 }
-
+ 
 /* =========================================================
    ALERTS AND MESSAGES
 ========================================================= */
-
+ 
 .cf-alert {
   display: flex;
   flex-direction: column;
@@ -856,54 +863,54 @@ label {
   font-size: 12px;
   line-height: 1.7;
 }
-
+ 
 .cf-alert:first-child {
   margin-top: 0;
 }
-
+ 
 .cf-alert strong {
   display: block;
   margin-bottom: 2px;
 }
-
+ 
 .cf-alert p {
   margin: 3px 0 0;
   font-size: 12px;
   line-height: 1.65;
 }
-
+ 
 .cf-alert-info {
   border-color: #c9dcf7;
   background: #f0f6ff;
   color: #244675;
 }
-
+ 
 .cf-alert-ok {
   border-color: #b7e6ca;
   background: #effaf3;
   color: #166534;
 }
-
+ 
 .cf-alert-warn {
   border-color: #f6d99a;
   background: #fffbeb;
   color: #92400e;
 }
-
+ 
 .cf-alert-error {
   border-color: #fecaca;
   background: #fef2f2;
   color: #991b1b;
 }
-
+ 
 .cf-alert-icon {
   font-weight: 800;
 }
-
+ 
 .cf-need {
   margin-top: 10px;
 }
-
+ 
 .cf-chip {
   display: inline-block;
   margin: 5px 5px 0 0;
@@ -914,7 +921,7 @@ label {
   font-size: 10px;
   font-weight: 750;
 }
-
+ 
 .cf-hint {
   display: block;
   margin: 0 0 15px;
@@ -922,7 +929,7 @@ label {
   font-size: 12px;
   line-height: 1.7;
 }
-
+ 
 .cf-otp-msg {
   margin-top: 12px;
   padding: 10px 12px;
@@ -932,11 +939,11 @@ label {
   font-size: 12px;
   line-height: 1.6;
 }
-
+ 
 /* =========================================================
    OTP PANEL
 ========================================================= */
-
+ 
 .cf-otp-panel {
   display: grid;
   gap: 15px;
@@ -946,30 +953,30 @@ label {
   border-radius: 12px;
   background: #f8faff;
 }
-
+ 
 .cf-otp-panel-heading {
   display: grid;
   gap: 5px;
 }
-
+ 
 .cf-otp-panel-heading strong {
   color: #102c5c;
   font-size: 14px;
 }
-
+ 
 .cf-otp-panel-heading small {
   color: #718096;
   font-size: 11px;
   line-height: 1.6;
 }
-
+ 
 .cf-otp-input {
   max-width: 100%;
   letter-spacing: 5px;
   font-size: 17px;
   font-weight: 750;
 }
-
+ 
 .cf-security-note {
   display: flex;
   align-items: flex-start;
@@ -981,11 +988,11 @@ label {
   font-size: 11px;
   line-height: 1.6;
 }
-
+ 
 /* =========================================================
    FAMILY IDENTITY VERIFICATION
 ========================================================= */
-
+ 
 .cf-identity-check {
   display: grid;
   gap: 16px;
@@ -995,28 +1002,28 @@ label {
   border-radius: 12px;
   background: linear-gradient(145deg, #f8fbff, #f0f5ff);
 }
-
+ 
 .cf-identity-check h3 {
   margin: 0;
   color: #173f7e;
   font-size: 16px;
 }
-
+ 
 .cf-identity-check p {
   margin: 0;
   color: #475569;
   font-size: 12px;
   line-height: 1.7;
 }
-
+ 
 .cf-identity-check .cf-alert {
   margin-top: 0;
 }
-
+ 
 .cf-identity-check .cf-input {
   margin-top: 8px;
 }
-
+ 
 .cf-identity-check .cf-hint {
   margin: 0;
   padding: 10px 12px;
@@ -1025,7 +1032,7 @@ label {
   color: #244675;
   font-size: 11px;
 }
-
+ 
 .cf-identity-note {
   padding: 10px 12px;
   border-radius: 9px;
@@ -1034,7 +1041,7 @@ label {
   font-size: 11px;
   line-height: 1.6;
 }
-
+ 
 .cf-family-note {
   display: flex;
   align-items: flex-start;
@@ -1045,7 +1052,7 @@ label {
   border-radius: 11px;
   background: #f5f8ff;
 }
-
+ 
 .cf-family-note-icon {
   width: 37px;
   height: 37px;
@@ -1056,33 +1063,33 @@ label {
   background: #e4edff;
   font-size: 18px;
 }
-
+ 
 .cf-family-note strong {
   display: block;
   margin-bottom: 5px;
   color: #173f7e;
   font-size: 12px;
 }
-
+ 
 .cf-family-note p {
   margin: 0;
   color: #64748b;
   font-size: 11px;
   line-height: 1.7;
 }
-
+ 
 /* =========================================================
    APPLICATION INTRO
 ========================================================= */
-
+ 
 .cf-application-intro {
   border-top: 3px solid #173f7e;
 }
-
+ 
 /* =========================================================
    SUBMIT SECTION
 ========================================================= */
-
+ 
 .cf-submit-card {
   display: flex;
   justify-content: space-between;
@@ -1094,34 +1101,34 @@ label {
   background: linear-gradient(110deg, #f4f7ff, #fff);
   box-shadow: 0 3px 12px rgba(15, 35, 75, .035);
 }
-
+ 
 .cf-submit-card h3 {
   margin: 0 0 6px;
   color: #102c5c;
   font-size: 15px;
 }
-
+ 
 .cf-submit-card p {
   margin: 0 0 7px;
   color: #718096;
   font-size: 12px;
   line-height: 1.6;
 }
-
+ 
 .cf-submit-card small {
   color: #64748b;
   font-size: 10px;
 }
-
+ 
 /* =========================================================
    RESULT
 ========================================================= */
-
+ 
 .cf-result {
   padding: 35px 30px;
   text-align: center;
 }
-
+ 
 .cf-result-icon {
   width: 60px;
   height: 60px;
@@ -1134,29 +1141,29 @@ label {
   font-size: 27px;
   font-weight: 800;
 }
-
+ 
 .cf-result-ok .cf-result-icon {
   background: #dcfce7;
   color: #15803d;
 }
-
+ 
 .cf-result .cf-eyebrow {
   margin-bottom: 8px;
 }
-
+ 
 .cf-result h2 {
   margin: 0 0 10px;
   color: #102c5c;
   font-size: 22px;
 }
-
+ 
 .cf-result > p {
   margin: 7px 0;
   color: #64748b;
   font-size: 13px;
   line-height: 1.7;
 }
-
+ 
 .cf-result-details {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1168,13 +1175,13 @@ label {
   background: #f8faff;
   text-align: left;
 }
-
+ 
 .cf-result-details div {
   min-width: 0;
   display: grid;
   gap: 5px;
 }
-
+ 
 .cf-result-details small,
 .cf-qno small {
   color: #718096;
@@ -1183,13 +1190,13 @@ label {
   text-transform: uppercase;
   letter-spacing: .5px;
 }
-
+ 
 .cf-result-details strong {
   color: #173f7e;
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-
+ 
 .cf-qno {
   display: grid;
   gap: 6px;
@@ -1203,21 +1210,21 @@ label {
   color: #173f7e !important;
   font-size: 15px;
 }
-
+ 
 .cf-qno b {
   overflow-wrap: anywhere;
 }
-
+ 
 .cf-success-note {
   margin-top: 17px !important;
   color: #15803d !important;
   font-weight: 700;
 }
-
+ 
 /* =========================================================
    LOADING
 ========================================================= */
-
+ 
 .cf-spinner {
   display: inline-block;
   width: 22px;
@@ -1229,17 +1236,17 @@ label {
   border-radius: 50%;
   animation: cf-spin .8s linear infinite;
 }
-
+ 
 @keyframes cf-spin {
   to {
     transform: rotate(360deg);
   }
 }
-
+ 
 /* =========================================================
    FOOTER
 ========================================================= */
-
+ 
 .cf-footer {
   width: 100%;
   box-sizing: border-box;
@@ -1247,7 +1254,7 @@ label {
   border-top: 1px solid #e1e8f1;
   background: #fff;
 }
-
+ 
 .cf-footer-inner {
   max-width: 1180px;
   margin: 0 auto;
@@ -1259,7 +1266,7 @@ label {
   font-size: 10px;
   line-height: 1.6;
 }
-
+ 
 .cf-footer-inner strong {
   color: #173f7e;
   font-size: 13px;
@@ -1300,30 +1307,30 @@ label {
   cursor: pointer;
   transition: border-color .18s ease, box-shadow .18s ease;
 }
-
+ 
 .cf-dropdown-trigger:hover:not(:disabled) {
   border-color: #94a9c8;
 }
-
+ 
 .cf-dropdown-trigger:focus-visible {
   outline: none;
   border-color: #28589b;
   box-shadow: 0 0 0 3px rgba(40, 88, 155, .12);
 }
-
+ 
 .cf-dropdown-trigger:disabled {
   background: #f1f5f9;
   color: #94a3b8;
   cursor: not-allowed;
 }
-
+ 
 .cf-dropdown-trigger > span:first-child {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
+ 
 .cf-dropdown-trigger > span:first-child:empty {
   color: #9aa8bb;
 }
@@ -1372,15 +1379,15 @@ label {
   font-size: 12px;
   font-weight: 450;
 }
-
+ 
 .cf-dropdown-search::placeholder {
   color: #94a3b8;
 }
-
+ 
 .cf-dropdown-search:hover {
   border-color: #94a9c8;
 }
-
+ 
 .cf-dropdown-search:focus {
   border-color: #28589b;
   background: #fff;
@@ -1403,17 +1410,17 @@ label {
 .cf-dropdown-options::-webkit-scrollbar {
   width: 7px;
 }
-
+ 
 .cf-dropdown-options::-webkit-scrollbar-track {
   border-radius: 10px;
   background: #f1f5f9;
 }
-
+ 
 .cf-dropdown-options::-webkit-scrollbar-thumb {
   border-radius: 10px;
   background: #b8c8df;
 }
-
+ 
 .cf-dropdown-options::-webkit-scrollbar-thumb:hover {
   background: #829cbd;
 }
@@ -1436,19 +1443,19 @@ label {
   cursor: pointer;
   transition: background .15s ease, color .15s ease;
 }
-
+ 
 .cf-dropdown-option:hover {
   background: #edf4ff;
   color: #173f7e;
 }
-
+ 
 .cf-dropdown-option:focus-visible {
   outline: 2px solid #28589b;
   outline-offset: -2px;
   background: #edf4ff;
   color: #173f7e;
 }
-
+ 
 .cf-dropdown-option:active {
   background: #dce9fc;
 }
@@ -1477,7 +1484,7 @@ label {
 /* =========================================================
    PROFESSIONAL APPLICATION COMPLETION SCREEN
 ========================================================= */
-
+ 
 .cf-completion-card {
   width: min(100%, 620px);
   max-width: 620px;
@@ -1497,7 +1504,7 @@ label {
   text-align: center;
   padding: 0 5px 10px;
 }
-
+ 
 .cf-completion-icon {
   width: 45px;
   height: 45px;
@@ -1509,7 +1516,7 @@ label {
   background: #e8f7ef;
   border: 3px solid #f3fbf6;
 }
-
+ 
 .cf-completion-icon span {
   display: flex;
   align-items: center;
@@ -1522,7 +1529,7 @@ label {
   font-size: 19px;
   font-weight: 800;
 }
-
+ 
 .cf-completion-label {
   margin-bottom: 4px;
   color: #16834a;
@@ -1530,7 +1537,7 @@ label {
   font-weight: 800;
   letter-spacing: 1.3px;
 }
-
+ 
 .cf-completion-header h2 {
   margin: 0 0 4px;
   color: #102c5c;
@@ -1558,14 +1565,14 @@ label {
   background: #f3f7fd;
   text-align: center;
 }
-
+ 
 .cf-completion-reference span {
   color: #64748b;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1.4px;
 }
-
+ 
 .cf-completion-reference strong {
   color: #173f7e;
   font-size: 18px;
@@ -1573,7 +1580,7 @@ label {
   letter-spacing: 1px;
   overflow-wrap: anywhere;
 }
-
+ 
 .cf-completion-reference small {
   color: #8290a4;
   font-size: 9px;
@@ -1584,7 +1591,7 @@ label {
 .cf-completion-summary {
   margin-bottom: 10px;
 }
-
+ 
 .cf-completion-section-heading {
   display: flex;
   align-items: center;
@@ -1592,7 +1599,7 @@ label {
   padding-bottom: 7px;
   border-bottom: 1px solid #e8edf4;
 }
-
+ 
 .cf-summary-icon {
   display: flex;
   align-items: center;
@@ -1605,26 +1612,26 @@ label {
   color: #244e85;
   font-size: 14px;
 }
-
+ 
 .cf-completion-section-heading h3 {
   margin: 0 0 2px;
   color: #17365d;
   font-size: 12px;
   font-weight: 750;
 }
-
+ 
 .cf-completion-section-heading p {
   margin: 0;
   color: #8290a4;
   font-size: 9px;
 }
-
+ 
 .cf-completion-details {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 15px;
 }
-
+ 
 .cf-completion-detail {
   display: flex;
   flex-direction: column;
@@ -1633,13 +1640,13 @@ label {
   padding: 7px 2px;
   border-bottom: 1px solid #edf1f5;
 }
-
+ 
 .cf-completion-detail span {
   color: #8290a4;
   font-size: 9px;
   font-weight: 600;
 }
-
+ 
 .cf-completion-detail strong {
   color: #263d5c;
   font-size: 11px;
@@ -1658,7 +1665,7 @@ label {
   border-radius: 11px;
   background: #f5fbf7;
 }
-
+ 
 .cf-email-icon {
   display: flex;
   align-items: center;
@@ -1671,14 +1678,14 @@ label {
   color: #16834a;
   font-size: 14px;
 }
-
+ 
 .cf-completion-email h3 {
   margin: 0 0 3px;
   color: #17623d;
   font-size: 11px;
   font-weight: 750;
 }
-
+ 
 .cf-completion-email p {
   margin: 0;
   color: #526b5d;
@@ -1700,7 +1707,7 @@ label {
   border-top: 1px solid #e8edf4;
   text-align: center;
 }
-
+ 
 .cf-footer-check {
   display: flex;
   align-items: center;
@@ -1713,7 +1720,7 @@ label {
   font-size: 9px;
   font-weight: 800;
 }
-
+ 
 .cf-completion-footer strong {
   color: #16834a;
   font-size: 10px;
@@ -2348,12 +2355,12 @@ label {
   .cf-page:has(.cf-completion-card) .cf-header-inner {
     min-height: 46px;
   }
-
+ 
   .cf-page:has(.cf-completion-card) .cf-hero {
     padding-top: 7px;
     padding-bottom: 7px;
   }
-
+ 
   .cf-page:has(.cf-completion-card) .cf-hero h1 {
     font-size: 20px;
   }
@@ -2367,11 +2374,11 @@ label {
   .cf-page:has(.cf-completion-card) .cf-completion-card {
     padding: 7px 15px;
   }
-
+ 
   .cf-page:has(.cf-completion-card) .cf-completion-header h2 {
     font-size: 15px;
   }
-
+ 
   .cf-page:has(.cf-completion-card) .cf-completion-detail {
     padding-top: 3px;
     padding-bottom: 3px;
@@ -2396,7 +2403,7 @@ label {
 /* =========================================================
    TRAVEL DATE VALIDATION
 ========================================================= */
-
+ 
 .cf-date-error {
   display: block;
   margin-top: 6px;

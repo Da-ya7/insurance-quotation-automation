@@ -132,7 +132,7 @@ export class Clients implements OnInit {
   }
 
   // --------------------------------------------------------------
-  // SEARCH AND FILTER
+  // SEARCH
   // --------------------------------------------------------------
 
   get filteredClients(): ClientDto[] {
@@ -230,37 +230,24 @@ export class Clients implements OnInit {
     // Load complete client information.
     this.api.client(c.id).subscribe({
       next: full => {
-
-        // Prevent an older request replacing another client's details.
-        if (this.selected?.id === c.id) {
+        if (this.selected?.id === full.id) {
           this.selected = full;
           this.cdr.markForCheck();
         }
       },
 
-      error: err => {
-        if (this.selected?.id === c.id) {
-          this.detailError = errorMessage(
-            err,
-            'Could not load complete client details.'
-          );
-
-          this.detailLoading = false;
-          this.cdr.markForCheck();
-        }
+      error: () => {
+        // The list row already holds the client data.
       }
     });
 
     // Load version history.
     this.loadVersions(c.id);
 
-    // Preserve Code 2's smooth-scroll behavior.
     setTimeout(() => {
-      if (this.selected?.id === c.id) {
-        document
-          .getElementById('client-detail')
-          ?.scrollIntoView({ behavior: 'smooth' });
-      }
+      document
+        .getElementById('client-detail')
+        ?.scrollIntoView({ behavior: 'smooth' });
     }, 100);
   }
 

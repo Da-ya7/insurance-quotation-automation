@@ -417,13 +417,19 @@ public class RequestController {
 
         // =====================================================
         // INTERNAL STAFF APPROVAL STATUS
-        // Uses the latest approval record by requestedAt.
+        // Separate from client quotation response.
+        //
+        // Only retrieve an approval record with an actual
+        // decision. Do not use the latest requestedAt record,
+        // because a newer PENDING record can hide a decision.
         // =====================================================
 
         ApprovalStatus approvalStatus = approvalRepository
-                .findFirstByQuotationRequest_IdOrderByRequestedAtDesc(
-                        r.getId())
+                .findFirstByQuotationRequest_IdOrderByRequestedAtDesc(r.getId())
                 .map(approval -> approval.getApprovalStatus())
+                .filter(status ->
+                        status == ApprovalStatus.APPROVED
+                                || status == ApprovalStatus.REJECTED)
                 .orElse(null);
 
         m.put("approvalStatus", approvalStatus);

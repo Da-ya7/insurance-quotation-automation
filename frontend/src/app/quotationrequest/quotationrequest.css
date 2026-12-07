@@ -1798,6 +1798,8 @@ tbody tr.x-row-selected td {
     font-size: 10px;
   }
 
+  /* Keep summary cards in two compact rows */
+
   .pagination {
     flex-wrap: wrap;
     gap: 3px;
