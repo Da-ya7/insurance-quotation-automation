@@ -1,3 +1,4 @@
+
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -254,7 +255,7 @@ export class Clients implements OnInit {
     // Load version history.
     this.loadVersions(c.id);
 
-    // Preserve Code 2's smooth-scroll behavior.
+    // Smooth-scroll to the currently selected client popup.
     setTimeout(() => {
       if (this.selected?.id === c.id) {
         document

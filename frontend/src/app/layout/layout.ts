@@ -15,16 +15,18 @@ import {
 } from '../core/auth';
 
 import { ApiService } from '../core/api.service';
+import { LoadingService } from '../core/loading.service';
 
 import {
   RouterOutlet,
   RouterLink,
   RouterLinkActive,
   Router,
-  NavigationEnd
+  NavigationEnd,
+  NavigationStart,
+  NavigationCancel,
+  NavigationError
 } from '@angular/router';
-
-import { filter } from 'rxjs/operators';
 
 @Component({
   selector: 'app-layout',
@@ -51,6 +53,8 @@ export class Layout implements OnInit {
   readonly userName = currentUserName;
   readonly role = currentRole;
   readonly admin = isAdmin;
+
+  readonly isLoading: LoadingService['isLoading'];
 
   get loggedInRole(): string {
     return currentRole()
@@ -94,7 +98,6 @@ export class Layout implements OnInit {
     return this.admin();
   }
 
-  // Show notifications only on User Management page.
   get canSeeApprovalNotifications(): boolean {
     return (
       this.isUserManagementPage &&
@@ -105,23 +108,36 @@ export class Layout implements OnInit {
   constructor(
     public router: Router,
     private location: Location,
-    private api: ApiService
-  ) {}
+    private api: ApiService,
+    private loadingService: LoadingService
+  ) {
+    this.isLoading = this.loadingService.isLoading;
+  }
 
   ngOnInit(): void {
 
-    // Check the current page.
     this.checkCurrentPage(this.router.url);
 
-    // Update visibility whenever the page changes.
-    this.router.events
-      .pipe(
-        filter(event => event instanceof NavigationEnd)
-      )
-      .subscribe((event) => {
-        const navigation = event as NavigationEnd;
-        this.checkCurrentPage(navigation.urlAfterRedirects);
-      });
+    this.router.events.subscribe(event => {
+
+      if (event instanceof NavigationStart) {
+
+        this.loadingService.startLoading();
+
+      } else if (
+        event instanceof NavigationEnd ||
+        event instanceof NavigationCancel ||
+        event instanceof NavigationError
+      ) {
+
+        this.loadingService.stopLoading();
+      }
+
+      if (event instanceof NavigationEnd) {
+
+        this.checkCurrentPage(event.urlAfterRedirects);
+      }
+    });
 
     this.loadPendingApprovalCount();
   }
@@ -131,7 +147,6 @@ export class Layout implements OnInit {
       url.split('?')[0].split('#')[0] === '/user-management';
   }
 
-  // Load pending approval notification count.
   loadPendingApprovalCount(): void {
 
     if (!this.canSeeUserManagement()) {
@@ -156,7 +171,6 @@ export class Layout implements OnInit {
     });
   }
 
-  // Navigate and trigger scrolling on every notification click.
   openPendingApprovals(): void {
 
     window.dispatchEvent(
@@ -170,13 +184,11 @@ export class Layout implements OnInit {
     });
   }
 
-  // Refresh count after approval or rejection.
   @HostListener('window:iqas-approval-updated')
   refreshPendingApprovalCount(): void {
     this.loadPendingApprovalCount();
   }
 
-  // Listen for logout requests from child pages.
   @HostListener('window:iqas-logout-request')
   openLogoutConfirmation(): void {
     this.showLogoutConfirm = true;

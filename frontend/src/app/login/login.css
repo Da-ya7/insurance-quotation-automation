@@ -1,3 +1,4 @@
+
 :host {
   display: block;
   width: 100%;
@@ -467,6 +468,26 @@
   outline: 2px solid #1768b8;
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+/* =========================================
+   FORGOT PASSWORD LINK
+========================================= */
+
+.forgot-password-link {
+  display: block;
+  margin-top: -15px;
+  margin-bottom: 18px;
+  color: #0876dc;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.forgot-password-link:hover {
+  text-decoration: underline;
 }
 
 /* =========================================

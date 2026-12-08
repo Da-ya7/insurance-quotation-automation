@@ -119,6 +119,110 @@ export class ClientMaster implements OnInit {
     this.loadClients();
   }
 
+  // =====================================================
+  // SEARCH INPUT RESTRICTIONS
+  // =====================================================
+
+  /**
+   * CLIENT NAME
+   * Only alphabet letters and spaces are allowed.
+   */
+  onNameSearchChange(value: string): void {
+    this.searchName = (value || '').replace(/[^a-zA-Z ]/g, '');
+    this.onSearchChange();
+  }
+
+  sanitizeNameInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const sanitized = input.value.replace(/[^a-zA-Z ]/g, '');
+
+    if (input.value !== sanitized) {
+      input.value = sanitized;
+    }
+
+    this.searchName = sanitized;
+    this.onSearchChange();
+  }
+
+  /**
+   * PHONE NUMBER
+   * Only digits are allowed.
+   */
+  onPhoneSearchChange(value: string): void {
+    this.searchPhone = (value || '').replace(/[^0-9]/g, '');
+    this.onSearchChange();
+  }
+
+  sanitizePhoneInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const sanitized = input.value.replace(/[^0-9]/g, '');
+
+    if (input.value !== sanitized) {
+      input.value = sanitized;
+    }
+
+    this.searchPhone = sanitized;
+    this.onSearchChange();
+  }
+
+  /**
+   * CLIENT ID
+   * Allows uppercase letters, numbers and symbols.
+   * Lowercase letters are removed immediately.
+   * Lowercase letters are NOT converted to uppercase.
+   */
+  onClientIdSearchChange(value: string): void {
+    this.searchId = (value || '').replace(/[a-z]/g, '');
+    this.onSearchChange();
+  }
+
+  sanitizeClientIdInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+
+    const sanitized = input.value.replace(/[a-z]/g, '');
+
+    if (input.value !== sanitized) {
+      input.value = sanitized;
+    }
+
+    this.searchId = sanitized;
+    this.onSearchChange();
+  }
+
+  /**
+   * EMAIL
+   * Only lowercase letters, numbers and common email symbols.
+   * Maximum 25 characters.
+   */
+  onEmailSearchChange(value: string): void {
+    this.searchEmail = (value || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9@._+-]/g, '')
+      .slice(0, 25);
+
+    this.onSearchChange();
+  }
+
+  sanitizeEmailInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+
+    const sanitized = input.value
+      .toLowerCase()
+      .replace(/[^a-z0-9@._+-]/g, '')
+      .slice(0, 25);
+
+    if (input.value !== sanitized) {
+      input.value = sanitized;
+    }
+
+    this.searchEmail = sanitized;
+    this.onSearchChange();
+  }
+
+  // =====================================================
+  // COMPARISON AND HISTORY GETTERS
+  // =====================================================
+
   get comparisonRows(): VersionComparisonField[] {
     return [
       ...this.comparisonPersonalFields,
@@ -182,6 +286,10 @@ export class ClientMaster implements OnInit {
       return validDateB - validDateA;
     });
   }
+
+  // =====================================================
+  // ADDITIONAL DETAIL LABELS
+  // =====================================================
 
   private readonly additionalDetailLabels: Record<string, string> = {
     name: 'Applicant Name',
@@ -364,6 +472,10 @@ export class ClientMaster implements OnInit {
     return groups;
   }
 
+  // =====================================================
+  // REQUEST STATUS
+  // =====================================================
+
   getRequestStatusLabel(
     status: string | null | undefined
   ): string {
@@ -408,6 +520,10 @@ export class ClientMaster implements OnInit {
     return 'request-status-neutral';
   }
 
+  // =====================================================
+  // LOAD CLIENTS
+  // =====================================================
+
   loadClients(): void {
     this.loading = true;
     this.errorMessage = '';
@@ -428,6 +544,10 @@ export class ClientMaster implements OnInit {
     });
   }
 
+  // =====================================================
+  // SEARCH FILTERING
+  // =====================================================
+
   get hasSearchCriteria(): boolean {
     return !!(
       this.searchName.trim() ||
@@ -439,7 +559,7 @@ export class ClientMaster implements OnInit {
 
   onSearchChange(): void {
     const name = this.searchName.trim().toLowerCase();
-    const phone = this.searchPhone.trim().toLowerCase();
+    const phone = this.searchPhone.trim();
     const id = this.searchId.trim().toLowerCase();
     const email = this.searchEmail.trim().toLowerCase();
 
@@ -448,7 +568,7 @@ export class ClientMaster implements OnInit {
         !name || (client.name || '').toLowerCase().includes(name);
 
       const matchesPhone =
-        !phone || (client.phone || '').toLowerCase().includes(phone);
+        !phone || (client.phone || '').includes(phone);
 
       const matchesId =
         !id ||
@@ -467,8 +587,13 @@ export class ClientMaster implements OnInit {
     this.searchPhone = '';
     this.searchId = '';
     this.searchEmail = '';
+
     this.filteredClients = [...this.clients];
   }
+
+  // =====================================================
+  // CLIENT DETAILS
+  // =====================================================
 
   selectClient(client: ClientDto): void {
     this.selectedClient = client;
@@ -509,6 +634,10 @@ export class ClientMaster implements OnInit {
     this.loadInsuranceDetails(client.id);
   }
 
+  // =====================================================
+  // INSURANCE DETAILS
+  // =====================================================
+
   loadInsuranceDetails(clientId: number): void {
     this.insuranceLoading = true;
     this.insuranceError = '';
@@ -539,6 +668,10 @@ export class ClientMaster implements OnInit {
       }
     });
   }
+
+  // =====================================================
+  // IDENTITY NUMBER REVEAL
+  // =====================================================
 
   toggleIdentityNumber(): void {
     if (this.identityNumberVisible) {
@@ -620,6 +753,10 @@ export class ClientMaster implements OnInit {
     this.identityNumberRequestClientId = null;
   }
 
+  // =====================================================
+  // REQUEST AND QUOTATION HISTORY POPUPS
+  // =====================================================
+
   openRequestHistory(): void {
     this.historyPopupType = 'requests';
   }
@@ -631,6 +768,10 @@ export class ClientMaster implements OnInit {
   closeHistoryPopup(): void {
     this.historyPopupType = null;
   }
+
+  // =====================================================
+  // CLIENT VERSION HISTORY
+  // =====================================================
 
   loadClientVersions(clientId: number): void {
     this.api.clientVersions(clientId).subscribe({
@@ -678,64 +819,20 @@ export class ClientMaster implements OnInit {
     updated: ClientVersionDto
   ): void {
     this.comparisonPersonalFields = [
-      this.createComparisonField(
-        'Client Name',
-        previous.name,
-        updated.name
-      ),
-      this.createComparisonField(
-        'Email',
-        previous.email,
-        updated.email
-      ),
-      this.createComparisonField(
-        'Phone Number',
-        previous.phone,
-        updated.phone
-      ),
-      this.createComparisonField(
-        'Date of Birth',
-        previous.dateOfBirth,
-        updated.dateOfBirth
-      ),
-      this.createComparisonField(
-        'Gender',
-        previous.gender,
-        updated.gender
-      ),
-      this.createComparisonField(
-        'Nationality',
-        previous.nationality,
-        updated.nationality
-      ),
-      this.createComparisonField(
-        'Country of Residence',
-        previous.countryOfResidence,
-        updated.countryOfResidence
-      )
+      this.createComparisonField('Client Name', previous.name, updated.name),
+      this.createComparisonField('Email', previous.email, updated.email),
+      this.createComparisonField('Phone Number', previous.phone, updated.phone),
+      this.createComparisonField('Date of Birth', previous.dateOfBirth, updated.dateOfBirth),
+      this.createComparisonField('Gender', previous.gender, updated.gender),
+      this.createComparisonField('Nationality', previous.nationality, updated.nationality),
+      this.createComparisonField('Country of Residence', previous.countryOfResidence, updated.countryOfResidence)
     ];
 
     this.comparisonIdentityFields = [
-      this.createComparisonField(
-        'Identity Document Type',
-        previous.identityType,
-        updated.identityType
-      ),
-      this.createComparisonField(
-        'Issuing Country',
-        previous.identityCountry,
-        updated.identityCountry
-      ),
-      this.createComparisonField(
-        'Identity Document Number',
-        this.getIdentityNumber(previous),
-        this.getIdentityNumber(updated)
-      ),
-      this.createComparisonField(
-        'Verification Status',
-        this.getVerificationStatus(previous.otpVerified),
-        this.getVerificationStatus(updated.otpVerified)
-      )
+      this.createComparisonField('Identity Document Type', previous.identityType, updated.identityType),
+      this.createComparisonField('Issuing Country', previous.identityCountry, updated.identityCountry),
+      this.createComparisonField('Identity Document Number', this.getIdentityNumber(previous), this.getIdentityNumber(updated)),
+      this.createComparisonField('Verification Status', this.getVerificationStatus(previous.otpVerified), this.getVerificationStatus(updated.otpVerified))
     ];
   }
 
@@ -810,6 +907,10 @@ export class ClientMaster implements OnInit {
     this.comparisonIdentityFields = [];
   }
 
+  // =====================================================
+  // CLOSE CLIENT POPUP
+  // =====================================================
+
   closePopup(): void {
     this.closeVersionDetails();
     this.closeHistoryPopup();
@@ -824,6 +925,10 @@ export class ClientMaster implements OnInit {
 
     this.popupLoading = false;
   }
+
+  // =====================================================
+  // COMMON HELPERS
+  // =====================================================
 
   getClientInitial(
     name: string | null | undefined
@@ -866,6 +971,10 @@ export class ClientMaster implements OnInit {
   ): string[] {
     return value ? Object.keys(value) : [];
   }
+
+  // =====================================================
+  // TRACK BY
+  // =====================================================
 
   trackByVersion(
     index: number,

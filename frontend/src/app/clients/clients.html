@@ -1,3 +1,4 @@
+
 <div class="client-page">
 
   <!-- PAGE HEADER -->
@@ -66,6 +67,7 @@
 
     <!-- CLIENT TABLE -->
     <div class="table-wrapper">
+
       <table>
         <thead>
           <tr>
@@ -79,6 +81,7 @@
         </thead>
 
         <tbody>
+
           <tr
             *ngFor="let client of paginatedClients"
             [class.x-row-selected]="selected?.id === client.id">
@@ -110,6 +113,7 @@
                   </small>
 
                 </div>
+
               </div>
             </td>
 
@@ -172,12 +176,15 @@
               No clients found.
             </td>
           </tr>
+
         </tbody>
       </table>
+
     </div>
 
     <!-- PAGINATION -->
     <div class="table-footer">
+
       <span>
         Showing
         <strong>{{ showingFrom }}–{{ showingTo }}</strong>
@@ -187,6 +194,7 @@
       </span>
 
       <div class="pagination">
+
         <button
           type="button"
           (click)="previousPage()"
@@ -200,18 +208,23 @@
           [disabled]="currentPage >= totalPages - 1 || totalPages === 0">
           Next
         </button>
+
       </div>
+
     </div>
 
   </div>
 
-  <!-- CLIENT DETAILS POPUP -->
+  <!-- =========================================
+       CLIENT DETAILS POPUP
+  ========================================== -->
+
   <div
     class="quotation-modal-overlay"
     *ngIf="selected as c"
     (click)="closeDetail()">
 
-    <div
+    <section
       class="quotation-modal client-detail-modal"
       role="dialog"
       aria-modal="true"
@@ -219,7 +232,7 @@
       (click)="$event.stopPropagation()">
 
       <!-- POPUP HEADER -->
-      <div class="quotation-modal-header">
+      <header class="quotation-modal-header">
 
         <div class="quotation-modal-heading">
 
@@ -227,7 +240,8 @@
             ♙
           </div>
 
-          <div>
+          <div class="quotation-modal-title-content">
+
             <h3 id="client-modal-title">
               Client Details
             </h3>
@@ -235,6 +249,7 @@
             <p>
               {{ c.clientCode }} · {{ c.name || 'Name not provided' }}
             </p>
+
           </div>
 
         </div>
@@ -263,7 +278,8 @@
           </button>
 
         </div>
-      </div>
+
+      </header>
 
       <!-- POPUP BODY -->
       <div class="quotation-modal-body client-modal-body">
@@ -282,13 +298,35 @@
 
           <span class="quotation-loading-spinner"></span>
 
-          <p>
-            Loading client details...
-          </p>
+          <p>Loading client details...</p>
 
         </div>
 
         <ng-container *ngIf="!detailLoading">
+
+          <!-- CLIENT PROFILE -->
+          <div
+            class="client-detail-profile"
+            *ngIf="!editing">
+
+            <app-client-avatar
+              [name]="c.name"
+              [gender]="c.gender"
+              [fallback]="c.email"
+              size="large">
+            </app-client-avatar>
+
+            <div class="client-profile-info">
+              <strong>
+                {{ c.name || 'Name not provided' }}
+              </strong>
+
+              <p>{{ c.clientCode }}</p>
+
+              <span>{{ c.email || '-' }}</span>
+            </div>
+
+          </div>
 
           <!-- PERSONAL INFORMATION -->
           <section
@@ -299,23 +337,24 @@
 
             <dl class="quotation-detail-grid">
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Client Code</dt>
                 <dd>{{ c.clientCode }}</dd>
               </div>
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Full Name</dt>
                 <dd>{{ c.name || 'Name not provided' }}</dd>
               </div>
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Email Address</dt>
                 <dd>{{ c.email || '-' }}</dd>
               </div>
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Phone Number</dt>
+
                 <dd>
                   {{ c.phone || '-' }}
 
@@ -327,29 +366,30 @@
                 </dd>
               </div>
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Date of Birth</dt>
                 <dd>{{ c.dateOfBirth || '-' }}</dd>
               </div>
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Gender</dt>
                 <dd>
                   {{ c.gender ? statusLabel(c.gender) : '-' }}
                 </dd>
               </div>
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Nationality</dt>
                 <dd>{{ c.nationality || '-' }}</dd>
               </div>
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Country of Residence</dt>
                 <dd>{{ c.countryOfResidence || '-' }}</dd>
               </div>
 
             </dl>
+
           </section>
 
           <!-- IDENTITY INFORMATION -->
@@ -361,22 +401,23 @@
 
             <dl class="quotation-detail-grid">
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Identity Country</dt>
                 <dd>{{ c.identityCountry || '-' }}</dd>
               </div>
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Identity Type</dt>
                 <dd>{{ c.identityType || '-' }}</dd>
               </div>
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Identity Number</dt>
                 <dd>{{ c.identityNumberMasked || '-' }}</dd>
               </div>
 
             </dl>
+
           </section>
 
           <!-- CLIENT ACCOUNT INFORMATION -->
@@ -410,12 +451,12 @@
 
             <dl class="quotation-detail-grid client-date-grid">
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Created Date</dt>
                 <dd>{{ shortDate(c.createdAt) }}</dd>
               </div>
 
-              <div>
+              <div class="quotation-detail-field">
                 <dt>Last Updated</dt>
                 <dd>
                   {{ c.updatedAt ? shortDate(c.updatedAt) : '-' }}
@@ -423,6 +464,7 @@
               </div>
 
             </dl>
+
           </section>
 
           <!-- EDIT CLIENT INFORMATION -->
@@ -591,6 +633,7 @@
               </div>
 
             </form>
+
           </section>
 
           <!-- VERSION HISTORY -->
@@ -673,78 +716,55 @@
                 </tbody>
 
               </table>
+
             </div>
-              </table>
-            </div>
-          </section>
-
-        </ng-container>
-      </div>
-
-      <!-- POPUP FOOTER -->
-      <div class="quotation-modal-footer">
-
-        <button
-          type="button"
-          class="x-btn x-primary"
-          *ngIf="!editing && !detailLoading"
-          (click)="startEdit()">
-          Edit Client
-        </button>
-
-        <button
-          type="button"
-          class="x-btn"
-          *ngIf="editing"
-          (click)="cancelEdit()"
-          [disabled]="saving">
-          Cancel Editing
-        </button>
-
-        <button
-          type="button"
-          class="quotation-modal-done"
-          (click)="closeDetail()">
-          Close
-        </button>
-
-      </div>
 
           </section>
 
         </ng-container>
+
       </div>
 
       <!-- POPUP FOOTER -->
-      <div class="quotation-modal-footer">
+      <footer class="quotation-modal-footer">
 
-        <button
-          type="button"
-          class="x-btn x-primary"
-          *ngIf="!editing && !detailLoading"
-          (click)="startEdit()">
-          Edit Client
-        </button>
+        <div class="quotation-modal-footer-note">
+          <span class="footer-status-dot"></span>
+          Client information
+        </div>
 
-        <button
-          type="button"
-          class="x-btn"
-          *ngIf="editing"
-          (click)="cancelEdit()"
-          [disabled]="saving">
-          Cancel Editing
-        </button>
+        <div class="quotation-modal-actions">
 
-        <button
-          type="button"
-          class="quotation-modal-done"
-          (click)="closeDetail()">
-          Close
-        </button>
+          <button
+            type="button"
+            class="x-btn x-primary"
+            *ngIf="!editing && !detailLoading"
+            (click)="startEdit()">
+            Edit Client
+          </button>
 
-      </div>
+          <button
+            type="button"
+            class="x-btn"
+            *ngIf="editing"
+            (click)="cancelEdit()"
+            [disabled]="saving">
+            Cancel Editing
+          </button>
 
-    </div>
+          <button
+            type="button"
+            class="quotation-modal-done"
+            (click)="closeDetail()">
+            Close
+          </button>
+
+        </div>
+
+      </footer>
+
+    </section>
+
   </div>
 
 </div>

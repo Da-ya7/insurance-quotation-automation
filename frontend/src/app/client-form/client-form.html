@@ -2,7 +2,6 @@
 
   <!-- HERO -->
   <section class="cf-hero">
-    <!-- WENXT LOGO - LEFT SIDE -->
     <div class="cf-hero-decoration">
       <img
         src="assets/iqas-wenxt-logo.webp.png"
@@ -11,7 +10,6 @@
       />
     </div>
 
-    <!-- HERO CONTENT - RIGHT SIDE -->
     <div class="cf-hero-content">
       <span class="cf-eyebrow">YOUR INSURANCE, MADE SIMPLE</span>
       <h1>Get your insurance quotation</h1>
@@ -77,11 +75,13 @@
                 <p>Details of your submitted application</p>
               </div>
             </div>
+
             <div class="cf-completion-details">
               <div class="cf-completion-detail">
                 <span>Applicant Name</span>
                 <strong>{{ a.name }}</strong>
               </div>
+
               <div class="cf-completion-detail">
                 <span>Insurance Type</span>
                 <strong>
@@ -90,12 +90,14 @@
                     : (form()?.label || type()) }}
                 </strong>
               </div>
+
               @if (type() === 'TRAVEL') {
                 <div class="cf-completion-detail">
                   <span>Number of Travellers</span>
                   <strong>{{ values['travellers'] }}</strong>
                 </div>
               }
+
               <div class="cf-completion-detail">
                 <span>Quotation Number</span>
                 <strong>{{ r.quotationNumber || 'Processing' }}</strong>
@@ -126,15 +128,22 @@
       } @else {
         <div class="cf-card cf-result">
           <div class="cf-result-icon">i</div>
+
           <span class="cf-eyebrow">APPLICATION UPDATE</span>
+
           <h2>Almost there</h2>
-          <p>{{ r.message }}</p>
+
+          <p>
+            Your quotation was created, but the email could not be sent.
+            Our team will send it to you.
+          </p>
 
           <div class="cf-result-details">
             <div>
               <small>Applicant</small>
               <strong>{{ a.name }}</strong>
             </div>
+
             <div>
               <small>Insurance type</small>
               <strong>
@@ -143,6 +152,7 @@
                   : (form()?.label || type()) }}
               </strong>
             </div>
+
             @if (type() === 'TRAVEL') {
               <div>
                 <small>Travellers</small>
@@ -294,11 +304,16 @@
 
               <input
                 class="cf-input cf-phone-number"
-                type="tel"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]{10}"
+                maxlength="10"
+                minlength="10"
                 [(ngModel)]="a.phone"
                 (ngModelChange)="onNewPhoneChange()"
+                (input)="onPhoneNumberInput($event)"
                 name="otpPhone"
-                placeholder="Enter your mobile number"
+                placeholder="Enter your 10-digit mobile number"
                 autocomplete="off"
                 [disabled]="busy() || otpSent()"
                 required />
@@ -472,139 +487,169 @@
         @if (type()?.toUpperCase() === 'TRAVEL') {
 
           <!-- APPLICANT DETAILS -->
-          @if (applicantFields().length) {
-            <section class="cf-card">
-              <div class="cf-section-title">
-                <span class="cf-step">1</span>
-                <div>
-                  <h3>Applicant details</h3>
-                  <p>Enter the applicant's contact and personal information.</p>
-                </div>
+          <section class="cf-card">
+            <div class="cf-section-title">
+              <span class="cf-step">1</span>
+              <div>
+                <h3>Applicant Details</h3>
+                <p>Enter the applicant's personal and contact information.</p>
               </div>
+            </div>
 
-              <div class="cf-grid">
-                @for (f of applicantFields(); track f.fieldName) {
-                  <label [class.cf-wide]="f.fieldName === 'phone'">
-                    {{ f.displayLabel }}
+            <div class="cf-alert cf-alert-info">
+              Phone verified successfully. Please enter your personal details.
+            </div>
 
-                    @if (f.isMandatory) {
-                      <i class="cf-req">*</i>
+            <div class="cf-grid">
+              <label>
+                Full name <i class="cf-req">*</i>
+                <input
+                  class="cf-input"
+                  type="text"
+                  [ngModel]="a.name"
+                  (ngModelChange)="onNameChange($event)"
+                  (keydown)="onAlphabetKeydown($event)"
+                  (input)="onAlphabetInput($event, 'name')"
+                  name="travelApplicantName"
+                  autocomplete="off"
+                  placeholder="Enter your full name"
+                  required />
+              </label>
+
+              <label>
+                Email address <i class="cf-req">*</i>
+                <input
+                  class="cf-input"
+                  type="email"
+                  [ngModel]="a.email"
+                  (ngModelChange)="onEmailChange($event)"
+                  name="travelApplicantEmail"
+                  autocomplete="off"
+                  placeholder="Enter your email address"
+                  required />
+              </label>
+
+              <label class="cf-phone-label">
+                Verified phone number
+                <div class="cf-phone-group">
+                  <select
+                    class="cf-input cf-phone-code"
+                    [(ngModel)]="phoneCallingCode"
+                    name="travelFormPhoneCallingCode"
+                    autocomplete="off"
+                    [disabled]="true">
+                    @for (c of countries(); track c.code) {
+                      @if (getCallingCode(c)) {
+                        <option [value]="getCallingCode(c)">
+                          {{ getCallingCode(c) }} ({{ c.code }})
+                        </option>
+                      }
                     }
+                  </select>
 
-                    @if (isPhoneField(f.fieldName)) {
-                      <div class="cf-phone-group">
-                        <select
-                          class="cf-input cf-phone-code"
-                          [(ngModel)]="phoneCallingCode"
-                          [name]="'callingCode_' + f.fieldName"
-                          autocomplete="off"
-                          [disabled]="true">
-                          @for (c of countries(); track c.code) {
-                            @if (getCallingCode(c)) {
-                              <option [value]="getCallingCode(c)">
-                                {{ getCallingCode(c) }} ({{ c.code }})
-                              </option>
-                            }
-                          }
-                        </select>
+                  <input
+                    class="cf-input cf-phone-number"
+                    type="tel"
+                    [ngModel]="a.phone"
+                    name="travelVerifiedPhone"
+                    autocomplete="off"
+                    [placeholder]="link()?.client?.phoneMasked || 'Verified phone number'"
+                    readonly />
+                </div>
+                <small class="cf-field-note">✓ Mobile number verified</small>
+              </label>
 
-                        <input
-                          class="cf-input cf-phone-number"
-                          type="tel"
-                          [ngModel]="a.phone"
-                          [name]="f.fieldName"
-                          autocomplete="off"
-                          [placeholder]="link()?.client?.phoneMasked || 'Verified phone number'"
-                          readonly
-                          [required]="f.isMandatory" />
-                      </div>
-                      <small class="cf-field-note">✓ Mobile number verified</small>
-                    }
+              <!-- DATE OF BIRTH: TODAY OR EARLIER -->
+              <label>
+                Date of birth
+                <input
+                  class="cf-input"
+                  type="date"
+                  [(ngModel)]="a.dateOfBirth"
+                  name="travelDob"
+                  autocomplete="off"
+                  [max]="maxDateOfBirth()" />
+              </label>
 
-                    @else if (f.fieldName === 'countryOfResidence') {
-                      <div class="cf-custom-dropdown">
-                        <button
-                          type="button"
-                          class="cf-dropdown-trigger"
-                          (click)="toggleCountryDropdown('countryOfResidence')"
-                          [disabled]="busy()">
-                          <span>
-                            {{ countryInputValue('countryOfResidence') || 'Search country of residence' }}
-                          </span>
-                          <span class="cf-dropdown-arrow">
-                            {{ isCountryDropdownOpen('countryOfResidence') ? '▲' : '▼' }}
-                          </span>
-                        </button>
+              <label>
+                Gender
+                <select
+                  class="cf-input"
+                  [(ngModel)]="a.gender"
+                  name="travelGender"
+                  autocomplete="off">
+                  <option [ngValue]="null">Select gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </label>
 
-                        @if (isCountryDropdownOpen('countryOfResidence')) {
-                          <div class="cf-dropdown-panel">
-                            <input
-                              id="country-search-countryOfResidence"
-                              class="cf-dropdown-search"
-                              type="search"
-                              [ngModel]="getCountrySearch('countryOfResidence')"
-                              (ngModelChange)="setCountrySearch('countryOfResidence', $event)"
-                              (keydown)="onCountryDropdownKeydown($event, 'countryOfResidence')"
-                              name="search_countryOfResidence"
-                              placeholder="Type country name or code..."
-                              autocomplete="off"
-                              aria-label="Search country of residence" />
+              <label>
+                Nationality
+                <input
+                  class="cf-input"
+                  type="text"
+                  [ngModel]="a.nationality"
+                  (ngModelChange)="onNationalityChange($event)"
+                  (keydown)="onAlphabetKeydown($event)"
+                  (input)="onAlphabetInput($event, 'nationality')"
+                  name="travelNationality"
+                  autocomplete="off"
+                  placeholder="Enter your nationality" />
+              </label>
 
-                            <div class="cf-dropdown-options">
-                              @for (c of filteredCountries('countryOfResidence'); track c.code; let i = $index) {
-                                <button
-                                  type="button"
-                                  class="cf-dropdown-option"
-                                  [class.cf-dropdown-option-active]="activeCountryIndex['countryOfResidence'] === i"
-                                  (click)="selectCountry('countryOfResidence', c)">
-                                  {{ c.name }}
-                                </button>
-                              } @empty {
-                                <div class="cf-dropdown-empty">
-                                  No countries found
-                                </div>
-                              }
-                            </div>
+              <label>
+                Country of residence
+                <div class="cf-custom-dropdown">
+                  <button
+                    type="button"
+                    class="cf-dropdown-trigger"
+                    (click)="toggleCountryDropdown('countryOfResidence')"
+                    [disabled]="busy()">
+                    <span>
+                      {{ countryInputValue('countryOfResidence') || 'Search country of residence' }}
+                    </span>
+                    <span class="cf-dropdown-arrow">
+                      {{ isCountryDropdownOpen('countryOfResidence') ? '▲' : '▼' }}
+                    </span>
+                  </button>
+
+                  @if (isCountryDropdownOpen('countryOfResidence')) {
+                    <div class="cf-dropdown-panel">
+                      <input
+                        id="country-search-countryOfResidence"
+                        class="cf-dropdown-search"
+                        type="search"
+                        [ngModel]="getCountrySearch('countryOfResidence')"
+                        (ngModelChange)="setCountrySearch('countryOfResidence', $event)"
+                        (keydown)="onCountryDropdownKeydown($event, 'countryOfResidence')"
+                        name="search_countryOfResidence_travel"
+                        placeholder="Type country name or code..."
+                        autocomplete="off"
+                        aria-label="Search country of residence" />
+
+                      <div class="cf-dropdown-options">
+                        @for (c of filteredCountries('countryOfResidence'); track c.code; let i = $index) {
+                          <button
+                            type="button"
+                            class="cf-dropdown-option"
+                            [class.cf-dropdown-option-active]="activeCountryIndex['countryOfResidence'] === i"
+                            (click)="selectCountry('countryOfResidence', c)">
+                            {{ c.name }}
+                          </button>
+                        } @empty {
+                          <div class="cf-dropdown-empty">
+                            No countries found
                           </div>
                         }
                       </div>
-                    }
-
-                    @else if (isGenderField(f.fieldName)) {
-                      <select
-                        class="cf-input"
-                        [ngModel]="a.gender"
-                        (ngModelChange)="setConfiguredFieldValue(f.fieldName, $event)"
-                        [name]="f.fieldName"
-                        autocomplete="off"
-                        [required]="f.isMandatory">
-                        <option value="">Select gender</option>
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Other">Other</option>
-                      </select>
-                    }
-
-                    @else {
-                      <input
-                        class="cf-input"
-                        [type]="inputType(f.dataType)"
-                        [ngModel]="getConfiguredFieldValue(f.fieldName)"
-                        (ngModelChange)="setConfiguredFieldValue(f.fieldName, $event)"
-                        [name]="f.fieldName"
-                        autocomplete="off"
-                        [required]="f.isMandatory"
-                        [placeholder]="f.helpText || ''" />
-                    }
-
-                    @if (f.helpText && !isPhoneField(f.fieldName)) {
-                      <small class="cf-hint">{{ f.helpText }}</small>
-                    }
-                  </label>
-                }
-              </div>
-            </section>
-          }
+                    </div>
+                  }
+                </div>
+              </label>
+            </div>
+          </section>
 
           <!-- GOVERNMENT ID -->
           <section class="cf-card">
@@ -736,11 +781,15 @@
                   @else if (isIdentityNumberField(f.fieldName)) {
                     <input
                       class="cf-input"
-                      type="password"
+                      [type]="identityTypeInputValue().toLowerCase().includes('aadhaar') ? 'password' : 'text'"
+                      inputmode="numeric"
+                      maxlength="12"
                       [ngModel]="a.identityNumber"
                       (ngModelChange)="setConfiguredFieldValue(f.fieldName, $event)"
+                      (keydown)="onIdentityNumberKeydown($event)"
+                      (input)="onIdentityNumberInput($event)"
                       [name]="f.fieldName"
-                      autocomplete="new-password"
+                      autocomplete="off"
                       [required]="f.isMandatory"
                       [placeholder]="idExample()
                         ? 'e.g. ' + idExample()
@@ -860,6 +909,26 @@
                     </datalist>
                   }
 
+                  @else if (f.fieldName.toLowerCase() === 'passportnumber' || f.fieldName.toLowerCase() === 'passportno') {
+                    <input
+                      class="cf-input"
+                      type="text"
+                      inputmode="text"
+                      maxlength="8"
+                      minlength="8"
+                      pattern="[A-Z][0-9]{7}"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      [ngModel]="getConfiguredFieldValue(f.fieldName)"
+                      (ngModelChange)="setConfiguredFieldValue(f.fieldName, $event)"
+                      (keydown)="onPassportKeydown($event)"
+                      (input)="onConfiguredFieldInput($event, f.fieldName)"
+                      [name]="f.fieldName"
+                      autocomplete="off"
+                      [required]="f.isMandatory"
+                      placeholder="e.g. B7654321" />
+                  }
+
                   @else {
                     <input
                       class="cf-input"
@@ -869,7 +938,13 @@
                       [name]="f.fieldName"
                       autocomplete="off"
                       [required]="f.isMandatory"
-                      [min]="f.fieldName === 'travelEndDate' ? minTravelEndDate() : (f.fieldName === 'travellers' ? 1 : null)"
+                      [min]="f.fieldName === 'travelStartDate'
+                        ? minTravelStartDate()
+                        : f.fieldName === 'travelEndDate'
+                          ? minTravelEndDate()
+                          : f.fieldName === 'travellers'
+                            ? 1
+                            : null"
                       [max]="f.fieldName === 'travellers' ? 20 : null"
                       [step]="f.fieldName === 'travellers' ? 1 : null"
                       [placeholder]="f.helpText || ''" />
@@ -914,7 +989,10 @@
                 <input
                   class="cf-input"
                   type="text"
-                  [(ngModel)]="a.name"
+                  [ngModel]="a.name"
+                  (ngModelChange)="onNameChange($event)"
+                  (keydown)="onAlphabetKeydown($event)"
+                  (input)="onAlphabetInput($event, 'name')"
                   name="name"
                   autocomplete="off"
                   placeholder="Enter your full name"
@@ -926,7 +1004,8 @@
                 <input
                   class="cf-input"
                   type="email"
-                  [(ngModel)]="a.email"
+                  [ngModel]="a.email"
+                  (ngModelChange)="onEmailChange($event)"
                   name="applicantEmail"
                   autocomplete="off"
                   placeholder="Enter your email address"
@@ -963,6 +1042,7 @@
                 <small class="cf-field-note">✓ Mobile number verified</small>
               </label>
 
+              <!-- DATE OF BIRTH: TODAY OR EARLIER -->
               <label>
                 Date of birth
                 <input
@@ -970,7 +1050,8 @@
                   type="date"
                   [(ngModel)]="a.dateOfBirth"
                   name="dob"
-                  autocomplete="off" />
+                  autocomplete="off"
+                  [max]="maxDateOfBirth()" />
               </label>
 
               <label>
@@ -992,7 +1073,10 @@
                 <input
                   class="cf-input"
                   type="text"
-                  [(ngModel)]="a.nationality"
+                  [ngModel]="a.nationality"
+                  (ngModelChange)="onNationalityChange($event)"
+                  (keydown)="onAlphabetKeydown($event)"
+                  (input)="onAlphabetInput($event, 'nationality')"
                   name="nationality"
                   autocomplete="off"
                   placeholder="Enter your nationality" />
@@ -1169,8 +1253,13 @@
                 ID number
                 <input
                   class="cf-input"
-                  type="text"
-                  [(ngModel)]="a.identityNumber"
+                  [type]="identityTypeInputValue().toLowerCase().includes('aadhaar') ? 'password' : 'text'"
+                  inputmode="numeric"
+                  maxlength="12"
+                  [ngModel]="a.identityNumber"
+                  (ngModelChange)="onIdentityNumberChange($event)"
+                  (keydown)="onIdentityNumberKeydown($event)"
+                  (input)="onIdentityNumberInput($event)"
                   name="identityDocumentNumber"
                   autocomplete="off"
                   [placeholder]="idExample()
@@ -1203,7 +1292,8 @@
                     <input
                       class="cf-input"
                       [type]="inputType(f.dataType)"
-                      [(ngModel)]="values[f.fieldName]"
+                      [ngModel]="getConfiguredFieldValue(f.fieldName)"
+                      (ngModelChange)="setConfiguredFieldValue(f.fieldName, $event)"
                       [name]="f.fieldName"
                       autocomplete="off"
                       [required]="f.isMandatory"

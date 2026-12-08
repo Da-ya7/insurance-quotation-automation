@@ -1,6 +1,6 @@
- 
+
 <div class="app-layout">
- 
+
   <!-- LEFT SIDEBAR -->
   <aside
     class="sidebar"
@@ -10,11 +10,11 @@
     <div class="logo">
       <div class="logo-icon">
         <img
-          src="assets/iqas-wenxt-logo.webp.png"
+          src="/assets/wenxt-logo-white-bg.png"
           alt="WENXT Insurance Quotation Automation System"
           class="wenxt-logo">
       </div>
- 
+
       <button
         class="menu-toggle"
         type="button"
@@ -22,16 +22,16 @@
         [attr.aria-expanded]="sidebarOpen"
         aria-label="Toggle sidebar"
         title="Toggle sidebar">
- 
+
         <span></span>
         <span></span>
         <span></span>
       </button>
     </div>
- 
+
     <!-- SIDEBAR NAVIGATION -->
     <nav class="sidebar-nav">
- 
+
       <a
         routerLink="/dashboard"
         routerLinkActive="active"
@@ -39,7 +39,7 @@
         <span class="nav-icon">🏠</span>
         <span class="nav-label">Dashboard</span>
       </a>
- 
+
       <a
         *ngIf="canSeeIncomingEmails()"
         routerLink="/incoming-emails"
@@ -48,7 +48,7 @@
         <span class="nav-icon">📧</span>
         <span class="nav-label">Incoming Emails</span>
       </a>
- 
+
       <a
         routerLink="/quotation-requests"
         routerLinkActive="active"
@@ -56,7 +56,7 @@
         <span class="nav-icon">📋</span>
         <span class="nav-label">Quotation Requests</span>
       </a>
- 
+
       <a
         routerLink="/clients"
         routerLinkActive="active"
@@ -64,7 +64,7 @@
         <span class="nav-icon">👥</span>
         <span class="nav-label">Clients</span>
       </a>
- 
+
       <a
         routerLink="/quotations"
         routerLinkActive="active"
@@ -72,7 +72,7 @@
         <span class="nav-icon">📄</span>
         <span class="nav-label">Quotations</span>
       </a>
- 
+
       <a
         *ngIf="canSeeMissingInformation()"
         routerLink="/missing-information"
@@ -81,7 +81,7 @@
         <span class="nav-icon">⚠️</span>
         <span class="nav-label">Missing Information</span>
       </a>
- 
+
       <a
         *ngIf="canSeeMasterData()"
         routerLink="/master-data"
@@ -90,14 +90,14 @@
         <span class="nav-icon">🗂️</span>
         <span class="nav-label">Master Data</span>
       </a>
- 
+
       <a
         routerLink="/master-data/client-master"
         routerLinkActive="active">
         <span class="nav-icon">👥</span>
         <span class="nav-label">Client Master</span>
       </a>
- 
+
       <a
         *ngIf="canSeeUserManagement()"
         routerLink="/user-management"
@@ -105,7 +105,7 @@
         <span class="nav-icon">👤</span>
         <span class="nav-label">User Management</span>
       </a>
- 
+
       <a
         *ngIf="canSeeReports()"
         routerLink="/reports"
@@ -114,7 +114,7 @@
         <span class="nav-icon">📈</span>
         <span class="nav-label">Reports</span>
       </a>
- 
+
       <a
         *ngIf="canSeeSettings()"
         routerLink="/settings"
@@ -123,9 +123,9 @@
         <span class="nav-icon">⚙️</span>
         <span class="nav-label">Settings</span>
       </a>
- 
+
     </nav>
- 
+
     <!-- SIDEBAR FOOTER -->
     <div class="sidebar-footer">
       <span class="status-dot"></span>
@@ -134,89 +134,111 @@
         <ng-container *ngIf="role()"> · {{ role() }}</ng-container>
       </span>
     </div>
- 
+
   </aside>
- 
+
   <!-- MAIN CONTENT -->
   <main class="main-content">
- 
+
     <!-- FIXED TOP TOOLBAR -->
     <header class="main-toolbar">
- 
+
       <button
         type="button"
         class="logout-pending-notifications"
         *ngIf="canSeeApprovalNotifications"
         (click)="openPendingApprovals()"
         title="View pending approval requests">
- 
+
         <span>Pending Approval Notifications</span>
         <strong>{{ pendingApprovalCount }}</strong>
       </button>
- 
+
       <button
         type="button"
         class="logout-button"
         (click)="logout()"
         aria-label="Logout">
- 
+
         <span class="logout-icon">🚪</span>
         <span>Logout</span>
       </button>
- 
+
     </header>
- 
+
     <!-- SCROLLABLE ROUTED PAGE CONTENT -->
     <section class="page-content">
+
       <router-outlet></router-outlet>
+
     </section>
- 
+
   </main>
- 
+
 </div>
- 
+
+<!-- WENXT COMPANY LOGO LOADING OVERLAY -->
+<div
+  class="page-loading-overlay"
+  *ngIf="isLoading()"
+  role="status"
+  aria-live="polite"
+  aria-label="Loading">
+
+  <div class="loading-logo-container">
+
+    <!-- STATIONARY COMPANY LOGO -->
+    <img
+      src="/assets/wenxt-logo-white-bg.png"
+      alt="WENXT Technologies"
+      class="loading-wenxt-logo">
+
+  </div>
+
+  <p>Loading...</p>
+
+</div>
+
 <!-- LOGOUT CONFIRMATION POPUP -->
 <div
   class="logout-confirm-overlay"
   *ngIf="showLogoutConfirm"
   (click)="cancelLogout()">
- 
+
   <div
     class="logout-confirm-popup"
     role="dialog"
     aria-modal="true"
     aria-labelledby="logout-confirm-title"
     (click)="$event.stopPropagation()">
- 
+
     <div class="logout-confirm-icon">🚪</div>
- 
+
     <h2 id="logout-confirm-title">
       Confirm Logout
     </h2>
- 
+
     <p>
       Are you sure you want to logout?
     </p>
- 
+
     <div class="logout-confirm-actions">
- 
+
       <button
         type="button"
         class="logout-cancel-btn"
         (click)="cancelLogout()">
         Cancel
       </button>
- 
+
       <button
         type="button"
         class="logout-confirm-btn"
         (click)="confirmLogout()">
         Logout
       </button>
- 
+
     </div>
   </div>
- 
+
 </div>
- 
- 
