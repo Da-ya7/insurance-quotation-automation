@@ -1,3 +1,4 @@
+
 package com.insurance.quotation.service.quotation;
 
 import java.time.LocalDateTime;
@@ -260,6 +261,9 @@ public class QuotationReminderService {
         return NO_ACTION;
     }
 
+    /**
+     * Sends the reminder as a reply in the original quotation Gmail thread.
+     */
     private boolean sendReminderEmail(Quotation quotation) {
 
         String email = getClientEmail(quotation);
@@ -275,8 +279,25 @@ public class QuotationReminderService {
             return false;
         }
 
+        String threadId = quotation.getGmailThreadId();
+        String originalMessageId = quotation.getGmailMessageId();
+
+        if (threadId == null || threadId.isBlank()
+                || originalMessageId == null
+                || originalMessageId.isBlank()) {
+
+            log.error(
+                    "Cannot send reminder: Gmail thread details are missing "
+                            + "for quotation {}",
+                    quotation.getQuotationNumber()
+            );
+
+            return false;
+        }
+
+        // Use exactly the same subject as the original quotation email.
         String subject =
-                "Reminder: Quotation Awaiting Your Response - "
+                "Your Insurance Quotation - "
                         + quotation.getQuotationNumber();
 
         String body =
@@ -301,7 +322,20 @@ public class QuotationReminderService {
 
         try {
 
-            outboundMailer.sendPlain(email, subject, body);
+            outboundMailer.sendReplyInThread(
+                    email,
+                    subject,
+                    body,
+                    threadId,
+                    originalMessageId
+            );
+
+            log.info(
+                    "Reminder sent in original Gmail thread. "
+                            + "Quotation={}, threadId={}",
+                    quotation.getQuotationNumber(),
+                    threadId
+            );
 
             return true;
 
@@ -317,6 +351,10 @@ public class QuotationReminderService {
         }
     }
 
+    /**
+     * Sends the closure notification as a reply in the original
+     * quotation Gmail thread.
+     */
     private void quotationClosedEmail(Quotation quotation) {
 
         String email = getClientEmail(quotation);
@@ -332,8 +370,25 @@ public class QuotationReminderService {
             return;
         }
 
+        String threadId = quotation.getGmailThreadId();
+        String originalMessageId = quotation.getGmailMessageId();
+
+        if (threadId == null || threadId.isBlank()
+                || originalMessageId == null
+                || originalMessageId.isBlank()) {
+
+            log.error(
+                    "Cannot send closure notification: Gmail thread "
+                            + "details are missing for quotation {}",
+                    quotation.getQuotationNumber()
+            );
+
+            return;
+        }
+
+        // Use exactly the same subject as the original quotation email.
         String subject =
-                "Quotation Closure Notification - "
+                "Your Insurance Quotation - "
                         + quotation.getQuotationNumber();
 
         String body =
@@ -353,7 +408,20 @@ public class QuotationReminderService {
 
         try {
 
-            outboundMailer.sendPlain(email, subject, body);
+            outboundMailer.sendReplyInThread(
+                    email,
+                    subject,
+                    body,
+                    threadId,
+                    originalMessageId
+            );
+
+            log.info(
+                    "Closure notification sent in original Gmail thread. "
+                            + "Quotation={}, threadId={}",
+                    quotation.getQuotationNumber(),
+                    threadId
+            );
 
         } catch (RuntimeException e) {
 

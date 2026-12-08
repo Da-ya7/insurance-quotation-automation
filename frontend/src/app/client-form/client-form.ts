@@ -1240,6 +1240,28 @@ export class ClientForm {
       return;
     }
 
+    if (canonical === 'travelStartDate') {
+      this.setConfiguredFieldValue(fieldName, value);
+
+      const startDate = String(
+        this.values['travelStartDate'] ?? ''
+      ).trim();
+
+      const endDate = String(
+        this.values['travelEndDate'] ?? ''
+      ).trim();
+
+      if (
+        startDate &&
+        endDate &&
+        endDate <= startDate
+      ) {
+        this.values['travelEndDate'] = '';
+      }
+
+      return;
+    }
+
     this.setConfiguredFieldValue(fieldName, value);
   }
 
@@ -2289,7 +2311,9 @@ export class ClientForm {
         this.token
       ).subscribe({
         next: response => {
-          this.result.set(response);
+          this.result.set(
+            this.normalizeSubmissionResponse(response)
+          );
           this.busy.set(false);
         },
         error: e => {
@@ -2325,7 +2349,9 @@ export class ClientForm {
       payload
     ).subscribe({
       next: response => {
-        this.result.set(response);
+        this.result.set(
+          this.normalizeSubmissionResponse(response)
+        );
         this.busy.set(false);
       },
       error: e => {

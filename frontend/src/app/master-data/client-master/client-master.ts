@@ -258,6 +258,10 @@ export class ClientMaster implements OnInit {
     });
   }
 
+  // =====================================================
+  // ADDITIONAL DETAIL LABELS
+  // =====================================================
+
   private readonly additionalDetailLabels: Record<string, string> = {
     name: 'Applicant Name',
     applicantName: 'Applicant Name',
@@ -439,6 +443,10 @@ export class ClientMaster implements OnInit {
     return groups;
   }
 
+  // =====================================================
+  // REQUEST STATUS
+  // =====================================================
+
   getRequestStatusLabel(
     status: string | null | undefined
   ): string {
@@ -483,6 +491,10 @@ export class ClientMaster implements OnInit {
     return 'request-status-neutral';
   }
 
+  // =====================================================
+  // LOAD CLIENTS
+  // =====================================================
+
   loadClients(): void {
     this.loading = true;
     this.errorMessage = '';
@@ -502,6 +514,10 @@ export class ClientMaster implements OnInit {
       }
     });
   }
+
+  // =====================================================
+  // SEARCH FILTERING
+  // =====================================================
 
   get hasSearchCriteria(): boolean {
     return !!(
@@ -542,8 +558,13 @@ export class ClientMaster implements OnInit {
     this.searchPhone = '';
     this.searchId = '';
     this.searchEmail = '';
+
     this.filteredClients = [...this.clients];
   }
+
+  // =====================================================
+  // CLIENT DETAILS
+  // =====================================================
 
   selectClient(client: ClientDto): void {
     this.selectedClient = client;
@@ -584,6 +605,10 @@ export class ClientMaster implements OnInit {
     this.loadInsuranceDetails(client.id);
   }
 
+  // =====================================================
+  // INSURANCE DETAILS
+  // =====================================================
+
   loadInsuranceDetails(clientId: number): void {
     this.insuranceLoading = true;
     this.insuranceError = '';
@@ -614,6 +639,10 @@ export class ClientMaster implements OnInit {
       }
     });
   }
+
+  // =====================================================
+  // IDENTITY NUMBER REVEAL
+  // =====================================================
 
   toggleIdentityNumber(): void {
     if (this.identityNumberVisible) {
@@ -695,6 +724,10 @@ export class ClientMaster implements OnInit {
     this.identityNumberRequestClientId = null;
   }
 
+  // =====================================================
+  // REQUEST AND QUOTATION HISTORY POPUPS
+  // =====================================================
+
   openRequestHistory(): void {
     this.historyPopupType = 'requests';
   }
@@ -706,6 +739,10 @@ export class ClientMaster implements OnInit {
   closeHistoryPopup(): void {
     this.historyPopupType = null;
   }
+
+  // =====================================================
+  // CLIENT VERSION HISTORY
+  // =====================================================
 
   loadClientVersions(clientId: number): void {
     this.api.clientVersions(clientId).subscribe({
@@ -841,6 +878,10 @@ export class ClientMaster implements OnInit {
     this.comparisonIdentityFields = [];
   }
 
+  // =====================================================
+  // CLOSE CLIENT POPUP
+  // =====================================================
+
   closePopup(): void {
     this.closeVersionDetails();
     this.closeHistoryPopup();
@@ -855,6 +896,10 @@ export class ClientMaster implements OnInit {
 
     this.popupLoading = false;
   }
+
+  // =====================================================
+  // COMMON HELPERS
+  // =====================================================
 
   getClientInitial(
     name: string | null | undefined
@@ -897,6 +942,10 @@ export class ClientMaster implements OnInit {
   ): string[] {
     return value ? Object.keys(value) : [];
   }
+
+  // =====================================================
+  // TRACK BY
+  // =====================================================
 
   trackByVersion(
     index: number,
