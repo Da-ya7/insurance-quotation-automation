@@ -230,24 +230,37 @@ export class Clients implements OnInit {
     // Load complete client information.
     this.api.client(c.id).subscribe({
       next: full => {
-        if (this.selected?.id === full.id) {
+
+        // Prevent an older request replacing another client's details.
+        if (this.selected?.id === c.id) {
           this.selected = full;
           this.cdr.markForCheck();
         }
       },
 
-      error: () => {
-        // The list row already holds the client data.
+      error: err => {
+        if (this.selected?.id === c.id) {
+          this.detailError = errorMessage(
+            err,
+            'Could not load complete client details.'
+          );
+
+          this.detailLoading = false;
+          this.cdr.markForCheck();
+        }
       }
     });
 
     // Load version history.
     this.loadVersions(c.id);
 
+    // Smooth-scroll to the currently selected client popup.
     setTimeout(() => {
-      document
-        .getElementById('client-detail')
-        ?.scrollIntoView({ behavior: 'smooth' });
+      if (this.selected?.id === c.id) {
+        document
+          .getElementById('client-detail')
+          ?.scrollIntoView({ behavior: 'smooth' });
+      }
     }, 100);
   }
 

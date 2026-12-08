@@ -1,4 +1,3 @@
-
 <div class="client-master-page">
 
   <!-- PAGE HEADER -->
@@ -32,41 +31,57 @@
     </div>
 
     <div class="search-row">
+
+      <!-- CLIENT NAME -->
       <div class="search-field">
         <label>Client Name</label>
         <input
           type="text"
           placeholder="Enter client name"
           [(ngModel)]="searchName"
-          (ngModelChange)="onSearchChange()">
+          (ngModelChange)="onNameSearchChange($event)"
+          (input)="sanitizeNameInput($event)"
+          autocomplete="off">
       </div>
 
+      <!-- PHONE NUMBER -->
       <div class="search-field">
         <label>Phone Number</label>
         <input
           type="text"
+          inputmode="numeric"
           placeholder="Enter phone number"
           [(ngModel)]="searchPhone"
-          (ngModelChange)="onSearchChange()">
+          (ngModelChange)="onPhoneSearchChange($event)"
+          (input)="sanitizePhoneInput($event)"
+          autocomplete="off">
       </div>
 
+      <!-- CLIENT ID -->
       <div class="search-field">
         <label>Client ID</label>
         <input
           type="text"
           placeholder="Enter client ID"
           [(ngModel)]="searchId"
-          (ngModelChange)="onSearchChange()">
+          (ngModelChange)="onSearchChange()"
+          autocomplete="off">
       </div>
 
+      <!-- EMAIL ADDRESS -->
       <div class="search-field">
         <label>Email Address</label>
         <input
           type="text"
           placeholder="Enter email address"
           [(ngModel)]="searchEmail"
-          (ngModelChange)="onSearchChange()">
+          maxlength="25"
+          [(ngModel)]="searchEmail"
+          (ngModelChange)="onEmailSearchChange($event)"
+          (input)="sanitizeEmailInput($event)"
+          autocomplete="off">
       </div>
+
     </div>
   </div>
 
@@ -166,10 +181,7 @@
 </div>
 
 
-<!-- =====================================================
-     CLIENT MASTER RECORD POPUP
-===================================================== -->
-
+<!-- CLIENT MASTER RECORD POPUP -->
 <div
   class="popup-overlay"
   *ngIf="selectedClient as client"
@@ -290,7 +302,6 @@
         </div>
 
         <div class="details-grid">
-
           <div class="detail-item">
             <label>Document Type</label>
             <strong>{{ client.identityType || 'Not available' }}</strong>
@@ -301,7 +312,6 @@
             <strong>{{ client.identityCountry || 'Not available' }}</strong>
           </div>
 
-          <!-- DOCUMENT NUMBER WITH RESPONSIVE EYE BUTTON -->
           <div class="detail-item">
             <label>Document Number</label>
 
@@ -348,7 +358,6 @@
               {{ getVerificationStatus(client.phoneVerified) }}
             </span>
           </div>
-
         </div>
 
         <div class="security-notice">
@@ -391,7 +400,6 @@
             <label>Total Quotations</label>
             <h2>{{ totalQuotationVersions }}</h2>
           </button>
-
         </div>
 
         <div *ngIf="insuranceLoading" class="loading-message">
@@ -455,7 +463,6 @@
                 ? (version.createdAt | date:'dd-MM-yyyy')
                 : 'Not available' }}
             </span>
-
           </button>
         </div>
       </section>
@@ -521,16 +528,12 @@
           Close
         </button>
       </div>
-
     </div>
   </div>
 </div>
 
 
-<!-- =====================================================
-     PREVIOUS REQUESTS / QUOTATIONS DETAILS POPUP
-===================================================== -->
-
+<!-- PREVIOUS REQUESTS / QUOTATIONS DETAILS POPUP -->
 <div
   class="history-modal-overlay"
   *ngIf="historyPopupType"
@@ -540,7 +543,6 @@
     class="history-modal"
     (click)="$event.stopPropagation()">
 
-    <!-- HISTORY MODAL HEADER -->
     <div class="history-modal-header">
       <div>
         <span class="popup-eyebrow">CLIENT INSURANCE HISTORY</span>
@@ -571,17 +573,12 @@
       <!-- REQUEST HISTORY -->
       <ng-container *ngIf="historyPopupType === 'requests'">
 
-        <div
-          *ngIf="insuranceLoading"
-          class="loading-message">
-
+        <div *ngIf="insuranceLoading" class="loading-message">
           <div class="loader"></div>
           Loading previous insurance requests...
         </div>
 
-        <div
-          *ngIf="insuranceError"
-          class="error-message">
+        <div *ngIf="insuranceError" class="error-message">
           {{ insuranceError }}
         </div>
 
@@ -598,7 +595,6 @@
           *ngFor="let request of sortedInsuranceDetails; trackBy: trackByInsurance">
 
           <div class="history-card-heading">
-
             <div class="request-heading-left">
               <span class="history-card-label">INSURANCE REQUEST</span>
               <h3>Request #{{ request.requestId }}</h3>
@@ -609,23 +605,17 @@
               [ngClass]="getRequestStatusClass(request.requestStatus)">
               {{ getRequestStatusLabel(request.requestStatus) }}
             </span>
-
           </div>
 
           <div class="request-overview">
-
             <div class="request-overview-item">
               <span>Policy Type</span>
-              <strong>
-                {{ request.policyType || 'Not available' }}
-              </strong>
+              <strong>{{ request.policyType || 'Not available' }}</strong>
             </div>
 
             <div class="request-overview-item">
               <span>Purpose of Travel</span>
-              <strong>
-                {{ request.purposeOfTravel || 'Not available' }}
-              </strong>
+              <strong>{{ request.purposeOfTravel || 'Not available' }}</strong>
             </div>
 
             <div class="request-overview-item">
@@ -639,11 +629,8 @@
 
             <div class="request-overview-item">
               <span>Quotation Count</span>
-              <strong>
-                {{ request.quotations?.length || 0 }}
-              </strong>
+              <strong>{{ request.quotations?.length || 0 }}</strong>
             </div>
-
           </div>
 
           <div
@@ -653,21 +640,16 @@
             <h4>{{ group.title }}</h4>
 
             <div class="request-detail-grid">
-
               <div
                 class="request-detail-item"
                 *ngFor="let item of group.items">
 
                 <span>{{ item.label }}</span>
                 <strong>{{ item.value }}</strong>
-
               </div>
-
             </div>
           </div>
-
         </article>
-
       </ng-container>
 
       <!-- QUOTATION HISTORY -->
@@ -687,7 +669,6 @@
           *ngFor="let entry of sortedQuotationHistoryEntries; trackBy: trackByQuotation">
 
           <div class="quotation-card-header">
-
             <div class="quotation-title-group">
               <span class="quotation-eyebrow">QUOTATION NUMBER</span>
               <h3>{{ entry.quotation.quotationNumber }}</h3>
@@ -701,11 +682,9 @@
               [ngClass]="getRequestStatusClass(entry.quotation.quotationStatus)">
               {{ getRequestStatusLabel(entry.quotation.quotationStatus) }}
             </span>
-
           </div>
 
           <div class="quotation-information-grid">
-
             <div class="quotation-information-item">
               <span>Related Request</span>
               <strong>#{{ entry.requestId }}</strong>
@@ -720,11 +699,9 @@
               <span>Quotation Version</span>
               <strong>V{{ entry.quotation.versionNo }}</strong>
             </div>
-
           </div>
 
           <div class="quotation-amount-section">
-
             <h4>Quotation Amount Details</h4>
 
             <div class="quotation-amount-row">
@@ -750,11 +727,9 @@
                 {{ entry.quotation.totalAmount | number:'1.2-2' }}
               </strong>
             </div>
-
           </div>
 
           <div class="quotation-date-section">
-
             <div class="quotation-date-item">
               <span class="quotation-date-icon">◷</span>
               <div>
@@ -778,32 +753,21 @@
                 </strong>
               </div>
             </div>
-
           </div>
-
         </article>
-
       </ng-container>
-
     </div>
 
-    <!-- HISTORY MODAL FOOTER -->
     <div class="version-popup-footer">
-      <button
-        type="button"
-        (click)="closeHistoryPopup()">
+      <button type="button" (click)="closeHistoryPopup()">
         Close
       </button>
     </div>
-
   </div>
 </div>
 
 
-<!-- =====================================================
-     CLIENT VERSION COMPARISON / DETAILS POPUP
-===================================================== -->
-
+<!-- CLIENT VERSION COMPARISON / DETAILS POPUP -->
 <div
   class="version-popup-overlay"
   *ngIf="selectedVersion as version"
@@ -813,9 +777,7 @@
     class="version-popup comparison-popup"
     (click)="$event.stopPropagation()">
 
-    <!-- COMPARISON HEADER -->
     <div class="version-popup-header">
-
       <div>
         <h2>
           {{ isFirstVersion
@@ -837,17 +799,12 @@
         aria-label="Close comparison">
         ×
       </button>
-
     </div>
 
-    <!-- COMPARISON BODY -->
     <div class="version-popup-body">
 
       <!-- FIRST VERSION -->
-      <div
-        *ngIf="isFirstVersion"
-        class="first-version-message">
-
+      <div *ngIf="isFirstVersion" class="first-version-message">
         <div class="first-version-icon">✓</div>
 
         <h3>V{{ version.versionNo }} – First Version</h3>
@@ -859,7 +816,6 @@
         </p>
 
         <div class="first-version-details">
-
           <div>
             <span>Client Name</span>
             <strong>{{ version.name || 'Not available' }}</strong>
@@ -931,9 +887,7 @@
 
           <div>
             <span>OTP Verification</span>
-            <strong>
-              {{ getVerificationStatus(version.otpVerified) }}
-            </strong>
+            <strong>{{ getVerificationStatus(version.otpVerified) }}</strong>
           </div>
 
           <div>
@@ -949,7 +903,6 @@
                 : 'Not available' }}
             </strong>
           </div>
-
         </div>
 
         <div class="security-notice">
@@ -957,20 +910,16 @@
           Historical identity document numbers are displayed in masked
           format because the version snapshot stores only the masked value.
         </div>
-
       </div>
 
       <!-- COMPARISON FOR V2 AND ABOVE -->
       <ng-container *ngIf="!isFirstVersion">
 
         <div class="comparison-timeline">
-
           <div class="timeline-version">
-
             <div class="timeline-marker previous-marker"></div>
 
             <div class="timeline-content">
-
               <h3>
                 V{{ previousVersion?.versionNo }}
                 <span class="latest-label">Previous</span>
@@ -980,23 +929,18 @@
                 {{ previousVersion?.createdAt
                   ? (previousVersion.createdAt | date:'MMM d, yyyy')
                   : 'Date not available' }}
-
                 · Created by
                 {{ previousVersion?.changedBy || 'Not available' }}
               </p>
-
             </div>
-
           </div>
 
           <div class="timeline-connector"></div>
 
           <div class="timeline-version">
-
             <div class="timeline-marker latest-marker"></div>
 
             <div class="timeline-content">
-
               <h3>
                 V{{ version.versionNo }}
                 <span class="latest-label">Latest</span>
@@ -1006,20 +950,15 @@
                 {{ version.createdAt
                   ? (version.createdAt | date:'MMM d, yyyy')
                   : 'Date not available' }}
-
                 · Updated by
                 {{ version.changedBy || 'Not available' }}
               </p>
-
             </div>
-
           </div>
-
         </div>
 
         <div class="comparison-info">
           <span class="info-icon">ℹ</span>
-
           <span>
             {{ totalChangedFields }} changed field(s)
             out of {{ totalComparedFields }} compared fields.
@@ -1032,16 +971,13 @@
           *ngIf="comparisonRows.length > 0">
 
           <table class="comparison-table">
-
             <thead>
               <tr>
                 <th>Field</th>
-
                 <th>
                   V{{ previousVersion?.versionNo }}
                   (Previous Value)
                 </th>
-
                 <th>
                   V{{ version.versionNo }}
                   (Updated Value)
@@ -1050,9 +986,7 @@
             </thead>
 
             <tbody>
-
               <tr *ngFor="let item of comparisonRows">
-
                 <td class="comparison-field">
                   {{ item.field }}
                 </td>
@@ -1066,7 +1000,6 @@
                   [class.changed-cell]="item.changed">
 
                   <div class="updated-value-content">
-
                     <strong [class.changed-text]="item.changed">
                       {{ item.updatedValue }}
                     </strong>
@@ -1076,35 +1009,25 @@
                       class="changed-badge">
                       Changed
                     </span>
-
                   </div>
-
                 </td>
-
               </tr>
-
             </tbody>
-
           </table>
         </div>
 
         <div
           *ngIf="comparisonRows.length === 0"
           class="comparison-empty">
-
           No comparison fields are available for these versions.
-
         </div>
 
         <div class="comparison-update-info">
-
           <span class="update-clock">◷</span>
 
           <span>
             Updated by:
-            <strong>
-              {{ version.changedBy || 'Not available' }}
-            </strong>
+            <strong>{{ version.changedBy || 'Not available' }}</strong>
           </span>
 
           <span class="update-divider">|</span>
@@ -1117,24 +1040,14 @@
                 : 'Not available' }}
             </strong>
           </span>
-
         </div>
-
       </ng-container>
-
     </div>
 
-    <!-- COMPARISON FOOTER -->
     <div class="version-popup-footer">
-
-      <button
-        type="button"
-        (click)="closeVersionDetails()">
+      <button type="button" (click)="closeVersionDetails()">
         Close
       </button>
-
     </div>
-
   </div>
-
 </div>

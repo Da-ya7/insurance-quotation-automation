@@ -1,4 +1,3 @@
-
 import {
   Component,
   computed,
@@ -80,18 +79,12 @@ export class ClientForm {
   countries = signal<PublicCountry[]>([]);
   idTypes = signal<PublicIdentityType[]>([]);
 
-  // Searchable dropdown state
   countrySearch: Record<string, string> = {};
   identityTypeSearch = '';
   openDropdown: string | null = null;
 
-  // Keyboard navigation state
   activeCountryIndex: Record<string, number> = {};
   activeIdentityTypeIndex = 0;
-
-  // ------------------------------------------------------------
-  // Automatically close searchable dropdowns on outside click
-  // ------------------------------------------------------------
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
@@ -177,21 +170,118 @@ export class ClientForm {
     return (this.form()?.fields ?? []) as ConfiguredField[];
   }
 
+  // ------------------------------------------------------------
+  // FIELD NAME NORMALIZATION
+  // ------------------------------------------------------------
+
+  private normalizeFieldName(fieldName: string): string {
+    return String(fieldName ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+  }
+
+  private canonicalFieldName(fieldName: string): string {
+    const field = this.normalizeFieldName(fieldName);
+
+    switch (field) {
+      case 'name':
+      case 'fullname':
+      case 'applicantname':
+        return 'name';
+
+      case 'email':
+      case 'emailid':
+      case 'applicantemail':
+        return 'email';
+
+      case 'phone':
+      case 'mobilenumber':
+      case 'phonenumber':
+        return 'phone';
+
+      case 'dateofbirth':
+      case 'dob':
+        return 'dateOfBirth';
+
+      case 'gender':
+        return 'gender';
+
+      case 'nationality':
+        return 'nationality';
+
+      case 'countryofresidence':
+        return 'countryOfResidence';
+
+      case 'identitycountry':
+        return 'identityCountry';
+
+      case 'identitytype':
+        return 'identityType';
+
+      case 'identitynumber':
+      case 'identitydocumentnumber':
+      case 'documentnumber':
+        return 'identityNumber';
+
+      case 'passportno':
+      case 'passportnumber':
+        return 'passportNumber';
+
+      case 'passportcountry':
+        return 'passportCountry';
+
+      case 'passportissuingcountry':
+        return 'passportIssuingCountry';
+
+      case 'origincountry':
+        return 'originCountry';
+
+      case 'departurecountry':
+        return 'departureCountry';
+
+      case 'destinationcountry':
+        return 'destinationCountry';
+
+      case 'travelstartdate':
+        return 'travelStartDate';
+
+      case 'travelenddate':
+        return 'travelEndDate';
+
+      case 'purposeoftravel':
+        return 'purposeOfTravel';
+
+      case 'travellers':
+      case 'numberoftravellers':
+      case 'travellercount':
+        return 'travellers';
+
+      default:
+        return fieldName;
+    }
+  }
+
   private isIdentityField(fieldName: string): boolean {
-    return (IDENTITY_FIELDS as readonly string[]).includes(fieldName);
+    const canonical = this.canonicalFieldName(fieldName);
+
+    return (IDENTITY_FIELDS as readonly string[]).includes(canonical);
   }
 
   private isPersonalDetailsField(fieldName: string): boolean {
-    if (this.isIdentityField(fieldName)) {
+    const canonical = this.canonicalFieldName(fieldName);
+
+    if (this.isIdentityField(canonical)) {
       return false;
     }
 
-    if ((PERSONAL as readonly string[]).includes(fieldName)) {
+    if ((PERSONAL as readonly string[]).includes(canonical)) {
       return true;
     }
 
     const configuredField = this.configuredFields().find(
-      field => field.fieldName === fieldName
+      field =>
+        this.canonicalFieldName(field.fieldName) === canonical
     );
 
     return String(configuredField?.section ?? '')
@@ -224,9 +314,11 @@ export class ClientForm {
   otherFields = computed(() =>
     (this.form()?.fields ?? []).filter(
       field =>
-        !(APPLICANT_FIELDS as readonly string[]).includes(field.fieldName) &&
+        !(APPLICANT_FIELDS as readonly string[]).includes(
+          this.canonicalFieldName(field.fieldName)
+        ) &&
         !(this.type()?.toUpperCase() === 'TRAVEL' &&
-          field.fieldName === 'travellers')
+          this.canonicalFieldName(field.fieldName) === 'travellers')
     )
   );
 
@@ -291,7 +383,245 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Phone handling
+  // INPUT CHARACTER RESTRICTIONS
+  // ------------------------------------------------------------
+
+  private selectedIdentityTypeKind(): 'AADHAAR' | 'PASSPORT' | null {
+    const selected = this.idTypes().find(
+      t => t.code === this.a.identityType
+    );
+
+    const identity =
+      `${selected?.code ?? ''} ${selected?.label ?? ''}`.toUpperCase();
+
+    if (
+      identity.includes('AADHAAR') ||
+      identity.includes('ADHAAR')
+    ) {
+      return 'AADHAAR';
+    }
+
+    if (identity.includes('PASSPORT')) {
+      return 'PASSPORT';
+    }
+
+    return null;
+  }
+
+  private sanitizeAadhaar(value: string): string {
+    return String(value ?? '')
+      .replace(/\D/g, '')
+      .slice(0, 12);
+  }
+
+  /**
+   * Passport format:
+   * One alphabet followed by a maximum of seven digits.
+   *
+   * Examples:
+   * A1234567 -> A1234567
+   * HJKDWHKH -> H
+   * Gkjwjkhj -> G
+   * 12345678 -> empty
+   */
+  private sanitizePassport(value: string): string {
+    const input = String(value ?? '').toUpperCase();
+
+    if (!input) {
+      return '';
+    }
+
+    // The first character must be an alphabet.
+    const firstCharacter = input.charAt(0);
+
+    if (!/^[A-Z]$/.test(firstCharacter)) {
+      return '';
+    }
+
+    // Remove every non-digit after the first alphabet.
+    const digits = input
+      .slice(1)
+      .replace(/[^0-9]/g, '')
+      .slice(0, 7);
+
+    return firstCharacter + digits;
+  }
+
+  private sanitizeInput(
+    fieldName: string,
+    value: string | null
+  ): string | null {
+    if (value === null || value === undefined) {
+      return null;
+    }
+
+    const field = this.canonicalFieldName(fieldName);
+
+    switch (field) {
+      case 'name':
+      case 'nationality':
+        return value.replace(/[^A-Za-z ]/g, '');
+
+      case 'email':
+        return value
+          .toLowerCase()
+          .replace(/[^a-z0-9@._+-]/g, '');
+
+      case 'phone':
+        return value.replace(/[^0-9]/g, '');
+
+      case 'identityNumber': {
+        const identityKind = this.selectedIdentityTypeKind();
+
+        if (identityKind === 'AADHAAR') {
+          return this.sanitizeAadhaar(value);
+        }
+
+        if (identityKind === 'PASSPORT') {
+          return this.sanitizePassport(value);
+        }
+
+        return value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      }
+
+      case 'passportNumber':
+        return this.sanitizePassport(value);
+
+      default:
+        return value;
+    }
+  }
+
+  // ------------------------------------------------------------
+  // INPUT HANDLERS
+  // ------------------------------------------------------------
+
+  onConfiguredFieldInput(
+    event: Event,
+    fieldName: string
+  ): void {
+    const input = event.target as HTMLInputElement;
+    const canonical = this.canonicalFieldName(fieldName);
+
+    const sanitized =
+      this.sanitizeInput(fieldName, input.value) ?? '';
+
+    // Immediately replace the visible input value.
+    input.value = sanitized;
+
+    if (canonical === 'passportNumber') {
+      this.values['passportNumber'] = sanitized;
+
+      if (fieldName !== 'passportNumber') {
+        delete this.values[fieldName];
+      }
+
+      return;
+    }
+
+    this.onConfiguredFieldChange(fieldName, sanitized);
+  }
+
+  onIdentityNumberInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+
+    const sanitized =
+      this.sanitizeInput('identityNumber', input.value) ?? '';
+
+    input.value = sanitized;
+    this.a.identityNumber = sanitized;
+  }
+
+  // Prevent numbers and special characters from being typed
+  // in alphabet-only fields.
+  onAlphabetKeydown(event: KeyboardEvent): void {
+    const allowedKeys = [
+      'Backspace',
+      'Delete',
+      'Tab',
+      'Enter',
+      'Escape',
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End'
+    ];
+
+    if (allowedKeys.includes(event.key)) {
+      return;
+    }
+
+    if (event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    if (/^[A-Za-z ]$/.test(event.key)) {
+      return;
+    }
+
+    event.preventDefault();
+  }
+
+  isAlphabetField(fieldName: string): boolean {
+    const canonical = this.canonicalFieldName(fieldName);
+
+    return canonical === 'name' ||
+           canonical === 'nationality';
+  }
+
+  onAlphabetInput(
+    event: Event,
+    fieldName: 'name' | 'nationality'
+  ): void {
+    const input = event.target as HTMLInputElement;
+
+    const cursorPosition = input.selectionStart ?? input.value.length;
+
+    const sanitized = input.value.replace(/[^A-Za-z ]/g, '');
+
+    if (input.value !== sanitized) {
+      input.value = sanitized;
+
+      const newPosition = Math.min(
+        cursorPosition,
+        sanitized.length
+      );
+
+      input.setSelectionRange(newPosition, newPosition);
+    }
+
+    if (fieldName === 'name') {
+      this.a.name = sanitized || null;
+    } else {
+      this.a.nationality = sanitized || null;
+    }
+  }
+
+  onNameChange(value: string): void {
+    this.a.name = this.sanitizeInput('name', value);
+  }
+
+  onEmailChange(value: string): void {
+    this.a.email = this.sanitizeInput('email', value);
+  }
+
+  onNationalityChange(value: string): void {
+    this.a.nationality = this.sanitizeInput('nationality', value);
+  }
+
+  onIdentityNumberChange(value: string): void {
+    this.a.identityNumber =
+      this.sanitizeInput('identityNumber', value);
+  }
+
+  onPassportNumberChange(value: string): void {
+    this.setConfiguredFieldValue('passportNumber', value);
+  }
+
+  // ------------------------------------------------------------
+  // PHONE HANDLING
   // ------------------------------------------------------------
 
   getCallingCode(country: PublicCountry): string {
@@ -422,6 +752,11 @@ export class ClientForm {
   }
 
   onNewPhoneChange() {
+    this.a.phone = this.sanitizeInput(
+      'phone',
+      this.a.phone
+    );
+
     if (this.token) {
       return;
     }
@@ -447,9 +782,11 @@ export class ClientForm {
       for (const field of this.configuredFields()) {
         if (
           this.isPersonalDetailsField(field.fieldName) &&
-          !(PERSONAL as readonly string[]).includes(field.fieldName)
+          !(PERSONAL as readonly string[]).includes(
+            this.canonicalFieldName(field.fieldName)
+          )
         ) {
-          delete this.values[field.fieldName];
+          delete this.values[this.canonicalFieldName(field.fieldName)];
         }
       }
 
@@ -460,7 +797,7 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Insurance form
+  // INSURANCE FORM
   // ------------------------------------------------------------
 
   pick(code: string) {
@@ -553,40 +890,46 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Form-link prefill
+  // FORM-LINK PREFILL
   // ------------------------------------------------------------
 
   private applyPrefill(link: FormLink) {
     const client = link.client;
 
     if (client) {
-      this.a.name = client.name ?? null;
-      this.a.email = client.email ?? null;
+      this.a.name = this.sanitizeInput('name', client.name ?? null);
+      this.a.email = this.sanitizeInput('email', client.email ?? null);
       this.a.dateOfBirth = client.dateOfBirth ?? null;
       this.a.gender = this.normalizeGender(client.gender);
-      this.a.nationality = client.nationality ?? null;
+      this.a.nationality =
+        this.sanitizeInput('nationality', client.nationality ?? null);
       this.a.countryOfResidence = client.countryOfResidence ?? null;
 
       this.a.phone = null;
     }
 
     for (const [key, value] of Object.entries(link.prefill ?? {})) {
+      const canonical = this.canonicalFieldName(key);
+
       if (link.existingClient) {
         if (!this.isPersonalDetailsField(key)) {
           continue;
         }
 
-        if (key === 'phone') {
+        if (canonical === 'phone') {
           continue;
         }
 
-        if (key in this.a) {
-          (this.a as unknown as Record<string, string | null>)[key] =
-            key === 'gender'
+        if (
+          (APPLICANT_FIELDS as readonly string[]).includes(canonical)
+        ) {
+          (this.a as unknown as Record<string, string | null>)[canonical] =
+            canonical === 'gender'
               ? this.normalizeGender(value)
-              : value;
+              : this.sanitizeInput(key, value);
         } else {
-          this.values[key] = value;
+          this.values[canonical] =
+            this.sanitizeInput(key, value) ?? '';
         }
 
         continue;
@@ -596,17 +939,20 @@ export class ClientForm {
         continue;
       }
 
-      if ((PERSONAL as readonly string[]).includes(key)) {
-        if (key === 'phone') {
+      if (
+        (PERSONAL as readonly string[]).includes(canonical)
+      ) {
+        if (canonical === 'phone') {
           continue;
         }
 
-        (this.a as unknown as Record<string, string | null>)[key] =
-          key === 'gender'
+        (this.a as unknown as Record<string, string | null>)[canonical] =
+          canonical === 'gender'
             ? this.normalizeGender(value)
-            : value;
+            : this.sanitizeInput(key, value);
       } else {
-        this.values[key] = value;
+        this.values[canonical] =
+          this.sanitizeInput(key, value) ?? '';
       }
     }
 
@@ -614,34 +960,46 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Configured field value access
+  // CONFIGURED FIELD VALUE ACCESS
   // ------------------------------------------------------------
 
   getConfiguredFieldValue(fieldName: string): string | null {
+    const canonical = this.canonicalFieldName(fieldName);
+
     const applicantValue = (this.a as unknown as Record<
       string,
       string | null
-    >)[fieldName];
+    >)[canonical];
 
     if (applicantValue !== undefined) {
       return applicantValue;
     }
 
-    return this.values[fieldName] ?? '';
+    return this.values[canonical] ??
+      this.values[fieldName] ??
+      '';
   }
 
   setConfiguredFieldValue(fieldName: string, value: string | null) {
+    const canonical = this.canonicalFieldName(fieldName);
+    const sanitizedValue = this.sanitizeInput(fieldName, value);
+
     if (
-      (APPLICANT_FIELDS as readonly string[]).includes(fieldName)
+      (APPLICANT_FIELDS as readonly string[]).includes(canonical)
     ) {
-      (this.a as unknown as Record<string, string | null>)[fieldName] =
-        fieldName === 'gender'
-          ? this.normalizeGender(value)
-          : value;
+      (this.a as unknown as Record<string, string | null>)[canonical] =
+        canonical === 'gender'
+          ? this.normalizeGender(sanitizedValue)
+          : sanitizedValue;
+
       return;
     }
 
-    this.values[fieldName] = value ?? '';
+    this.values[canonical] = sanitizedValue ?? '';
+
+    if (fieldName !== canonical) {
+      delete this.values[fieldName];
+    }
   }
 
   isCountryField(fieldName: string): boolean {
@@ -653,32 +1011,32 @@ export class ClientForm {
       'originCountry',
       'departureCountry',
       'destinationCountry'
-    ].includes(fieldName);
+    ].includes(this.canonicalFieldName(fieldName));
   }
 
   isSearchableCountryField(fieldName: string): boolean {
     return (SEARCHABLE_COUNTRY_FIELDS as readonly string[])
-      .includes(fieldName);
+      .includes(this.canonicalFieldName(fieldName));
   }
 
   isIdentityTypeField(fieldName: string): boolean {
-    return fieldName === 'identityType';
+    return this.canonicalFieldName(fieldName) === 'identityType';
   }
 
   isGenderField(fieldName: string): boolean {
-    return fieldName === 'gender';
+    return this.canonicalFieldName(fieldName) === 'gender';
   }
 
   isPhoneField(fieldName: string): boolean {
-    return fieldName === 'phone';
+    return this.canonicalFieldName(fieldName) === 'phone';
   }
 
   isIdentityNumberField(fieldName: string): boolean {
-    return fieldName === 'identityNumber';
+    return this.canonicalFieldName(fieldName) === 'identityNumber';
   }
 
   onConfiguredFieldChange(fieldName: string, value: string | null) {
-    if (fieldName === 'identityCountry') {
+    if (this.canonicalFieldName(fieldName) === 'identityCountry') {
       this.onIdCountry(value);
       return;
     }
@@ -687,7 +1045,7 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Custom searchable country dropdown with keyboard navigation
+  // CUSTOM SEARCHABLE COUNTRY DROPDOWN
   // ------------------------------------------------------------
 
   private focusDropdownSearch(inputId: string): void {
@@ -860,7 +1218,7 @@ export class ClientForm {
     fieldName: string,
     country: PublicCountry
   ): void {
-    if (fieldName === 'identityCountry') {
+    if (this.canonicalFieldName(fieldName) === 'identityCountry') {
       this.onIdCountry(country.code);
     } else {
       this.setConfiguredFieldValue(fieldName, country.code);
@@ -872,8 +1230,7 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Custom searchable identity document type dropdown
-  // with keyboard navigation
+  // CUSTOM SEARCHABLE IDENTITY DOCUMENT TYPE DROPDOWN
   // ------------------------------------------------------------
 
   setIdentityTypeSearch(value: string): void {
@@ -1000,6 +1357,10 @@ export class ClientForm {
   }
 
   selectIdentityType(type: PublicIdentityType): void {
+    if (this.a.identityType !== type.code) {
+      this.a.identityNumber = null;
+    }
+
     this.a.identityType = type.code;
     this.identityTypeSearch = '';
     this.activeIdentityTypeIndex = 0;
@@ -1007,7 +1368,7 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Send phone OTP
+  // SEND PHONE OTP
   // ------------------------------------------------------------
 
   sendOtp() {
@@ -1071,7 +1432,7 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Verify phone OTP
+  // VERIFY PHONE OTP
   // ------------------------------------------------------------
 
   verifyOtp() {
@@ -1187,7 +1548,7 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Select an existing customer
+  // SELECT AN EXISTING CUSTOMER
   // ------------------------------------------------------------
 
   selectExistingClient(client: ClientChoice) {
@@ -1243,15 +1604,16 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Load selected customer's personal details
+  // LOAD SELECTED CUSTOMER'S PERSONAL DETAILS
   // ------------------------------------------------------------
 
   private loadExistingClient(client: FormLinkClient) {
-    this.a.name = client.name ?? null;
-    this.a.email = client.email ?? null;
+    this.a.name = this.sanitizeInput('name', client.name ?? null);
+    this.a.email = this.sanitizeInput('email', client.email ?? null);
     this.a.dateOfBirth = client.dateOfBirth ?? null;
     this.a.gender = this.normalizeGender(client.gender);
-    this.a.nationality = client.nationality ?? null;
+    this.a.nationality =
+      this.sanitizeInput('nationality', client.nationality ?? null);
     this.a.countryOfResidence = client.countryOfResidence ?? null;
 
     this.a.identityCountry = null;
@@ -1260,12 +1622,13 @@ export class ClientForm {
 
     for (const field of this.configuredFields()) {
       const fieldName = field.fieldName;
+      const canonical = this.canonicalFieldName(fieldName);
 
       if (
         !this.isPersonalDetailsField(fieldName) ||
-        (PERSONAL as readonly string[]).includes(fieldName)
+        (PERSONAL as readonly string[]).includes(canonical)
       ) {
-        delete this.values[fieldName];
+        delete this.values[canonical];
       }
     }
 
@@ -1293,13 +1656,18 @@ export class ClientForm {
         continue;
       }
 
-      if (key in this.a) {
-        (this.a as unknown as Record<string, string | null>)[key] =
-          key === 'gender'
+      const canonical = this.canonicalFieldName(key);
+
+      if (
+        (APPLICANT_FIELDS as readonly string[]).includes(canonical)
+      ) {
+        (this.a as unknown as Record<string, string | null>)[canonical] =
+          canonical === 'gender'
             ? this.normalizeGender(value)
-            : value;
+            : this.sanitizeInput(key, value);
       } else {
-        this.values[key] = String(value);
+        this.values[canonical] =
+          this.sanitizeInput(key, String(value)) ?? '';
       }
     }
 
@@ -1312,12 +1680,13 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Identity document types
+  // IDENTITY DOCUMENT TYPES
   // ------------------------------------------------------------
 
   onIdCountry(code: string | null) {
     this.a.identityCountry = code;
     this.a.identityType = null;
+    this.a.identityNumber = null;
 
     this.identityTypeSearch = '';
     this.activeIdentityTypeIndex = 0;
@@ -1363,13 +1732,59 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
+  // DOCUMENT NUMBER VALIDATION
+  // ------------------------------------------------------------
+
+  private validateDocumentNumbers(): boolean {
+    const identityNumber = String(
+      this.a.identityNumber ?? ''
+    ).trim();
+
+    const identityKind = this.selectedIdentityTypeKind();
+
+    if (identityNumber) {
+      if (
+        identityKind === 'AADHAAR' &&
+        !/^\d{12}$/.test(identityNumber)
+      ) {
+        this.error.set(
+          'Aadhaar number must contain exactly 12 digits.'
+        );
+        return false;
+      }
+
+      if (
+        identityKind === 'PASSPORT' &&
+        !/^[A-Z]\d{7}$/.test(identityNumber)
+      ) {
+        this.error.set(
+          'Passport number must contain one uppercase letter followed by 7 digits. Example: A1234567.'
+        );
+        return false;
+      }
+    }
+
+    const passportNumber = String(
+      this.getConfiguredFieldValue('passportNumber') ?? ''
+    ).trim();
+
+    if (
+      passportNumber &&
+      !/^[A-Z]\d{7}$/.test(passportNumber)
+    ) {
+      this.error.set(
+        'Travel Passport Number must contain one uppercase letter followed by 7 digits. Example: B7654321.'
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  // ------------------------------------------------------------
   // TRAVEL DATE VALIDATION HELPERS
   // ------------------------------------------------------------
 
-  /**
-   * Returns the earliest permitted Travel End Date.
-   * The end date must be at least one day after the start date.
-   */
   minTravelEndDate(): string {
     const startDate = this.values['travelStartDate'];
 
@@ -1393,7 +1808,6 @@ export class ClientForm {
       Date.UTC(year, month - 1, day)
     );
 
-    // Reject invalid start dates.
     if (
       date.getUTCFullYear() !== year ||
       date.getUTCMonth() !== month - 1 ||
@@ -1402,7 +1816,6 @@ export class ClientForm {
       return '';
     }
 
-    // Minimum end date = start date + 1 day.
     date.setUTCDate(date.getUTCDate() + 1);
 
     return [
@@ -1412,10 +1825,6 @@ export class ClientForm {
     ].join('-');
   }
 
-  /**
-   * Returns true when the selected end date is not later
-   * than the selected start date.
-   */
   isTravelEndDateInvalid(): boolean {
     const startDate = this.values['travelStartDate'];
     const endDate = this.values['travelEndDate'];
@@ -1428,7 +1837,7 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // TRAVEL configured-field validation
+  // TRAVEL CONFIGURED-FIELD VALIDATION
   // ------------------------------------------------------------
 
   private validateTravelConfiguredFields(): boolean {
@@ -1436,7 +1845,7 @@ export class ClientForm {
       const fieldName = field.fieldName;
       let value = this.getConfiguredFieldValue(fieldName);
 
-      if (fieldName === 'phone') {
+      if (this.canonicalFieldName(fieldName) === 'phone') {
         value = this.getInternationalPhone();
       }
 
@@ -1453,6 +1862,19 @@ export class ClientForm {
         continue;
       }
 
+      const canonical = this.canonicalFieldName(fieldName);
+
+      // Validate travel passport format when a value is entered.
+      if (
+        canonical === 'passportNumber' &&
+        !/^[A-Z]\d{7}$/.test(enteredValue)
+      ) {
+        this.error.set(
+          'Passport Number must contain one uppercase letter followed by 7 digits. Example: A1234567.'
+        );
+        return false;
+      }
+
       const dataType = String(field.dataType ?? '').toUpperCase();
 
       if (
@@ -1463,7 +1885,10 @@ export class ClientForm {
         return false;
       }
 
-      if (fieldName === 'phone' || dataType.includes('PHONE')) {
+      if (
+        canonical === 'phone' ||
+        dataType.includes('PHONE')
+      ) {
         const digits = enteredValue.replace(/\D/g, '');
 
         if (digits.length < 7 || digits.length > 15) {
@@ -1532,11 +1957,6 @@ export class ClientForm {
       }
     }
 
-    // ----------------------------------------------------------
-    // Travel End Date must be after Travel Start Date.
-    // Example: Start = 2026-12-15, End must be 2026-12-16 or later.
-    // ----------------------------------------------------------
-
     const startDate = String(
       this.values['travelStartDate'] ?? ''
     ).trim();
@@ -1556,7 +1976,7 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Submit quotation form
+  // SUBMIT QUOTATION FORM
   // ------------------------------------------------------------
 
   submit() {
@@ -1582,6 +2002,12 @@ export class ClientForm {
 
     if (!submittedPhone) {
       this.error.set('Please enter a valid mobile number.');
+      this.busy.set(false);
+      return;
+    }
+
+    // Validate Aadhaar and Passport numbers for every insurance type.
+    if (!this.validateDocumentNumbers()) {
       this.busy.set(false);
       return;
     }
@@ -1709,7 +2135,7 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // Error handling
+  // ERROR HANDLING
   // ------------------------------------------------------------
 
   private fail(e: unknown, fallback?: string) {

@@ -1,4 +1,3 @@
-
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -117,6 +116,82 @@ export class ClientMaster implements OnInit {
 
   ngOnInit(): void {
     this.loadClients();
+  }
+
+  // =====================================================
+  // SEARCH INPUT RESTRICTIONS
+  // =====================================================
+
+  /**
+   * Client Name:
+   * Only alphabet letters and spaces are allowed.
+   */
+  onNameSearchChange(value: string): void {
+    this.searchName = (value || '').replace(/[^a-zA-Z ]/g, '');
+    this.onSearchChange();
+  }
+
+  sanitizeNameInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const sanitized = input.value.replace(/[^a-zA-Z ]/g, '');
+
+    if (input.value !== sanitized) {
+      input.value = sanitized;
+    }
+
+    this.searchName = sanitized;
+    this.onSearchChange();
+  }
+
+  /**
+   * Phone Number:
+   * Only digits are allowed.
+   */
+  onPhoneSearchChange(value: string): void {
+    this.searchPhone = (value || '').replace(/[^0-9]/g, '');
+    this.onSearchChange();
+  }
+
+  sanitizePhoneInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const sanitized = input.value.replace(/[^0-9]/g, '');
+
+    if (input.value !== sanitized) {
+      input.value = sanitized;
+    }
+
+    this.searchPhone = sanitized;
+    this.onSearchChange();
+  }
+
+  /**
+   * Email:
+   * Only lowercase letters, numbers and common email symbols.
+   * Maximum 25 characters.
+   */
+  onEmailSearchChange(value: string): void {
+    this.searchEmail = (value || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9@._+-]/g, '')
+      .slice(0, 25);
+
+    this.onSearchChange();
+  }
+
+  sanitizeEmailInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+
+    const sanitized = input.value
+      .toLowerCase()
+      .replace(/[^a-z0-9@._+-]/g, '')
+      .slice(0, 25);
+
+    if (input.value !== sanitized) {
+      input.value = sanitized;
+    }
+
+    this.searchEmail = sanitized;
+    this.onSearchChange();
   }
 
   get comparisonRows(): VersionComparisonField[] {
@@ -439,7 +514,7 @@ export class ClientMaster implements OnInit {
 
   onSearchChange(): void {
     const name = this.searchName.trim().toLowerCase();
-    const phone = this.searchPhone.trim().toLowerCase();
+    const phone = this.searchPhone.trim();
     const id = this.searchId.trim().toLowerCase();
     const email = this.searchEmail.trim().toLowerCase();
 
@@ -448,7 +523,7 @@ export class ClientMaster implements OnInit {
         !name || (client.name || '').toLowerCase().includes(name);
 
       const matchesPhone =
-        !phone || (client.phone || '').toLowerCase().includes(phone);
+        !phone || (client.phone || '').includes(phone);
 
       const matchesId =
         !id ||
@@ -678,64 +753,20 @@ export class ClientMaster implements OnInit {
     updated: ClientVersionDto
   ): void {
     this.comparisonPersonalFields = [
-      this.createComparisonField(
-        'Client Name',
-        previous.name,
-        updated.name
-      ),
-      this.createComparisonField(
-        'Email',
-        previous.email,
-        updated.email
-      ),
-      this.createComparisonField(
-        'Phone Number',
-        previous.phone,
-        updated.phone
-      ),
-      this.createComparisonField(
-        'Date of Birth',
-        previous.dateOfBirth,
-        updated.dateOfBirth
-      ),
-      this.createComparisonField(
-        'Gender',
-        previous.gender,
-        updated.gender
-      ),
-      this.createComparisonField(
-        'Nationality',
-        previous.nationality,
-        updated.nationality
-      ),
-      this.createComparisonField(
-        'Country of Residence',
-        previous.countryOfResidence,
-        updated.countryOfResidence
-      )
+      this.createComparisonField('Client Name', previous.name, updated.name),
+      this.createComparisonField('Email', previous.email, updated.email),
+      this.createComparisonField('Phone Number', previous.phone, updated.phone),
+      this.createComparisonField('Date of Birth', previous.dateOfBirth, updated.dateOfBirth),
+      this.createComparisonField('Gender', previous.gender, updated.gender),
+      this.createComparisonField('Nationality', previous.nationality, updated.nationality),
+      this.createComparisonField('Country of Residence', previous.countryOfResidence, updated.countryOfResidence)
     ];
 
     this.comparisonIdentityFields = [
-      this.createComparisonField(
-        'Identity Document Type',
-        previous.identityType,
-        updated.identityType
-      ),
-      this.createComparisonField(
-        'Issuing Country',
-        previous.identityCountry,
-        updated.identityCountry
-      ),
-      this.createComparisonField(
-        'Identity Document Number',
-        this.getIdentityNumber(previous),
-        this.getIdentityNumber(updated)
-      ),
-      this.createComparisonField(
-        'Verification Status',
-        this.getVerificationStatus(previous.otpVerified),
-        this.getVerificationStatus(updated.otpVerified)
-      )
+      this.createComparisonField('Identity Document Type', previous.identityType, updated.identityType),
+      this.createComparisonField('Issuing Country', previous.identityCountry, updated.identityCountry),
+      this.createComparisonField('Identity Document Number', this.getIdentityNumber(previous), this.getIdentityNumber(updated)),
+      this.createComparisonField('Verification Status', this.getVerificationStatus(previous.otpVerified), this.getVerificationStatus(updated.otpVerified))
     ];
   }
 
