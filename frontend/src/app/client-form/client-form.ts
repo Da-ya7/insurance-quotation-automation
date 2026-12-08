@@ -171,6 +171,120 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
+  // DATE RESTRICTIONS
+  // ------------------------------------------------------------
+
+  /**
+   * Returns today's date in local YYYY-MM-DD format.
+   * Uses local date components to avoid UTC/timezone differences.
+   */
+  private localDateString(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+  }
+
+  /**
+   * Today's date.
+   * Date of Birth must not be later than this date.
+   *
+   * Bind in HTML:
+   * [max]="maxDateOfBirth()"
+   */
+  maxDateOfBirth(): string {
+    return this.localDateString(new Date());
+  }
+
+  /**
+   * Tomorrow's date.
+   * Travel Start Date must be tomorrow or a future date.
+   *
+   * Bind in HTML:
+   * [min]="minTravelStartDate()"
+   */
+  minTravelStartDate(): string {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    return this.localDateString(tomorrow);
+  }
+
+  /**
+   * Validates Date of Birth and Travel Start Date.
+   * Also protects submission if someone manually enters a date.
+   */
+  private validateDateRestrictions(): boolean {
+    const dateOfBirth = String(
+      this.a.dateOfBirth ?? ''
+    ).trim();
+
+    if (dateOfBirth) {
+      if (!this.isValidDateValue(dateOfBirth)) {
+        this.error.set('Please enter a valid Date of Birth.');
+        return false;
+      }
+
+      if (dateOfBirth > this.maxDateOfBirth()) {
+        this.error.set(
+          'Date of Birth cannot be a future date. Please select today or an earlier date.'
+        );
+        return false;
+      }
+    }
+
+    if (this.type()?.toUpperCase() === 'TRAVEL') {
+      const travelStartDate = String(
+        this.values['travelStartDate'] ?? ''
+      ).trim();
+
+      if (travelStartDate) {
+        if (!this.isValidDateValue(travelStartDate)) {
+          this.error.set('Please enter a valid Travel Start Date.');
+          return false;
+        }
+
+        if (travelStartDate < this.minTravelStartDate()) {
+          this.error.set(
+            'Travel Start Date must be at least tomorrow. Today and past dates are not allowed.'
+          );
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Checks whether a date is a real YYYY-MM-DD calendar date.
+   */
+  private isValidDateValue(value: string): boolean {
+    const match = value.match(
+      /^(\d{4})-(\d{2})-(\d{2})$/
+    );
+
+    if (!match) {
+      return false;
+    }
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+
+    const date = new Date(
+      Date.UTC(year, month - 1, day)
+    );
+
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    );
+  }
+
+  // ------------------------------------------------------------
   // FIELD NAME NORMALIZATION
   // ------------------------------------------------------------
 
@@ -414,16 +528,6 @@ export class ClientForm {
       .slice(0, 12);
   }
 
-  /**
-   * Passport format:
-   * One alphabet followed by a maximum of seven digits.
-   *
-   * Examples:
-   * A1234567 -> A1234567
-   * HJKDWHKH -> H
-   * Gkjwjkhj -> G
-   * 12345678 -> empty
-   */
   private sanitizePassport(value: string): string {
     const input = String(value ?? '').toUpperCase();
 
@@ -431,20 +535,120 @@ export class ClientForm {
       return '';
     }
 
-    // The first character must be an alphabet.
     const firstCharacter = input.charAt(0);
 
     if (!/^[A-Z]$/.test(firstCharacter)) {
       return '';
     }
 
-    // Remove every non-digit after the first alphabet.
     const digits = input
       .slice(1)
-      .replace(/[^0-9]/g, '')
+      .replace(/\D/g, '')
       .slice(0, 7);
 
     return firstCharacter + digits;
+  }
+
+  onIdentityNumberKeydown(event: KeyboardEvent): void {
+    const allowedKeys = [
+      'Backspace',
+      'Delete',
+      'Tab',
+      'Enter',
+      'Escape',
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End'
+    ];
+
+    if (allowedKeys.includes(event.key)) {
+      return;
+    }
+
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+
+    if (event.key.length !== 1) {
+      return;
+    }
+
+    const input = event.target as HTMLInputElement;
+
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+
+    const updatedValue =
+      input.value.slice(0, start) +
+      event.key +
+      input.value.slice(end);
+
+    const identityKind = this.selectedIdentityTypeKind();
+
+    if (identityKind === 'AADHAAR') {
+      if (!/^\d{0,12}$/.test(updatedValue)) {
+        event.preventDefault();
+      }
+
+      return;
+    }
+
+    if (identityKind === 'PASSPORT') {
+      if (!/^[A-Za-z]\d{0,7}$/.test(updatedValue)) {
+        event.preventDefault();
+      }
+
+      return;
+    }
+
+    if (!/^[A-Za-z0-9]*$/.test(updatedValue)) {
+      event.preventDefault();
+    }
+  }
+
+  onPassportKeydown(event: KeyboardEvent): void {
+    const allowedKeys = [
+      'Backspace',
+      'Delete',
+      'Tab',
+      'Enter',
+      'Escape',
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End'
+    ];
+
+    if (allowedKeys.includes(event.key)) {
+      return;
+    }
+
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+
+    if (event.key.length !== 1) {
+      return;
+    }
+
+    const input = event.target as HTMLInputElement;
+
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+
+    const updatedValue =
+      input.value.slice(0, start) +
+      event.key +
+      input.value.slice(end);
+
+    if (!/^[A-Za-z]\d{0,7}$/.test(updatedValue)) {
+      event.preventDefault();
+    }
   }
 
   private sanitizeInput(
@@ -468,7 +672,7 @@ export class ClientForm {
           .replace(/[^a-z0-9@._+-]/g, '');
 
       case 'phone':
-        return value.replace(/[^0-9]/g, '');
+        return value.replace(/\D/g, '').slice(0, 10);
 
       case 'identityNumber': {
         const identityKind = this.selectedIdentityTypeKind();
@@ -506,7 +710,6 @@ export class ClientForm {
     const sanitized =
       this.sanitizeInput(fieldName, input.value) ?? '';
 
-    // Immediately replace the visible input value.
     input.value = sanitized;
 
     if (canonical === 'passportNumber') {
@@ -532,8 +735,6 @@ export class ClientForm {
     this.a.identityNumber = sanitized;
   }
 
-  // Prevent numbers and special characters from being typed
-  // in alphabet-only fields.
   onAlphabetKeydown(event: KeyboardEvent): void {
     const allowedKeys = [
       'Backspace',
@@ -628,40 +829,38 @@ export class ClientForm {
     return String(country.callingCode ?? '').trim();
   }
 
+  isPhoneNumberValid(): boolean {
+    return /^\d{10}$/.test(String(this.a.phone ?? ''));
+  }
+
+  onPhoneNumberInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+
+    const sanitized = input.value
+      .replace(/\D/g, '')
+      .slice(0, 10);
+
+    input.value = sanitized;
+    this.a.phone = sanitized;
+
+    this.onNewPhoneChange();
+  }
+
   getInternationalPhone(): string {
     const enteredPhone = String(this.a.phone ?? '').trim();
 
-    if (!enteredPhone) {
+    if (!enteredPhone || !/^\d{10}$/.test(enteredPhone)) {
       return '';
     }
 
-    if (enteredPhone.startsWith('+')) {
-      const digits = enteredPhone.replace(/\D/g, '');
-      return digits ? `+${digits}` : '';
-    }
-
-    const localDigits = enteredPhone.replace(/\D/g, '');
     const callingCodeDigits =
       this.phoneCallingCode.replace(/\D/g, '');
 
-    if (!localDigits || !callingCodeDigits) {
+    if (!callingCodeDigits) {
       return '';
     }
 
-    if (
-      localDigits.startsWith(callingCodeDigits) &&
-      localDigits.length > 10
-    ) {
-      return `+${localDigits}`;
-    }
-
-    const nationalNumber = localDigits.replace(/^0+/, '');
-
-    if (!nationalNumber) {
-      return '';
-    }
-
-    return `+${callingCodeDigits}${nationalNumber}`;
+    return `+${callingCodeDigits}${enteredPhone}`;
   }
 
   onPhoneCallingCodeChange() {
@@ -1390,7 +1589,7 @@ export class ClientForm {
           this.busy.set(false);
         },
         error: e => {
-          this.otpMsg.set(errorMessage(e));
+          this.otpMsg.set(this.displayErrorMessage(e));
           this.busy.set(false);
         }
       });
@@ -1398,15 +1597,18 @@ export class ClientForm {
       return;
     }
 
-    const phone = this.getInternationalPhone();
-    const phoneDigits = phone.replace(/\D/g, '');
+    if (!this.isPhoneNumberValid()) {
+      this.otpMsg.set(
+        'Please enter a valid 10-digit mobile number.'
+      );
+      this.busy.set(false);
+      return;
+    }
 
-    if (
-      !phone ||
-      phoneDigits.length < 7 ||
-      phoneDigits.length > 15
-    ) {
-      this.otpMsg.set('Please enter a valid mobile number.');
+    const phone = this.getInternationalPhone();
+
+    if (!phone) {
+      this.otpMsg.set('Please select a valid country calling code.');
       this.busy.set(false);
       return;
     }
@@ -1425,7 +1627,7 @@ export class ClientForm {
         this.busy.set(false);
       },
       error: e => {
-        this.otpMsg.set(errorMessage(e));
+        this.otpMsg.set(this.displayErrorMessage(e));
         this.busy.set(false);
       }
     });
@@ -1461,7 +1663,7 @@ export class ClientForm {
           }
         },
         error: e => {
-          this.otpMsg.set(errorMessage(e));
+          this.otpMsg.set(this.displayErrorMessage(e));
           this.busy.set(false);
         }
       });
@@ -1541,7 +1743,7 @@ export class ClientForm {
         );
       },
       error: e => {
-        this.otpMsg.set(errorMessage(e));
+        this.otpMsg.set(this.displayErrorMessage(e));
         this.busy.set(false);
       }
     });
@@ -1598,7 +1800,7 @@ export class ClientForm {
       error: e => {
         this.busy.set(false);
         this.unlocked.set(false);
-        this.otpMsg.set(errorMessage(e));
+        this.otpMsg.set(this.displayErrorMessage(e));
       }
     });
   }
@@ -1845,7 +2047,9 @@ export class ClientForm {
       const fieldName = field.fieldName;
       let value = this.getConfiguredFieldValue(fieldName);
 
-      if (this.canonicalFieldName(fieldName) === 'phone') {
+      const canonical = this.canonicalFieldName(fieldName);
+
+      if (canonical === 'phone') {
         value = this.getInternationalPhone();
       }
 
@@ -1862,9 +2066,15 @@ export class ClientForm {
         continue;
       }
 
-      const canonical = this.canonicalFieldName(fieldName);
+      if (canonical === 'phone') {
+        if (!this.isPhoneNumberValid()) {
+          this.error.set(
+            'Mobile number must contain exactly 10 digits.'
+          );
+          return false;
+        }
+      }
 
-      // Validate travel passport format when a value is entered.
       if (
         canonical === 'passportNumber' &&
         !/^[A-Z]\d{7}$/.test(enteredValue)
@@ -1886,7 +2096,7 @@ export class ClientForm {
       }
 
       if (
-        canonical === 'phone' ||
+        canonical !== 'phone' &&
         dataType.includes('PHONE')
       ) {
         const digits = enteredValue.replace(/\D/g, '');
@@ -1906,29 +2116,7 @@ export class ClientForm {
       }
 
       if (dataType.includes('DATE')) {
-        const dateParts = enteredValue.match(
-          /^(\d{4})-(\d{2})-(\d{2})$/
-        );
-
-        if (dateParts) {
-          const year = Number(dateParts[1]);
-          const month = Number(dateParts[2]);
-          const day = Number(dateParts[3]);
-          const date = new Date(
-            Date.UTC(year, month - 1, day)
-          );
-
-          if (
-            date.getUTCFullYear() !== year ||
-            date.getUTCMonth() !== month - 1 ||
-            date.getUTCDate() !== day
-          ) {
-            this.error.set(
-              `Please enter a valid date for ${field.displayLabel}.`
-            );
-            return false;
-          }
-        } else {
+        if (!this.isValidDateValue(enteredValue)) {
           this.error.set(
             `Please enter a valid date for ${field.displayLabel}.`
           );
@@ -1996,6 +2184,14 @@ export class ClientForm {
     this.busy.set(true);
     this.error.set('');
 
+    if (!this.token && !this.isPhoneNumberValid()) {
+      this.error.set(
+        'Mobile number must contain exactly 10 digits.'
+      );
+      this.busy.set(false);
+      return;
+    }
+
     const submittedPhone = this.token
       ? this.a.phone
       : this.getInternationalPhone();
@@ -2006,7 +2202,12 @@ export class ClientForm {
       return;
     }
 
-    // Validate Aadhaar and Passport numbers for every insurance type.
+    // Validate Date of Birth and Travel Start Date before submission.
+    if (!this.validateDateRestrictions()) {
+      this.busy.set(false);
+      return;
+    }
+
     if (!this.validateDocumentNumbers()) {
       this.busy.set(false);
       return;
@@ -2092,7 +2293,7 @@ export class ClientForm {
           this.busy.set(false);
         },
         error: e => {
-          this.error.set(errorMessage(e));
+          this.error.set(this.displayErrorMessage(e));
           this.busy.set(false);
         }
       });
@@ -2128,18 +2329,86 @@ export class ClientForm {
         this.busy.set(false);
       },
       error: e => {
-        this.error.set(errorMessage(e));
+        this.error.set(this.displayErrorMessage(e));
         this.busy.set(false);
       }
     });
   }
 
   // ------------------------------------------------------------
+  // CLEAN QUOTATION RESULT MESSAGE
+  // ------------------------------------------------------------
+
+  private normalizeSubmissionResponse(
+    response: SubmissionResult
+  ): SubmissionResult {
+
+    if (response.status !== 'QUOTATION_SENT') {
+      return {
+        ...response,
+        message:
+          'Your quotation was created, but the email could not be sent. Our team will send it to you.'
+      };
+    }
+
+    return response;
+  }
+
+  // ------------------------------------------------------------
   // ERROR HANDLING
   // ------------------------------------------------------------
 
+  private displayErrorMessage(
+    error: unknown,
+    fallback?: string
+  ): string {
+    const rawMessage = errorMessage(error, fallback);
+    let message = String(rawMessage ?? '').trim();
+
+    message = message.replace(
+      /&#x([0-9a-f]+);/gi,
+      (_match, hex: string) => {
+        const codePoint = Number.parseInt(hex, 16);
+        return Number.isFinite(codePoint)
+          ? String.fromCodePoint(codePoint)
+          : '';
+      }
+    );
+
+    message = message.replace(
+      /&#(\d+);/g,
+      (_match, decimal: string) => {
+        const codePoint = Number.parseInt(decimal, 10);
+        return Number.isFinite(codePoint)
+          ? String.fromCodePoint(codePoint)
+          : '';
+      }
+    );
+
+    message = message
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'");
+
+    message = message
+      .replace(/\*\*!?\*\*/g, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/\*{1,2}/g, '');
+
+    message = message
+      .replace(/\s+/g, ' ')
+      .replace(/^\s*[!]+\s*(?=[A-Za-z])/g, '')
+      .trim();
+
+    return message || fallback || 'Something went wrong. Please try again.';
+  }
+
   private fail(e: unknown, fallback?: string) {
-    this.error.set(errorMessage(e, fallback));
+    this.error.set(this.displayErrorMessage(e, fallback));
     this.loading.set(false);
   }
 }

@@ -4,7 +4,7 @@
   <section class="cf-hero">
     <div class="cf-hero-decoration">
       <img
-        src="assets/iqas-wenxt-logo.webp.png"
+        src="assets/wenxt-logo-white-bg.png"
         alt="WENXT Logo"
         class="cf-hero-logo"
       />
@@ -75,11 +75,13 @@
                 <p>Details of your submitted application</p>
               </div>
             </div>
+
             <div class="cf-completion-details">
               <div class="cf-completion-detail">
                 <span>Applicant Name</span>
                 <strong>{{ a.name }}</strong>
               </div>
+
               <div class="cf-completion-detail">
                 <span>Insurance Type</span>
                 <strong>
@@ -88,12 +90,14 @@
                     : (form()?.label || type()) }}
                 </strong>
               </div>
+
               @if (type() === 'TRAVEL') {
                 <div class="cf-completion-detail">
                   <span>Number of Travellers</span>
                   <strong>{{ values['travellers'] }}</strong>
                 </div>
               }
+
               <div class="cf-completion-detail">
                 <span>Quotation Number</span>
                 <strong>{{ r.quotationNumber || 'Processing' }}</strong>
@@ -124,15 +128,22 @@
       } @else {
         <div class="cf-card cf-result">
           <div class="cf-result-icon">i</div>
+
           <span class="cf-eyebrow">APPLICATION UPDATE</span>
+
           <h2>Almost there</h2>
-          <p>{{ r.message }}</p>
+
+          <p>
+            Your quotation was created, but the email could not be sent.
+            Our team will send it to you.
+          </p>
 
           <div class="cf-result-details">
             <div>
               <small>Applicant</small>
               <strong>{{ a.name }}</strong>
             </div>
+
             <div>
               <small>Insurance type</small>
               <strong>
@@ -141,6 +152,7 @@
                   : (form()?.label || type()) }}
               </strong>
             </div>
+
             @if (type() === 'TRAVEL') {
               <div>
                 <small>Travellers</small>
@@ -292,11 +304,16 @@
 
               <input
                 class="cf-input cf-phone-number"
-                type="tel"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]{10}"
+                maxlength="10"
+                minlength="10"
                 [(ngModel)]="a.phone"
                 (ngModelChange)="onNewPhoneChange()"
+                (input)="onPhoneNumberInput($event)"
                 name="otpPhone"
-                placeholder="Enter your mobile number"
+                placeholder="Enter your 10-digit mobile number"
                 autocomplete="off"
                 [disabled]="busy() || otpSent()"
                 required />
@@ -542,6 +559,7 @@
                 <small class="cf-field-note">✓ Mobile number verified</small>
               </label>
 
+              <!-- DATE OF BIRTH: TODAY OR EARLIER -->
               <label>
                 Date of birth
                 <input
@@ -549,7 +567,8 @@
                   type="date"
                   [(ngModel)]="a.dateOfBirth"
                   name="travelDob"
-                  autocomplete="off" />
+                  autocomplete="off"
+                  [max]="maxDateOfBirth()" />
               </label>
 
               <label>
@@ -762,11 +781,15 @@
                   @else if (isIdentityNumberField(f.fieldName)) {
                     <input
                       class="cf-input"
-                      type="password"
+                      [type]="identityTypeInputValue().toLowerCase().includes('aadhaar') ? 'password' : 'text'"
+                      inputmode="numeric"
+                      maxlength="12"
                       [ngModel]="a.identityNumber"
                       (ngModelChange)="setConfiguredFieldValue(f.fieldName, $event)"
+                      (keydown)="onIdentityNumberKeydown($event)"
+                      (input)="onIdentityNumberInput($event)"
                       [name]="f.fieldName"
-                      autocomplete="new-password"
+                      autocomplete="off"
                       [required]="f.isMandatory"
                       [placeholder]="idExample()
                         ? 'e.g. ' + idExample()
@@ -892,10 +915,14 @@
                       type="text"
                       inputmode="text"
                       maxlength="8"
-                      autocapitalize="characters"
+                      minlength="8"
+                      pattern="[A-Z][0-9]{7}"
+                      autocapitalize="off"
                       spellcheck="false"
                       [ngModel]="getConfiguredFieldValue(f.fieldName)"
                       (ngModelChange)="setConfiguredFieldValue(f.fieldName, $event)"
+                      (keydown)="onPassportKeydown($event)"
+                      (input)="onConfiguredFieldInput($event, f.fieldName)"
                       [name]="f.fieldName"
                       autocomplete="off"
                       [required]="f.isMandatory"
@@ -911,7 +938,13 @@
                       [name]="f.fieldName"
                       autocomplete="off"
                       [required]="f.isMandatory"
-                      [min]="f.fieldName === 'travelEndDate' ? minTravelEndDate() : (f.fieldName === 'travellers' ? 1 : null)"
+                      [min]="f.fieldName === 'travelStartDate'
+                        ? minTravelStartDate()
+                        : f.fieldName === 'travelEndDate'
+                          ? minTravelEndDate()
+                          : f.fieldName === 'travellers'
+                            ? 1
+                            : null"
                       [max]="f.fieldName === 'travellers' ? 20 : null"
                       [step]="f.fieldName === 'travellers' ? 1 : null"
                       [placeholder]="f.helpText || ''" />
@@ -1009,6 +1042,7 @@
                 <small class="cf-field-note">✓ Mobile number verified</small>
               </label>
 
+              <!-- DATE OF BIRTH: TODAY OR EARLIER -->
               <label>
                 Date of birth
                 <input
@@ -1016,7 +1050,8 @@
                   type="date"
                   [(ngModel)]="a.dateOfBirth"
                   name="dob"
-                  autocomplete="off" />
+                  autocomplete="off"
+                  [max]="maxDateOfBirth()" />
               </label>
 
               <label>
@@ -1218,9 +1253,13 @@
                 ID number
                 <input
                   class="cf-input"
-                  type="text"
+                  [type]="identityTypeInputValue().toLowerCase().includes('aadhaar') ? 'password' : 'text'"
+                  inputmode="numeric"
+                  maxlength="12"
                   [ngModel]="a.identityNumber"
                   (ngModelChange)="onIdentityNumberChange($event)"
+                  (keydown)="onIdentityNumberKeydown($event)"
+                  (input)="onIdentityNumberInput($event)"
                   name="identityDocumentNumber"
                   autocomplete="off"
                   [placeholder]="idExample()
