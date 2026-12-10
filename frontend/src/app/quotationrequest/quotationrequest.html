@@ -1,4 +1,4 @@
-﻿
+
 <div class="quotation-request-page">
 
   <!-- TOP HEADER -->
@@ -72,6 +72,7 @@
       </div>
     </div>
 
+    <!-- FINAL VIEWER APPROVAL -->
     <div class="summary-card clickable"
       [class.active]="approvalFilter === 'APPROVED' && !responseFilter"
       (click)="filterApproval('APPROVED')">
@@ -79,10 +80,11 @@
       <div class="card-info">
         <span>User Accepted</span>
         <strong>{{ userAcceptedCount }}</strong>
-        <small>Approved by Admin or Approver</small>
+        <small>Finally approved by Viewer</small>
       </div>
     </div>
 
+    <!-- FINAL VIEWER REJECTION -->
     <div class="summary-card clickable"
       [class.active]="approvalFilter === 'REJECTED' && !responseFilter"
       (click)="filterApproval('REJECTED')">
@@ -90,7 +92,7 @@
       <div class="card-info">
         <span>User Rejected</span>
         <strong>{{ userRejectedCount }}</strong>
-        <small>Rejected by Admin or Approver</small>
+        <small>Finally rejected by Viewer</small>
       </div>
     </div>
 
@@ -220,7 +222,7 @@
                 </small>
               </td>
 
-              <!-- CLIENT DETAILS AND AVATAR -->
+              <!-- CLIENT DETAILS AND APPROVAL WORKFLOW -->
               <td>
                 <div class="client-details">
 
@@ -235,7 +237,7 @@
 
                     <strong>
                       {{ request.clientCode }}
-                      ·
+                      &#183;
                       {{ request.clientName || 'Name not provided' }}
                     </strong>
 
@@ -257,46 +259,101 @@
                     </span>
                   </div>
 
-                  <!-- USER ACCEPTED -->
+                  <!-- WAITING FOR VIEWER -->
+                  <!-- WAITING FOR VIEWER -->
+<!--
+  Show this label when:
+  1. The client has accepted the quotation.
+  2. A Viewer is assigned to the request.
+  3. The request has not yet entered the approval workflow.
+  No Submit for Admin Review button belongs on this page.
+-->
+<div
+  *ngIf="
+    getResponseStatus(request) === 'ACCEPTED'
+    && hasAssignedViewer(request)
+    && !getApprovalForRequest(request.id)
+    && !request.approvalStatus
+  ">
+
+  <span class="approval-status pending">
+    &#9687; WAITING FOR VIEWER
+  </span>
+
+</div>
+
+                  <!-- APPROVAL WORKFLOW STATUS -->
+                  <ng-container
+                    *ngIf="getApprovalForRequest(request.id) as approval">
+
+                    <!-- WAITING FOR ADMIN REVIEW -->
+                    <div class="approval-actions"
+                      *ngIf="
+                        approval.approvalStatus === 'PENDING'
+                        && !approval.adminRecommendation
+                      ">
+
+                      <span class="approval-status pending">
+                        &#9687; WAITING FOR ADMIN REVIEW
+                      </span>
+
+                    </div>
+
+                    <!-- ADMIN RECOMMENDATION -->
+                    <div class="approval-actions"
+                      *ngIf="approval.adminRecommendation">
+
+                      <span class="approval-status"
+                        [ngClass]="
+                          approval.adminRecommendation === 'APPROVED'
+                            ? 'approved'
+                            : 'rejected'
+                        ">
+
+                        ADMIN RECOMMENDATION:
+                        {{ getAdminRecommendationLabel(approval) }}
+
+                      </span>
+
+                      <small class="sub"
+                        *ngIf="approval.adminRecommendedAt">
+                        Recommended:
+                        {{ approval.adminRecommendedAt | date:'medium' }}
+                      </small>
+
+                      <!-- WAITING FOR FINAL VIEWER DECISION -->
+                      <span class="approval-status pending"
+                        *ngIf="
+                          !request.approvalStatus
+                          && approval.approvalStatus === 'PENDING'
+                        ">
+
+                        &#9687; WAITING FOR VIEWER FINAL DECISION
+
+                      </span>
+
+                    </div>
+
+                  </ng-container>
+
+                  <!-- FINAL USER ACCEPTED -->
                   <div *ngIf="request.approvalStatus === 'APPROVED'">
                     <span class="approval-status approved">
                       &#10003; USER ACCEPTED
                     </span>
                   </div>
 
-                  <!-- USER REJECTED -->
+                  <!-- FINAL USER REJECTED -->
                   <div *ngIf="request.approvalStatus === 'REJECTED'">
                     <span class="approval-status rejected">
                       &#10005; USER REJECTED
                     </span>
                   </div>
 
-                  <!-- VIEWER SUBMISSION -->
+                  <!-- ADMIN WAITING STATUS -->
                   <div class="approval-actions"
                     *ngIf="
-                      isViewer
-                      && !request.approvalStatus
-                      && getResponseStatus(request) === 'ACCEPTED'
-                    ">
-
-                    <button type="button"
-                      class="viewer-approve-btn"
-                      [disabled]="approvalActionRequestId === request.id"
-                      (click)="requestApproval(request.id)">
-
-                      {{
-                        approvalActionRequestId === request.id
-                          ? 'Submitting...'
-                          : 'Approve'
-                      }}
-
-                    </button>
-                  </div>
-
-                  <!-- ADMIN / APPROVER WAITING STATUS -->
-                  <div class="approval-actions"
-                    *ngIf="
-                      isApprover
+                      isAdmin
                       && !canDecideRequest(request)
                       && getResponseStatus(request) !== 'ACCEPTED'
                     ">
@@ -318,7 +375,7 @@
 
                   </div>
 
-                  <!-- ADMIN / APPROVER ACTIONS -->
+                  <!-- ADMIN RECOMMENDATION ACTIONS -->
                   <div class="approval-actions"
                     *ngIf="canDecideRequest(request)">
 
@@ -330,7 +387,7 @@
                       {{
                         approvalActionRequestId === request.id
                           ? 'Processing...'
-                          : 'Approve'
+                          : 'Recommend Approve'
                       }}
 
                     </button>
@@ -339,7 +396,9 @@
                       class="approval-reject-btn"
                       [disabled]="approvalActionRequestId === request.id"
                       (click)="decideRequest(request.id, 'REJECTED')">
-                      Reject
+
+                      Recommend Reject
+
                     </button>
 
                   </div>
@@ -749,7 +808,7 @@
 
                       <div class="tracking-step-content">
 
-                        <span class="tracking-day">0–5 MIN</span>
+                        <span class="tracking-day">0-5 MIN</span>
 
                         <h5>Waiting for response</h5>
 
@@ -882,7 +941,7 @@
 
                       <div class="tracking-step-content">
 
-                        <span class="tracking-day">5–10 MIN</span>
+                        <span class="tracking-day">5-10 MIN</span>
 
                         <h5>Final waiting period</h5>
 
@@ -988,7 +1047,7 @@
 
   </div>
 
-  <!-- CENTRED APPROVAL CONFIRMATION POPUP -->
+  <!-- ADMIN RECOMMENDATION CONFIRMATION POPUP -->
   <div class="approval-modal-overlay"
     *ngIf="showApprovalConfirm"
     (click)="cancelApprovalDecision()">
@@ -1002,31 +1061,19 @@
       <div class="approval-modal-icon"
         [class.reject-modal-icon]="pendingDecision === 'REJECTED'">
 
-        {{
-          pendingViewerSubmission
-            ? '✓'
-            : pendingDecision === 'APPROVED' ? '✓' : '!'
-        }}
+        {{ pendingDecision === 'APPROVED' ? '&#10003;' : '!' }}
+
       </div>
 
       <h3 id="approval-modal-title">
-        <ng-container *ngIf="pendingViewerSubmission">
-          Confirm Submission
-        </ng-container>
-
-        <ng-container *ngIf="!pendingViewerSubmission">
-          Confirm {{ pendingDecision === 'APPROVED' ? 'Approval' : 'Rejection' }}
-        </ng-container>
+        Confirm Admin Recommendation
       </h3>
 
-      <p *ngIf="pendingViewerSubmission">
-        Submit this quotation request for Approver review?
-      </p>
-
-      <p *ngIf="!pendingViewerSubmission">
-        Are you sure you want to
-        {{ pendingDecision === 'APPROVED' ? 'approve' : 'reject' }}
-        Request #{{ pendingApprovalRequestId }}?
+      <p>
+        You are recommending
+        {{ pendingDecision === 'APPROVED' ? 'approval' : 'rejection' }}
+        for Request #{{ pendingApprovalRequestId }}.
+        The assigned Viewer will make the final decision.
       </p>
 
       <div class="approval-modal-actions">
@@ -1039,14 +1086,12 @@
 
         <button type="button"
           class="approval-confirm-btn"
-          [class.reject-confirm-btn]="!pendingViewerSubmission && pendingDecision === 'REJECTED'"
+          [class.reject-confirm-btn]="pendingDecision === 'REJECTED'"
           (click)="confirmApprovalDecision()">
 
-          {{
-            pendingViewerSubmission
-              ? 'Submit'
-              : pendingDecision === 'APPROVED' ? 'Approve' : 'Reject'
-          }}
+          {{ pendingDecision === 'APPROVED'
+              ? 'Send Approval Recommendation'
+              : 'Send Rejection Recommendation' }}
 
         </button>
 

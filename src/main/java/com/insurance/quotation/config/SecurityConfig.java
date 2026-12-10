@@ -90,108 +90,116 @@ public class SecurityConfig {
                                 "/api/clients/search-by-mobile"
                         ).permitAll()
 
-                        // User Management: ADMIN only
+                        // USER MANAGEMENT
+                        .requestMatchers(
+                                "/api/admin/users",
+                                "/api/admin/users/"
+                        ).hasAnyRole("ADMIN", "VIEWER")
+
                         .requestMatchers(
                                 "/api/admin/users/**"
-                        ).hasRole("ADMIN")
+                        ).hasAnyRole("ADMIN", "VIEWER")
 
-                        // Master Data: ADMIN can access all operations
+                        // MASTER DATA - ADMIN ONLY
                         .requestMatchers(
                                 "/api/master/**"
                         ).hasRole("ADMIN")
 
-                        // Submit approval requests
+                        // APPROVAL WORKFLOW
+
+                        // Viewer: eligible requests
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/request-approvals/eligible-requests"
+                        ).hasRole("VIEWER")
+
+                        // Viewer: submit request to Admin
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/request-approvals/requests/*/submit"
-                        ).hasAnyRole("VIEWER", "APPROVER", "ADMIN")
+                        ).hasAnyRole("VIEWER", "ADMIN")
 
-                        // Direct approval decisions
+                        // Viewer: final approvals
                         .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/request-approvals/requests/*/decision"
-                        ).hasAnyRole("ADMIN", "APPROVER")
+                                HttpMethod.GET,
+                                "/api/request-approvals/my-approvals"
+                        ).hasRole("VIEWER")
 
-                        // View pending approval notifications
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/request-approvals/*/final-decision"
+                        ).hasRole("VIEWER")
+
+                        // Admin: pending approvals
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/request-approvals/pending"
-                        ).hasAnyRole("ADMIN", "APPROVER")
+                        ).hasRole("ADMIN")
 
-                        // Decide approval notifications
+                        // Admin: recommendation
                         .requestMatchers(
                                 HttpMethod.PUT,
                                 "/api/request-approvals/*/decision"
-                        ).hasAnyRole("ADMIN", "APPROVER")
+                        ).hasRole("ADMIN")
 
-                        // Deny other approval endpoints
+                        // Admin: direct final approval or rejection
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/request-approvals/*/direct-decision"
+                        ).hasRole("ADMIN")
+
+                        // Deny all other approval endpoints
                         .requestMatchers(
                                 "/api/request-approvals/**"
                         ).denyAll()
 
-                        // Dashboard: all four roles can view
+                        // DASHBOARD
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/dashboard/**"
-                        ).hasAnyRole(
-                                "ADMIN", "APPROVER", "VIEWER", "OPERATIONS"
-                        )
+                        ).hasAnyRole("ADMIN", "VIEWER")
 
-                        // Requests: all four roles can view
+                        // REQUESTS
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/requests/**"
-                        ).hasAnyRole(
-                                "ADMIN", "APPROVER", "VIEWER", "OPERATIONS"
-                        )
+                        ).hasAnyRole("ADMIN", "VIEWER")
 
-                        // Clients: all four roles can view
+                        // CLIENTS
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/clients/**"
-                        ).hasAnyRole(
-                                "ADMIN", "APPROVER", "VIEWER", "OPERATIONS"
-                        )
+                        ).hasAnyRole("ADMIN", "VIEWER")
 
-                        // Quotations: all four roles can view
+                        // QUOTATIONS
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/quotations/**"
-                        ).hasAnyRole(
-                                "ADMIN", "APPROVER", "VIEWER", "OPERATIONS"
-                        )
+                        ).hasAnyRole("ADMIN", "VIEWER")
 
-                        // Incoming Emails: Admin, Approver, Operations
+                        // INCOMING EMAILS - ADMIN ONLY
                         .requestMatchers(
-                                HttpMethod.GET,
                                 "/api/emails/**"
-                        ).hasAnyRole(
-                                "ADMIN", "APPROVER", "OPERATIONS"
-                        )
+                        ).hasRole("ADMIN")
 
-                        // Missing Information: Admin, Approver, Operations
+                        // MISSING INFORMATION - ADMIN ONLY
                         .requestMatchers(
-                                HttpMethod.GET,
                                 "/api/missing-information/**"
-                        ).hasAnyRole(
-                                "ADMIN", "APPROVER", "OPERATIONS"
-                        )
+                        ).hasRole("ADMIN")
 
-                        // Reports: Admin, Approver, Operations
+                        // REPORTS - ADMIN ONLY
                         .requestMatchers(
-                                HttpMethod.GET,
                                 "/api/reports/**"
-                        ).hasAnyRole(
-                                "ADMIN", "APPROVER", "OPERATIONS"
-                        )
+                        ).hasRole("ADMIN")
 
-                        // Existing staff API permissions
+                        // ACTUATOR - ADMIN ONLY
+                        .requestMatchers(
+                                "/actuator/**"
+                        ).hasRole("ADMIN")
+
+                        // Remaining authenticated API endpoints
                         .requestMatchers("/api/**")
-                        .hasAnyRole("ADMIN", "OPERATIONS")
-
-                        // Actuator
-                        .requestMatchers("/actuator/**")
-                        .hasAnyRole("ADMIN", "OPERATIONS")
+                        .hasAnyRole("ADMIN", "VIEWER")
 
                         .anyRequest().permitAll()
                 )

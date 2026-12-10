@@ -1,3 +1,4 @@
+
 package com.insurance.quotation.controller;
 
 import java.util.HashMap;
@@ -5,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +30,7 @@ import com.insurance.quotation.repository.QuotationRequestRepository;
 import com.insurance.quotation.repository.QuotationRequestTravellerRepository;
 import com.insurance.quotation.repository.RequestApprovalRepository;
 import com.insurance.quotation.repository.RequestFieldValueRepository;
+import com.insurance.quotation.service.approval.RequestApprovalService;
 import com.insurance.quotation.service.master.MasterDataService;
 import com.insurance.quotation.service.stats.RequestStatusInfo;
 import com.insurance.quotation.service.stats.RequestStatusInfo.Group;
@@ -44,6 +47,7 @@ public class RequestController {
     private final IncomingEmailRepository emailRepository;
     private final RequestApprovalRepository approvalRepository;
     private final MasterDataService masterData;
+    private final RequestApprovalService approvalService;
 
     public RequestController(
             QuotationRequestRepository requestRepository,
@@ -53,7 +57,8 @@ public class RequestController {
             MissingFieldRepository missingFieldRepository,
             IncomingEmailRepository emailRepository,
             RequestApprovalRepository approvalRepository,
-            MasterDataService masterData) {
+            MasterDataService masterData,
+            RequestApprovalService approvalService) {
 
         this.missingFieldRepository = missingFieldRepository;
         this.emailRepository = emailRepository;
@@ -63,6 +68,7 @@ public class RequestController {
         this.travellerRepository = travellerRepository;
         this.fieldValueRepository = fieldValueRepository;
         this.quotationRepository = quotationRepository;
+        this.approvalService = approvalService;
     }
 
     // =========================================================
@@ -115,6 +121,35 @@ public class RequestController {
 
         return ResponseEntity.ok(
                 requests.stream().map(this::row).toList());
+    }
+
+    // =========================================================
+    // VIEWER: INITIAL APPROVAL REQUESTS
+    // =========================================================
+
+    @GetMapping("/viewer-approval")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> getViewerApprovalRequests(
+            Authentication authentication) {
+
+        try {
+
+            List<Map<String, Object>> results = approvalService
+                    .getEligibleRequestsForViewer(authentication.getName())
+                    .stream()
+                    .map(this::row)
+                    .toList();
+
+            return ResponseEntity.ok(results);
+
+        } catch (IllegalArgumentException e) {
+
+            return ResponseEntity.badRequest().body(e.getMessage());
+
+        } catch (SecurityException e) {
+
+            return ResponseEntity.status(403).body(e.getMessage());
+        }
     }
 
     // =========================================================

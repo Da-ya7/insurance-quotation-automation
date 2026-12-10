@@ -1,4 +1,3 @@
-
 import {
   ChangeDetectorRef,
   Component,
@@ -11,17 +10,34 @@ import {
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 import { finalize } from 'rxjs/operators';
 
 import {
   ApiService,
   ManagedUser,
   UserRole,
-  RequestApprovalDto
+  RequestApprovalDto,
+  ViewerUserManagementPermissions
 } from '../core/api.service';
 
 import { currentRole } from '../core/auth';
 import { errorMessage } from '../core/http-error';
+
+// ------------------------------------------------------------
+// VIEWER: ELIGIBLE REQUEST RESPONSE
+// ------------------------------------------------------------
+
+interface EligibleViewerRequest {
+  id: number;
+  clientName?: string;
+  clientEmail?: string;
+  policyType?: string;
+  purpose?: string;
+  status?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 @Component({
   selector: 'app-user-management',
@@ -33,6 +49,7 @@ import { errorMessage } from '../core/http-error';
 export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
   private api = inject(ApiService);
+  private http = inject(HttpClient);
   private cdr = inject(ChangeDetectorRef);
   private location = inject(Location);
   private router = inject(Router);
@@ -43,10 +60,18 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   private scrollTimer: ReturnType<typeof setTimeout> | null = null;
 
   private approvalNotificationClickHandler = () => {
+    if (!this.isAdmin) {
+      return;
+    }
+
     this.scrollToPendingApprovals = true;
     this.scrollRetryCount = 0;
     this.schedulePendingApprovalScroll();
   };
+
+  // ------------------------------------------------------------
+  // ADMIN DATA
+  // ------------------------------------------------------------
 
   users: ManagedUser[] = [];
   pendingApprovals: RequestApprovalDto[] = [];
@@ -54,6 +79,10 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   loading = false;
   loadingApprovals = false;
   saving = false;
+
+  // Main Admin permission
+  canCreateUsers = false;
+  permissionsLoading = false;
 
   updatingUserId: number | null = null;
   deletingUserId: number | null = null;
@@ -66,6 +95,24 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   approvalToDecide: RequestApprovalDto | null = null;
   approvalDecision: 'APPROVED' | 'REJECTED' | null = null;
 
+  // Separate confirmation state for Admin's immediate final decision.
+  directApprovalToDecide: RequestApprovalDto | null = null;
+  directApprovalDecision: 'APPROVED' | 'REJECTED' | null = null;
+
+  // ------------------------------------------------------------
+  // VIEWER: FIRST APPROVAL DATA
+  // ------------------------------------------------------------
+
+  eligibleRequests: EligibleViewerRequest[] = [];
+
+  loadingEligibleRequests = false;
+
+  submittingRequestId: number | null = null;
+
+  // ------------------------------------------------------------
+  // COMMON MESSAGES
+  // ------------------------------------------------------------
+
   error = '';
   success = '';
 
@@ -73,10 +120,9 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
     return this.pendingApprovals.length;
   }
 
+  // Only supported project roles
   readonly roles: UserRole[] = [
     'ADMIN',
-    'OPERATIONS',
-    'APPROVER',
     'VIEWER'
   ];
 
@@ -84,26 +130,51 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
     name: '',
     email: '',
     password: '',
-    role: 'OPERATIONS' as UserRole
+    role: 'VIEWER' as UserRole
   };
 
   // ------------------------------------------------------------
-  // ROLE CHECKS
+  // ROLE AND PERMISSION CHECKS
+  // ------------------------------------------------------------
 
+  // ADMIN and APPROVER can access Admin approval functions.
   get isAdmin(): boolean {
-    return currentRole().toUpperCase().replace('ROLE_', '') === 'ADMIN';
+    const role = (currentRole() || '')
+      .toUpperCase()
+      .replace('ROLE_', '')
+      .trim();
+
+    return role === 'ADMIN' || role === 'APPROVER';
   }
 
-  get isApprover(): boolean {
-    return currentRole().toUpperCase().replace('ROLE_', '') === 'APPROVER';
+  // Direct final decisions are restricted to the main ADMIN role.
+  get isMainAdmin(): boolean {
+    return (currentRole() || '')
+      .toUpperCase()
+      .replace('ROLE_', '')
+      .trim() === 'ADMIN';
   }
 
+  get isViewer(): boolean {
+    return (currentRole() || '')
+      .toUpperCase()
+      .replace('ROLE_', '')
+      .trim() === 'VIEWER';
+  }
+
+  // Only the Main Admin can manage staff accounts.
+  get canManageUsers(): boolean {
+    return this.isAdmin && this.canCreateUsers;
+  }
+
+  // Admin and Approver accounts can access assigned recommendations.
   get canManageApprovals(): boolean {
-    return this.isAdmin || this.isApprover;
+    return this.isAdmin;
   }
 
   // ------------------------------------------------------------
   // INITIAL LOAD
+  // ------------------------------------------------------------
 
   ngOnInit(): void {
 
@@ -117,7 +188,7 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
       this.scrollToPendingApprovals =
         params.get('section') === 'pending-approvals';
 
-      if (this.scrollToPendingApprovals) {
+      if (this.scrollToPendingApprovals && this.isAdmin) {
         this.scrollRetryCount = 0;
         this.schedulePendingApprovalScroll();
       }
@@ -125,20 +196,28 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
     });
 
     if (this.isAdmin) {
-      this.loadUsers();
-    }
 
-    if (this.canManageApprovals) {
+      // Check whether this account can manage staff accounts.
+      this.loadPermissions();
+
+      // ADMIN and APPROVER can access assigned recommendations.
       this.loadPendingApprovals();
-    }
 
-    if (!this.isAdmin && !this.isApprover) {
+    } else if (this.isViewer) {
+
+      // Viewer: load client-accepted requests assigned to this Viewer.
+      this.loadEligibleRequests();
+
+    } else {
+
       this.error = 'You do not have permission to access this page.';
+
     }
   }
 
   // ------------------------------------------------------------
   // CLEANUP
+  // ------------------------------------------------------------
 
   ngOnDestroy(): void {
 
@@ -155,16 +234,17 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
   // ------------------------------------------------------------
   // SCROLL AFTER VIEW INITIALIZATION
+  // ------------------------------------------------------------
 
   ngAfterViewInit(): void {
-    if (this.scrollToPendingApprovals) {
+    if (this.scrollToPendingApprovals && this.isAdmin) {
       this.schedulePendingApprovalScroll();
     }
   }
 
   private schedulePendingApprovalScroll(): void {
 
-    if (!this.scrollToPendingApprovals) {
+    if (!this.scrollToPendingApprovals || !this.isAdmin) {
       return;
     }
 
@@ -179,7 +259,7 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
   private scrollToApprovalSection(): void {
 
-    if (!this.scrollToPendingApprovals) {
+    if (!this.scrollToPendingApprovals || !this.isAdmin) {
       return;
     }
 
@@ -241,10 +321,60 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ------------------------------------------------------------
-  // ADMIN: LOAD USERS
+  // LOAD MAIN ADMIN PERMISSIONS
+  // ------------------------------------------------------------
+
+  private loadPermissions(): void {
+
+    if (!this.isAdmin) {
+      return;
+    }
+
+    this.permissionsLoading = true;
+
+    this.api.viewerUserManagementPermissions().subscribe({
+
+      next: (permissions: ViewerUserManagementPermissions) => {
+
+        this.canCreateUsers =
+          permissions?.canCreateUsers === true;
+
+        this.permissionsLoading = false;
+
+        // Only the account with this permission can manage staff.
+        if (this.canCreateUsers) {
+          this.loadUsers();
+        } else {
+          this.users = [];
+        }
+
+        this.cdr.markForCheck();
+      },
+
+      error: (err: unknown) => {
+
+        this.canCreateUsers = false;
+        this.users = [];
+        this.permissionsLoading = false;
+
+        this.error = errorMessage(
+          err,
+          'Could not load user-management permissions.'
+        );
+
+        this.cdr.markForCheck();
+      }
+
+    });
+  }
+
+  // ------------------------------------------------------------
+  // MAIN ADMIN: LOAD USERS
+  // ------------------------------------------------------------
 
   loadUsers(): void {
-    if (!this.isAdmin) {
+
+    if (!this.canManageUsers || this.loading) {
       return;
     }
 
@@ -266,10 +396,16 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ------------------------------------------------------------
-  // ADMIN: CREATE USER
+  // MAIN ADMIN: CREATE USER
+  // ------------------------------------------------------------
 
   createUser(): void {
-    if (!this.isAdmin) {
+
+    if (
+      !this.canManageUsers ||
+      this.permissionsLoading ||
+      this.saving
+    ) {
       return;
     }
 
@@ -305,7 +441,7 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
           name: '',
           email: '',
           password: '',
-          role: 'OPERATIONS'
+          role: 'VIEWER'
         };
 
         this.saving = false;
@@ -321,11 +457,12 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ------------------------------------------------------------
-  // ADMIN: UPDATE USER ROLE
+  // MAIN ADMIN: UPDATE USER ROLE
+  // ------------------------------------------------------------
 
   updateRole(user: ManagedUser): void {
 
-    if (!this.isAdmin || this.updatingUserId !== null) {
+    if (!this.canManageUsers || this.updatingUserId !== null) {
       return;
     }
 
@@ -351,7 +488,6 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
           this.success = `Role updated successfully for ${userName}.`;
 
-          // Get the latest saved users from the backend
           this.loadUsers();
 
           this.cdr.markForCheck();
@@ -364,7 +500,6 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
             'Could not update user role.'
           );
 
-          // Restore the actual values from the backend
           this.loadUsers();
 
           this.cdr.markForCheck();
@@ -374,11 +509,12 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ------------------------------------------------------------
-  // ADMIN: OPEN DELETE CONFIRMATION POPUP
+  // MAIN ADMIN: OPEN DELETE CONFIRMATION POPUP
+  // ------------------------------------------------------------
 
   openDeleteConfirmation(user: ManagedUser): void {
 
-    if (!this.isAdmin || this.deletingUserId !== null) {
+    if (!this.canManageUsers || this.deletingUserId !== null) {
       return;
     }
 
@@ -394,7 +530,8 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ------------------------------------------------------------
-  // ADMIN: CANCEL DELETE
+  // MAIN ADMIN: CANCEL DELETE
+  // ------------------------------------------------------------
 
   cancelDelete(): void {
 
@@ -407,12 +544,13 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ------------------------------------------------------------
-  // ADMIN: CONFIRM DELETE
+  // MAIN ADMIN: CONFIRM DELETE
+  // ------------------------------------------------------------
 
   confirmDelete(): void {
 
     if (
-      !this.isAdmin ||
+      !this.canManageUsers ||
       !this.userToDelete ||
       this.deletingUserId !== null
     ) {
@@ -456,17 +594,12 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
   // ------------------------------------------------------------
   // ROLE LABELS
+  // ------------------------------------------------------------
 
   roleLabel(role: UserRole): string {
     switch (role) {
       case 'ADMIN':
         return 'Administrator';
-
-      case 'OPERATIONS':
-        return 'Operations';
-
-      case 'APPROVER':
-        return 'Approver';
 
       case 'VIEWER':
         return 'Viewer';
@@ -477,15 +610,132 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ------------------------------------------------------------
-  // ADMIN AND APPROVER: LOAD APPROVAL NOTIFICATIONS
+  // VIEWER: LOAD ELIGIBLE REQUESTS
+  // ------------------------------------------------------------
+
+  loadEligibleRequests(): void {
+
+    if (!this.isViewer || this.loadingEligibleRequests) {
+      return;
+    }
+
+    this.loadingEligibleRequests = true;
+    this.error = '';
+
+    this.http
+      .get<EligibleViewerRequest[]>(
+        '/api/request-approvals/eligible-requests'
+      )
+      .pipe(
+        finalize(() => {
+          this.loadingEligibleRequests = false;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe({
+
+        next: requests => {
+
+          this.eligibleRequests = Array.isArray(requests)
+            ? requests
+            : [];
+
+          this.cdr.markForCheck();
+        },
+
+        error: err => {
+
+          this.error = errorMessage(
+            err,
+            'Could not load quotation requests waiting for your submission.'
+          );
+
+          this.cdr.markForCheck();
+        }
+
+      });
+  }
+
+  // ------------------------------------------------------------
+  // VIEWER: SUBMIT REQUEST FOR ADMIN REVIEW
+  // ------------------------------------------------------------
+
+  submitForAdminReview(requestId: number): void {
+
+    if (
+      !this.isViewer ||
+      this.submittingRequestId !== null ||
+      !requestId
+    ) {
+      return;
+    }
+
+    const request = this.eligibleRequests.find(
+      item => item.id === requestId
+    );
+
+    if (!request) {
+      return;
+    }
+
+    this.error = '';
+    this.success = '';
+
+    this.submittingRequestId = requestId;
+
+    this.http
+      .post(
+        `/api/request-approvals/requests/${requestId}/submit`,
+        {}
+      )
+      .pipe(
+        finalize(() => {
+          this.submittingRequestId = null;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe({
+
+        next: () => {
+
+          this.eligibleRequests = this.eligibleRequests.filter(
+            item => item.id !== requestId
+          );
+
+          this.success =
+            `Request #${requestId} has been submitted to Admin for recommendation.`;
+
+          window.dispatchEvent(
+            new Event('iqas-approval-updated')
+          );
+
+          this.cdr.markForCheck();
+        },
+
+        error: err => {
+
+          this.error = errorMessage(
+            err,
+            'Could not submit this request for Admin review.'
+          );
+
+          this.cdr.markForCheck();
+        }
+
+      });
+  }
+
+  // ------------------------------------------------------------
+  // ADMIN: LOAD APPROVAL NOTIFICATIONS
+  // ------------------------------------------------------------
 
   loadPendingApprovals(): void {
+
     if (!this.canManageApprovals) {
       return;
     }
 
     this.loadingApprovals = true;
-    this.error = '';
 
     this.api.pendingApprovals().subscribe({
       next: approvals => {
@@ -512,8 +762,10 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
   // ------------------------------------------------------------
   // VIEW QUOTATION REQUEST
+  // ------------------------------------------------------------
 
   openRequest(requestId: number): void {
+
     if (!this.canManageApprovals) {
       return;
     }
@@ -527,7 +779,8 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ------------------------------------------------------------
-  // OPEN APPROVE / REJECT CONFIRMATION POPUP
+  // OPEN ADMIN RECOMMENDATION CONFIRMATION POPUP
+  // ------------------------------------------------------------
 
   openApprovalConfirmation(
     approval: RequestApprovalDto,
@@ -552,7 +805,8 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ------------------------------------------------------------
-  // CANCEL APPROVE / REJECT
+  // CANCEL ADMIN RECOMMENDATION
+  // ------------------------------------------------------------
 
   cancelApprovalConfirmation(): void {
 
@@ -567,7 +821,8 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ------------------------------------------------------------
-  // CONFIRM APPROVE / REJECT
+  // CONFIRM ADMIN RECOMMENDATION
+  // ------------------------------------------------------------
 
   confirmApprovalDecision(): void {
 
@@ -600,10 +855,12 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
         this.approvalDecision = null;
 
         this.success = decision === 'APPROVED'
-          ? `Request #${approval.requestId} approved successfully.`
-          : `Request #${approval.requestId} rejected successfully.`;
+          ? `Admin approval recommendation submitted for request #${approval.requestId}.`
+          : `Admin rejection recommendation submitted for request #${approval.requestId}.`;
 
-        window.dispatchEvent(new Event('iqas-approval-updated'));
+        window.dispatchEvent(
+          new Event('iqas-approval-updated')
+        );
 
         this.cdr.markForCheck();
       },
@@ -613,7 +870,108 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
         this.error = errorMessage(
           err,
-          'Could not update the approval decision.'
+          'Could not update the Admin recommendation.'
+        );
+
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  // ------------------------------------------------------------
+  // ADMIN: OPEN DIRECT FINAL-DECISION CONFIRMATION
+  // ------------------------------------------------------------
+
+  openDirectApprovalConfirmation(
+    approval: RequestApprovalDto,
+    decision: 'APPROVED' | 'REJECTED'
+  ): void {
+
+    if (!this.isMainAdmin || this.decidingApprovalId !== null) {
+      return;
+    }
+
+    this.error = '';
+    this.success = '';
+
+    this.directApprovalToDecide = approval;
+    this.directApprovalDecision = decision;
+
+    this.cdr.markForCheck();
+  }
+
+  // ------------------------------------------------------------
+  // ADMIN: CANCEL DIRECT FINAL-DECISION CONFIRMATION
+  // ------------------------------------------------------------
+
+  cancelDirectApprovalConfirmation(): void {
+
+    if (this.decidingApprovalId !== null) {
+      return;
+    }
+
+    this.directApprovalToDecide = null;
+    this.directApprovalDecision = null;
+
+    this.cdr.markForCheck();
+  }
+
+  // ------------------------------------------------------------
+  // ADMIN: CONFIRM DIRECT FINAL DECISION
+  // ------------------------------------------------------------
+
+  confirmDirectApprovalDecision(): void {
+
+    if (
+      !this.isMainAdmin ||
+      !this.directApprovalToDecide ||
+      !this.directApprovalDecision ||
+      this.decidingApprovalId !== null
+    ) {
+      return;
+    }
+
+    const approval = this.directApprovalToDecide;
+    const decision = this.directApprovalDecision;
+
+    this.error = '';
+    this.success = '';
+
+    this.decidingApprovalId = approval.id;
+
+    this.api.directDecideApproval(
+      approval.id,
+      decision,
+      null
+    ).subscribe({
+      next: () => {
+
+        // A direct decision is final, so remove it from pending notifications.
+        this.pendingApprovals = this.pendingApprovals.filter(
+          item => item.id !== approval.id
+        );
+
+        this.decidingApprovalId = null;
+        this.directApprovalToDecide = null;
+        this.directApprovalDecision = null;
+
+        this.success = decision === 'APPROVED'
+          ? `Request #${approval.requestId} was directly approved by Admin.`
+          : `Request #${approval.requestId} was directly rejected by Admin.`;
+
+        window.dispatchEvent(
+          new Event('iqas-approval-updated')
+        );
+
+        this.cdr.markForCheck();
+      },
+      error: err => {
+
+        this.decidingApprovalId = null;
+
+        this.error = errorMessage(
+          err,
+          'Could not make the direct final decision.'
         );
 
         this.cdr.markForCheck();
@@ -623,6 +981,7 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
   // ------------------------------------------------------------
   // BACK BUTTON
+  // ------------------------------------------------------------
 
   goBack(): void {
     this.location.back();

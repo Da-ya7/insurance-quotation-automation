@@ -40,6 +40,12 @@ public class CustomUserDetailsService implements UserDetailsService {
                         )
                 );
 
+        if (!user.isActive()) {
+            throw new UsernameNotFoundException(
+                    "This account is inactive. Please contact the administrator."
+            );
+        }
+
         if (user.getRole() == null) {
             throw new UsernameNotFoundException(
                     "User role is not assigned for: " + normalizedEmail
@@ -50,6 +56,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .withUsername(user.getEmail())
                 .password(user.getPasswordHash())
                 .roles(user.getRole().name())
+                .disabled(false)
                 .build();
     }
 }

@@ -7,35 +7,50 @@ import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import com.insurance.quotation.entity.RequestApproval;
+import com.insurance.quotation.entity.QuotationRequest;
 import com.insurance.quotation.entity.enums.ApprovalStatus;
-import com.insurance.quotation.repository.RequestApprovalRepository;
 import com.insurance.quotation.service.approval.RequestApprovalService;
 
 @RestController
 @RequestMapping("/api/request-approvals")
-@Transactional
 public class RequestApprovalController {
 
     private final RequestApprovalService approvalService;
-    private final RequestApprovalRepository approvalRepository;
 
     public RequestApprovalController(
-            RequestApprovalService approvalService,
-            RequestApprovalRepository approvalRepository) {
+            RequestApprovalService approvalService) {
         this.approvalService = approvalService;
-        this.approvalRepository = approvalRepository;
     }
 
-    // =====================================================
-    // SUBMIT FOR APPROVAL
-    // Viewer: creates pending approval
-    // Admin/Approver: approves directly
-    // =====================================================
+    // VIEWER: VIEW ACCEPTED QUOTATION REQUESTS
+    // ASSIGNED TO THE LOGGED-IN VIEWER AND NOT YET SUBMITTED TO ADMIN
+    @GetMapping("/eligible-requests")
+    public ResponseEntity<?> getEligibleRequests(
+            Authentication authentication) {
 
+        try {
+            List<Map<String, Object>> results =
+                    approvalService
+                            .getEligibleRequestsForViewer(
+                                    authentication.getName())
+                            .stream()
+                            .map(this::toEligibleRequestResponse)
+                            .toList();
+
+            return ResponseEntity.ok(results);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
+        }
+    }
+
+    // VIEWER SUBMITS FOR ADMIN APPROVAL
     @PostMapping("/requests/{requestId}/submit")
     public ResponseEntity<?> submitForApproval(
             @PathVariable Long requestId,
@@ -60,19 +75,16 @@ public class RequestApprovalController {
         }
     }
 
-    // =====================================================
-    // ADMIN OR APPROVER DIRECTLY APPROVES OR REJECTS
-    // =====================================================
-
+    // ADMIN RECOMMENDATION USING REQUEST ID
     @PostMapping("/requests/{requestId}/decision")
-    public ResponseEntity<?> decideRequestDirectly(
+    public ResponseEntity<?> recommendForRequest(
             @PathVariable Long requestId,
             @RequestBody DecisionRequest body,
             Authentication authentication) {
 
         if (body == null || body.decision() == null) {
             return ResponseEntity.badRequest()
-                    .body("Decision is required");
+                    .body("Recommendation is required");
         }
 
         try {
@@ -96,50 +108,40 @@ public class RequestApprovalController {
         }
     }
 
-    // =====================================================
-    // GET PENDING APPROVALS
-    // ADMIN AND APPROVER can view this list
-    // =====================================================
-
+    // ADMIN: VIEW ONLY THEIR OWN PENDING APPROVALS
     @GetMapping("/pending")
     public ResponseEntity<?> getPendingApprovals(
             Authentication authentication) {
 
-        boolean authorized = authentication.getAuthorities()
-                .stream()
-                .anyMatch(authority ->
-                        authority.getAuthority().equals("ROLE_APPROVER")
-                        || authority.getAuthority().equals("ROLE_ADMIN"));
+        try {
+            List<Map<String, Object>> results =
+                    approvalService
+                            .getPendingApprovalsForAdmin(
+                                    authentication.getName())
+                            .stream()
+                            .map(this::toResponse)
+                            .toList();
 
-        if (!authorized) {
-            return ResponseEntity.status(403)
-                    .body("Only Admins and Approvers can view pending approvals");
+            return ResponseEntity.ok(results);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
         }
-
-        List<Map<String, Object>> results =
-                approvalRepository
-                        .findByApprovalStatusOrderByRequestedAtDesc(
-                                ApprovalStatus.PENDING)
-                        .stream()
-                        .map(this::toResponse)
-                        .toList();
-
-        return ResponseEntity.ok(results);
     }
 
-    // =====================================================
-    // ADMIN OR APPROVER DECIDES A VIEWER'S PENDING APPROVAL
-    // =====================================================
-
+    // ADMIN: RECOMMEND FOR A SPECIFIC APPROVAL
     @PutMapping("/{approvalId}/decision")
-    public ResponseEntity<?> decideApproval(
+    public ResponseEntity<?> recommendApproval(
             @PathVariable Long approvalId,
             @RequestBody DecisionRequest body,
             Authentication authentication) {
 
         if (body == null || body.decision() == null) {
             return ResponseEntity.badRequest()
-                    .body("Decision is required");
+                    .body("Recommendation is required");
         }
 
         try {
@@ -163,10 +165,140 @@ public class RequestApprovalController {
         }
     }
 
-    // =====================================================
-    // RESPONSE FORMAT
-    // =====================================================
+    // VIEWER: VIEW THEIR ASSIGNED FINAL-REVIEW APPROVALS
+    @GetMapping("/my-approvals")
+    public ResponseEntity<?> getMyApprovals(
+            Authentication authentication) {
 
+        try {
+            List<Map<String, Object>> results =
+                    approvalService
+                            .getApprovalsForViewer(
+                                    authentication.getName())
+                            .stream()
+                            .map(this::toResponse)
+                            .toList();
+
+            return ResponseEntity.ok(results);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
+        }
+    }
+
+    // ADMIN: MAKE AN IMMEDIATE FINAL DECISION
+    // BYPASSES THE VIEWER FINAL-REVIEW PROCESS
+    @PutMapping("/{approvalId}/direct-decision")
+    public ResponseEntity<?> directDecision(
+            @PathVariable Long approvalId,
+            @RequestBody DecisionRequest body,
+            Authentication authentication) {
+
+        if (body == null || body.decision() == null) {
+            return ResponseEntity.badRequest()
+                    .body("Direct decision is required");
+        }
+
+        try {
+            RequestApproval approval =
+                    approvalService.directDecideApproval(
+                            approvalId,
+                            authentication.getName(),
+                            body.decision(),
+                            body.comments());
+
+            return ResponseEntity.ok(toResponse(approval));
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(409).body(e.getMessage());
+
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
+        }
+    }
+
+    // ASSIGNED FINAL-REVIEW VIEWER: MAKE THE FINAL DECISION
+    @PutMapping("/{approvalId}/final-decision")
+    public ResponseEntity<?> finalizeApproval(
+            @PathVariable Long approvalId,
+            @RequestBody DecisionRequest body,
+            Authentication authentication) {
+
+        if (body == null || body.decision() == null) {
+            return ResponseEntity.badRequest()
+                    .body("Final decision is required");
+        }
+
+        try {
+            RequestApproval approval =
+                    approvalService.finalizeApproval(
+                            approvalId,
+                            authentication.getName(),
+                            body.decision(),
+                            body.comments());
+
+            return ResponseEntity.ok(toResponse(approval));
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(409).body(e.getMessage());
+
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
+        }
+    }
+
+    // RESPONSE FOR FIRST VIEWER APPROVAL BOX
+    private Map<String, Object> toEligibleRequestResponse(
+            QuotationRequest request) {
+
+        Map<String, Object> response = new HashMap<>();
+
+        response.put("id", request.getId());
+
+        response.put(
+                "clientName",
+                request.getClient() != null
+                        ? request.getClient().getName()
+                        : null);
+
+        response.put(
+                "clientEmail",
+                request.getClient() != null
+                        ? request.getClient().getEmail()
+                        : null);
+
+        response.put("policyType", request.getPolicyType());
+        response.put("insuranceType", request.getPolicyType());
+        response.put("purposeOfTravel", request.getPurposeOfTravel());
+
+        response.put(
+                "status",
+                request.getStatus() != null
+                        ? request.getStatus().name()
+                        : null);
+
+        response.put(
+                "statusLabel",
+                request.getStatus() != null
+                        ? request.getStatus().name()
+                        : null);
+
+        response.put("createdAt", request.getCreatedAt());
+        response.put("updatedAt", request.getUpdatedAt());
+
+        return response;
+    }
+
+    // RESPONSE FOR ADMIN AND FINAL VIEWER APPROVAL BOXES
     private Map<String, Object> toResponse(RequestApproval approval) {
 
         Map<String, Object> response = new HashMap<>();
@@ -182,6 +314,7 @@ public class RequestApprovalController {
                 approval.getQuotationRequest()
                         .getClient().getName());
 
+        // Original Viewer who submitted the request
         response.put(
                 "requestedBy",
                 approval.getRequestedBy().getName());
@@ -190,9 +323,45 @@ public class RequestApprovalController {
                 "requestedByEmail",
                 approval.getRequestedBy().getEmail());
 
+        // Admin assigned for recommendation
         response.put(
-                "approvalStatus",
-                approval.getApprovalStatus());
+                "assignedAdmin",
+                approval.getAssignedAdmin() != null
+                        ? approval.getAssignedAdmin().getName()
+                        : null);
+
+        response.put(
+                "assignedAdminEmail",
+                approval.getAssignedAdmin() != null
+                        ? approval.getAssignedAdmin().getEmail()
+                        : null);
+
+        // Viewer assigned for final review
+        response.put(
+                "assignedViewer",
+                approval.getAssignedViewer() != null
+                        ? approval.getAssignedViewer().getName()
+                        : null);
+
+        response.put(
+                "assignedViewerEmail",
+                approval.getAssignedViewer() != null
+                        ? approval.getAssignedViewer().getEmail()
+                        : null);
+
+        response.put("approvalStatus", approval.getApprovalStatus());
+
+        response.put(
+                "adminRecommendation",
+                approval.getAdminRecommendation());
+
+        response.put(
+                "adminRecommendationComments",
+                approval.getAdminRecommendationComments());
+
+        response.put(
+                "adminRecommendedAt",
+                approval.getAdminRecommendedAt());
 
         response.put("requestedAt", approval.getRequestedAt());
         response.put("decidedAt", approval.getDecidedAt());

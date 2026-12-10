@@ -4,6 +4,7 @@ package com.insurance.quotation.repository;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.insurance.quotation.entity.RequestApproval;
@@ -12,38 +13,153 @@ import com.insurance.quotation.entity.enums.ApprovalStatus;
 public interface RequestApprovalRepository
         extends JpaRepository<RequestApproval, Long> {
 
-    // Check whether an approval with the specified status exists
+    @EntityGraph(attributePaths = {
+            "quotationRequest",
+            "quotationRequest.client",
+            "requestedBy",
+            "assignedAdmin",
+            "assignedViewer",
+            "decidedBy"
+    })
+    Optional<RequestApproval> findDetailedById(Long id);
+
     boolean existsByQuotationRequest_IdAndApprovalStatus(
             Long requestId,
             ApprovalStatus approvalStatus);
 
-    // Get approval history for a quotation request
+    // Check whether this quotation request has EVER entered approval.
+    // Prevents resubmission after a final APPROVED or REJECTED decision.
+    boolean existsByQuotationRequest_Id(Long requestId);
+
+    @EntityGraph(attributePaths = {
+            "quotationRequest",
+            "quotationRequest.client",
+            "requestedBy",
+            "assignedAdmin",
+            "assignedViewer",
+            "decidedBy"
+    })
     List<RequestApproval> findByQuotationRequest_IdOrderByRequestedAtDesc(
             Long requestId);
 
-    // Get approval requests by status, ordered by request creation time
     List<RequestApproval> findByApprovalStatusOrderByRequestedAtDesc(
             ApprovalStatus approvalStatus);
 
-    // Get the latest approval record by request creation time
     Optional<RequestApproval>
             findFirstByQuotationRequest_IdOrderByRequestedAtDesc(
                     Long requestId);
 
-    // Get the latest actual internal decision.
-    // Pending records without a decision are excluded.
     Optional<RequestApproval>
             findFirstByQuotationRequest_IdAndDecidedAtIsNotNullOrderByDecidedAtDesc(
                     Long requestId);
 
-    // Get approval decisions by status, ordered by decision time
     List<RequestApproval>
             findByApprovalStatusOrderByDecidedAtDesc(
                     ApprovalStatus approvalStatus);
 
-    // Count approval requests submitted by this user
     long countByRequestedBy_Id(Long userId);
 
-    // Count approval decisions made by this user
     long countByDecidedBy_Id(Long userId);
+
+    // Existing Admin approval list.
+    @EntityGraph(attributePaths = {
+            "quotationRequest",
+            "quotationRequest.client",
+            "requestedBy",
+            "assignedAdmin",
+            "assignedViewer",
+            "decidedBy"
+    })
+    List<RequestApproval>
+            findByAssignedAdmin_IdAndApprovalStatusOrderByRequestedAtDesc(
+                    Long adminId,
+                    ApprovalStatus approvalStatus);
+
+    // Admin tasks waiting for recommendation only.
+    @EntityGraph(attributePaths = {
+            "quotationRequest",
+            "quotationRequest.client",
+            "requestedBy",
+            "assignedAdmin",
+            "assignedViewer",
+            "decidedBy"
+    })
+    List<RequestApproval>
+            findByAssignedAdmin_IdAndApprovalStatusAndAdminRecommendationIsNullOrderByRequestedAtDesc(
+                    Long adminId,
+                    ApprovalStatus approvalStatus);
+
+    // Counts ALL approval requests assigned to this Admin.
+    long countByAssignedAdmin_Id(Long adminId);
+
+    // Existing pending-count functionality.
+    long countByAssignedAdmin_IdAndApprovalStatus(
+            Long adminId,
+            ApprovalStatus approvalStatus);
+
+    // Counts only requests still waiting for an Admin recommendation.
+    long countByAssignedAdmin_IdAndApprovalStatusAndAdminRecommendationIsNull(
+            Long adminId,
+            ApprovalStatus approvalStatus);
+
+    // Original Viewer submission history.
+    @EntityGraph(attributePaths = {
+            "quotationRequest",
+            "quotationRequest.client",
+            "requestedBy",
+            "assignedAdmin",
+            "assignedViewer",
+            "decidedBy"
+    })
+    List<RequestApproval>
+            findByRequestedBy_IdOrderByRequestedAtDesc(Long viewerId);
+
+    @EntityGraph(attributePaths = {
+            "quotationRequest",
+            "quotationRequest.client",
+            "requestedBy",
+            "assignedAdmin",
+            "assignedViewer",
+            "decidedBy"
+    })
+    List<RequestApproval>
+            findByRequestedBy_IdAndApprovalStatusOrderByRequestedAtDesc(
+                    Long viewerId,
+                    ApprovalStatus approvalStatus);
+
+    long countByRequestedBy_IdAndApprovalStatus(
+            Long viewerId,
+            ApprovalStatus approvalStatus);
+
+    // Counts pending final-review tasks assigned to a Viewer.
+    long countByAssignedViewer_IdAndApprovalStatusAndAdminRecommendationIsNotNull(
+            Long viewerId,
+            ApprovalStatus approvalStatus);
+
+    // Finds older pending final-review tasks that have no assigned Viewer.
+    @EntityGraph(attributePaths = {
+            "quotationRequest",
+            "quotationRequest.client",
+            "requestedBy",
+            "assignedAdmin",
+            "assignedViewer",
+            "decidedBy"
+    })
+    List<RequestApproval>
+            findByAssignedViewerIsNullAndApprovalStatusAndAdminRecommendationIsNotNullOrderByAdminRecommendedAtAsc(
+                    ApprovalStatus approvalStatus);
+
+    // Returns final-review tasks assigned to the logged-in Viewer.
+    @EntityGraph(attributePaths = {
+            "quotationRequest",
+            "quotationRequest.client",
+            "requestedBy",
+            "assignedAdmin",
+            "assignedViewer",
+            "decidedBy"
+    })
+    List<RequestApproval>
+            findByAssignedViewer_IdAndApprovalStatusAndAdminRecommendationIsNotNullOrderByAdminRecommendedAtDesc(
+                    Long viewerId,
+                    ApprovalStatus approvalStatus);
 }

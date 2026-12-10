@@ -32,6 +32,7 @@ import com.insurance.quotation.service.client.ClientMasterService;
 import com.insurance.quotation.service.extraction.ExtractedFieldData;
 import com.insurance.quotation.service.quotation.QuotationEmailService;
 import com.insurance.quotation.service.quotation.QuotationGenerationService;
+import com.insurance.quotation.service.usermanagement.ViewerAssignmentService;
 import com.insurance.quotation.service.validation.ValidationService;
 
 @Service
@@ -48,6 +49,7 @@ public class ClientQuotationSubmissionService {
     private final ValidationService validationService;
     private final QuotationGenerationService quotationGenerationService;
     private final QuotationEmailService quotationEmailService;
+    private final ViewerAssignmentService viewerAssignmentService;
 
     public ClientQuotationSubmissionService(
             ClientMasterService clientMasterService,
@@ -56,7 +58,8 @@ public class ClientQuotationSubmissionService {
             AuditLogRepository auditLogRepository,
             ValidationService validationService,
             QuotationGenerationService quotationGenerationService,
-            QuotationEmailService quotationEmailService) {
+            QuotationEmailService quotationEmailService,
+            ViewerAssignmentService viewerAssignmentService) {
 
         this.clientMasterService = clientMasterService;
         this.requestRepository = requestRepository;
@@ -65,6 +68,7 @@ public class ClientQuotationSubmissionService {
         this.validationService = validationService;
         this.quotationGenerationService = quotationGenerationService;
         this.quotationEmailService = quotationEmailService;
+        this.viewerAssignmentService = viewerAssignmentService;
     }
 
     public record SubmissionReceipt(
@@ -112,6 +116,10 @@ public class ClientQuotationSubmissionService {
         request.setStatus(RequestStatus.EMAIL_RECEIVED);
         request.setCreatedAt(now);
         request.setUpdatedAt(now);
+
+        // Assign the newly created request to the least-loaded Viewer.
+        viewerAssignmentService.assignViewer(request);
+
         request = requestRepository.save(request);
 
         List<PersonData> people = getPeople(form);

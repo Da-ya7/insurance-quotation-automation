@@ -34,6 +34,7 @@ import com.insurance.quotation.service.master.FormLinkService;
 import com.insurance.quotation.service.otp.OtpService;
 import com.insurance.quotation.service.quotation.QuotationWorkflowService;
 import com.insurance.quotation.service.stats.RequestStatusInfo;
+import com.insurance.quotation.service.usermanagement.ViewerAssignmentService;
 import com.insurance.quotation.service.validation.ValidationService;
 
 @Service
@@ -68,6 +69,7 @@ public class FormSubmissionService {
     private final FormLinkService formLinks;
     private final OtpService otp;
     private final ValidationService validationService;
+    private final ViewerAssignmentService viewerAssignmentService;
 
     public FormSubmissionService(
             ClientMasterService clientMasterService,
@@ -78,7 +80,8 @@ public class FormSubmissionService {
             QuotationWorkflowService workflow,
             FormLinkService formLinks,
             OtpService otp,
-            ValidationService validationService) {
+            ValidationService validationService,
+            ViewerAssignmentService viewerAssignmentService) {
 
         this.clientMasterService = clientMasterService;
         this.clientRepository = clientRepository;
@@ -89,6 +92,7 @@ public class FormSubmissionService {
         this.formLinks = formLinks;
         this.otp = otp;
         this.validationService = validationService;
+        this.viewerAssignmentService = viewerAssignmentService;
     }
 
     public SubmissionResult submit(QuotationFormRequest form) {
@@ -272,7 +276,7 @@ public class FormSubmissionService {
         }
 
         // ============================================================
-        // 3. QUOTATION REQUEST
+        // 3. QUOTATION REQUEST AND VIEWER ASSIGNMENT
         // ============================================================
 
         QuotationRequest request =
@@ -287,8 +291,12 @@ public class FormSubmissionService {
             request = new QuotationRequest();
             request.setClient(client);
             request.setCreatedAt(LocalDateTime.now());
+
+            // Assign only newly created requests to the least-loaded Viewer.
+            viewerAssignmentService.assignViewer(request);
         }
 
+        // Existing requests retain their original Viewer assignment.
         request.setPolicyType("TRAVEL");
 
         request.setPurposeOfTravel(

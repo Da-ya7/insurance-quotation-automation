@@ -62,46 +62,45 @@ export class Layout implements OnInit {
       .replace('ROLE_', '');
   }
 
-  isApprover(): boolean {
-    return this.loggedInRole === 'APPROVER';
-  }
-
   isViewer(): boolean {
     return this.loggedInRole === 'VIEWER';
   }
 
-  isOperations(): boolean {
-    return this.loggedInRole === 'OPERATIONS';
-  }
-
   canSeeIncomingEmails(): boolean {
-    return this.admin() || this.isApprover() || this.isOperations();
+    return this.admin();
   }
 
   canSeeMissingInformation(): boolean {
-    return this.admin() || this.isApprover() || this.isOperations();
+    return this.admin();
   }
 
   canSeeMasterData(): boolean {
     return this.admin();
   }
 
+  // Admin uses the main User Management page.
   canSeeUserManagement(): boolean {
-    return this.admin() || this.isApprover();
+    return this.admin();
+  }
+
+  // Viewer uses the separate Viewer User Management page.
+  canSeeViewerUserManagement(): boolean {
+    return this.isViewer();
   }
 
   canSeeReports(): boolean {
-    return this.admin() || this.isApprover() || this.isOperations();
+    return this.admin();
   }
 
   canSeeSettings(): boolean {
     return this.admin();
   }
 
+  // Approval notifications are only for Admin.
   get canSeeApprovalNotifications(): boolean {
     return (
       this.isUserManagementPage &&
-      (this.admin() || this.isApprover())
+      this.admin()
     );
   }
 
@@ -143,8 +142,12 @@ export class Layout implements OnInit {
   }
 
   private checkCurrentPage(url: string): void {
+
+    const currentUrl = url.split('?')[0].split('#')[0];
+
     this.isUserManagementPage =
-      url.split('?')[0].split('#')[0] === '/user-management';
+      currentUrl === '/user-management' ||
+      currentUrl === '/viewer-user-management';
   }
 
   loadPendingApprovalCount(): void {
@@ -155,12 +158,16 @@ export class Layout implements OnInit {
     }
 
     this.api.pendingApprovals().subscribe({
+
       next: (approvals) => {
+
         this.pendingApprovalCount = Array.isArray(approvals)
           ? approvals.length
           : 0;
       },
+
       error: (error) => {
+
         console.error(
           'Failed to load pending approval count:',
           error
@@ -171,7 +178,12 @@ export class Layout implements OnInit {
     });
   }
 
+  // Admin pending-approval notification navigation.
   openPendingApprovals(): void {
+
+    if (!this.admin()) {
+      return;
+    }
 
     window.dispatchEvent(
       new Event('iqas-pending-approval-click')
@@ -211,6 +223,7 @@ export class Layout implements OnInit {
   }
 
   confirmLogout(): void {
+
     this.showLogoutConfirm = false;
 
     clearSession();

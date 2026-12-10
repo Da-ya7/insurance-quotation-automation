@@ -1,0 +1,448 @@
+
+<div class="viewer-management-page">
+
+  <!-- PAGE HEADER -->
+
+  <div class="page-header">
+    <div>
+      <h1>User Management</h1>
+      <p>Manage Viewer accounts and quotation approval requests.</p>
+    </div>
+
+    <button
+      type="button"
+      class="refresh-btn"
+      (click)="refreshAll()"
+      [disabled]="loading || firstApprovalLoading || approvalsLoading || !isViewer">
+      <span>↻</span>
+      {{ loading || firstApprovalLoading || approvalsLoading ? 'Refreshing...' : 'Refresh' }}
+    </button>
+  </div>
+
+  <!-- ERROR MESSAGE -->
+
+  <div class="alert error-alert" *ngIf="error" role="alert">
+    {{ error }}
+  </div>
+
+  <!-- SUCCESS MESSAGE -->
+
+  <div class="alert success-alert" *ngIf="success" role="status">
+    {{ success }}
+  </div>
+
+  <!-- PERMISSION LOADING -->
+
+  <div class="loading-state" *ngIf="permissionsLoading" role="status">
+    Checking account permissions...
+  </div>
+
+  <!-- CREATE VIEWER ACCOUNT -->
+
+  <section
+    class="management-card"
+    *ngIf="canCreateUsers && !permissionsLoading">
+
+    <div class="section-heading">
+      <div>
+        <h2>Create Viewer Account</h2>
+        <p>Create another Viewer account under your account.</p>
+      </div>
+    </div>
+
+    <form
+      class="create-form"
+      #viewerForm="ngForm"
+      (ngSubmit)="createUser()">
+
+      <div class="form-grid">
+
+        <div class="form-field">
+          <label for="viewerName">Full Name</label>
+          <input
+            id="viewerName"
+            type="text"
+            name="name"
+            [(ngModel)]="form.name"
+            placeholder="Enter full name"
+            required
+            maxlength="100"
+            autocomplete="name"
+            [disabled]="saving">
+        </div>
+
+        <div class="form-field">
+          <label for="viewerEmail">Email Address</label>
+          <input
+            id="viewerEmail"
+            type="email"
+            name="email"
+            [(ngModel)]="form.email"
+            placeholder="Enter email address"
+            required
+            maxlength="150"
+            autocomplete="email"
+            [disabled]="saving">
+        </div>
+
+        <div class="form-field">
+          <label for="viewerPassword">Password</label>
+          <input
+            id="viewerPassword"
+            type="password"
+            name="password"
+            [(ngModel)]="form.password"
+            placeholder="Minimum 8 characters"
+            required
+            minlength="8"
+            autocomplete="new-password"
+            [disabled]="saving">
+        </div>
+
+      </div>
+
+      <div class="form-footer">
+        <span class="role-info">
+          Role: <strong>VIEWER</strong>
+          <small>
+            New accounts automatically receive the Viewer role.
+          </small>
+        </span>
+
+        <button
+          type="submit"
+          class="primary-btn"
+          [disabled]="saving || !viewerForm.valid">
+          {{ saving ? 'Creating...' : 'Create Viewer' }}
+        </button>
+      </div>
+
+    </form>
+  </section>
+
+  <!-- BOX 1: FIRST APPROVAL - SEND TO ADMIN -->
+
+  <section class="management-card approvals-card">
+
+    <div class="section-heading">
+      <div>
+        <h2>First Approval — Send to Admin</h2>
+        <p>
+          Review client-accepted quotation requests assigned to you
+          and submit them to Admin for recommendation.
+        </p>
+      </div>
+
+      <div class="account-count approval-count">
+        <strong>{{ firstApprovalCount }}</strong>
+        <span>Waiting to submit</span>
+      </div>
+    </div>
+
+    <div
+      class="loading-state"
+      *ngIf="firstApprovalLoading"
+      role="status">
+      Loading first approval requests...
+    </div>
+
+    <div
+      class="empty-state"
+      *ngIf="!firstApprovalLoading && firstApprovalRequests.length === 0">
+
+      <div class="empty-icon">📋</div>
+
+      <h3>No first approval requests</h3>
+
+      <p>
+        Client-accepted quotation requests assigned to you
+        will appear here.
+      </p>
+    </div>
+
+    <div
+      class="table-wrapper approval-table-wrapper"
+      *ngIf="!firstApprovalLoading && firstApprovalRequests.length > 0">
+
+      <table class="accounts-table approval-table">
+
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Request ID</th>
+            <th>Client Name</th>
+            <th>Client Email</th>
+            <th>Insurance Type</th>
+            <th>Request Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+
+        <tbody>
+
+          <tr *ngFor="let request of firstApprovalRequests; let i = index">
+
+            <td>{{ i + 1 }}</td>
+
+            <td class="user-name">
+              #{{ request.id }}
+            </td>
+
+            <td>{{ request.clientName || 'N/A' }}</td>
+
+            <td>{{ request.clientEmail || 'N/A' }}</td>
+
+            <td>{{ request.insuranceType || 'N/A' }}</td>
+
+            <td>
+              <span class="status-badge status-waiting">
+                {{ request.statusLabel || request.status }}
+              </span>
+            </td>
+
+            <td class="decision-cell">
+              <button
+                type="button"
+                class="approve-btn"
+                (click)="submitToAdmin(request)"
+                [disabled]="submittingRequestId !== null">
+
+                {{
+                  submittingRequestId === request.id
+                    ? 'Submitting...'
+                    : 'Send to Admin'
+                }}
+
+              </button>
+            </td>
+
+          </tr>
+
+        </tbody>
+
+      </table>
+    </div>
+
+  </section>
+
+  <!-- BOX 2: ADMIN FINAL REVIEW - VIEWER DECISION -->
+
+  <section class="management-card approvals-card">
+
+    <div class="section-heading">
+      <div>
+        <h2>Admin Final Review — Viewer Decision</h2>
+        <p>
+          Review Admin recommendations and make your final decision
+          on requests assigned to you.
+        </p>
+      </div>
+
+      <div class="account-count approval-count">
+        <strong>{{ pendingApprovalCount }}</strong>
+        <span>Pending final decisions</span>
+      </div>
+    </div>
+
+    <div
+      class="loading-state"
+      *ngIf="approvalsLoading"
+      role="status">
+      Loading final review requests...
+    </div>
+
+    <div
+      class="empty-state"
+      *ngIf="!approvalsLoading && approvals.length === 0">
+
+      <div class="empty-icon">📋</div>
+
+      <h3>No final review requests</h3>
+
+      <p>
+        Requests recommended by Admin and assigned to you
+        will appear here.
+      </p>
+    </div>
+
+    <div
+      class="table-wrapper approval-table-wrapper"
+      *ngIf="!approvalsLoading && approvals.length > 0">
+
+      <table class="accounts-table approval-table">
+
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Request ID</th>
+            <th>Client Name</th>
+            <th>Original Viewer</th>
+            <th>Assigned Admin</th>
+            <th>Admin Recommendation</th>
+            <th>Final Status</th>
+            <th>Viewer Decision</th>
+          </tr>
+        </thead>
+
+        <tbody>
+
+          <tr *ngFor="let approval of approvals">
+
+            <td>{{ approval.id }}</td>
+
+            <td class="user-name">
+              #{{ approval.requestId }}
+            </td>
+
+            <td>{{ approval.clientName || 'N/A' }}</td>
+
+            <td>
+              <div>{{ approval.requestedBy }}</div>
+              <small class="secondary-text">
+                {{ approval.requestedByEmail }}
+              </small>
+            </td>
+
+            <td>
+              <div>{{ approval.assignedAdmin || 'Not assigned' }}</div>
+              <small
+                class="secondary-text"
+                *ngIf="approval.assignedAdminEmail">
+                {{ approval.assignedAdminEmail }}
+              </small>
+            </td>
+
+            <td>
+              <span
+                class="status-badge"
+                [ngClass]="{
+                  'status-approved': approval.adminRecommendation === 'APPROVED',
+                  'status-rejected': approval.adminRecommendation === 'REJECTED',
+                  'status-waiting': !approval.adminRecommendation
+                }">
+                {{
+                  approval.adminRecommendation
+                    ? approval.adminRecommendation
+                    : 'Waiting for Admin'
+                }}
+              </span>
+
+              <small
+                class="recommendation-comments"
+                *ngIf="approval.adminRecommendationComments">
+                {{ approval.adminRecommendationComments }}
+              </small>
+            </td>
+
+            <td>
+              <span
+                class="status-badge"
+                [ngClass]="{
+                  'status-approved': approval.approvalStatus === 'APPROVED',
+                  'status-rejected': approval.approvalStatus === 'REJECTED',
+                  'status-waiting': approval.approvalStatus === 'PENDING'
+                }">
+                {{ approval.approvalStatus }}
+              </span>
+            </td>
+
+            <td class="decision-cell">
+
+              <ng-container
+                *ngIf="canMakeFinalDecision(approval); else decisionUnavailable">
+
+                <button
+                  type="button"
+                  class="approve-btn"
+                  (click)="makeFinalDecision(approval, 'APPROVED')"
+                  [disabled]="decidingApprovalId !== null">
+                  {{
+                    decidingApprovalId === approval.id
+                      ? 'Processing...'
+                      : 'Approve'
+                  }}
+                </button>
+
+                <button
+                  type="button"
+                  class="reject-btn"
+                  (click)="makeFinalDecision(approval, 'REJECTED')"
+                  [disabled]="decidingApprovalId !== null">
+                  Reject
+                </button>
+
+              </ng-container>
+
+              <ng-template #decisionUnavailable>
+                <span class="decision-note">
+                  {{
+                    approval.approvalStatus === 'PENDING'
+                      ? 'Awaiting Admin'
+                      : 'Completed'
+                  }}
+                </span>
+              </ng-template>
+
+            </td>
+
+          </tr>
+
+        </tbody>
+
+      </table>
+    </div>
+
+  </section>
+
+</div>
+
+<!-- DELETE CONFIRMATION POPUP -->
+
+<div
+  class="modal-overlay"
+  *ngIf="userToDelete"
+  role="presentation">
+
+  <div
+    class="confirmation-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="deleteViewerTitle"
+    aria-describedby="deleteViewerDescription">
+
+    <div class="modal-icon">!</div>
+
+    <h2 id="deleteViewerTitle">Delete Viewer Account?</h2>
+
+    <p id="deleteViewerDescription">
+      Are you sure you want to delete
+      <strong>{{ userToDelete.name }}</strong>?
+    </p>
+
+    <p class="modal-warning">
+      This action cannot be undone.
+    </p>
+
+    <div class="modal-actions">
+
+      <button
+        type="button"
+        class="cancel-btn"
+        (click)="cancelDelete()"
+        [disabled]="deletingUserId !== null">
+        Cancel
+      </button>
+
+      <button
+        type="button"
+        class="confirm-delete-btn"
+        (click)="confirmDelete()"
+        [disabled]="deletingUserId !== null">
+        {{ deletingUserId !== null ? 'Deleting...' : 'Delete Account' }}
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
