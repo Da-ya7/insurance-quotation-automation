@@ -11,21 +11,30 @@
       <!-- IQAS WENXT LOGO -->
       <div class="brand-header">
         <div class="brand-logo">
-          <div class="logo-symbol" aria-hidden="true">✈</div>
 
-          <div class="logo-text">
+          <!-- ACTUAL WENXT COMPANY LOGO -->
+          <div class="logo-symbol">
+            <img
+              src="/assets/wenxt-logo-white-bg.png"
+              alt="WENXT Technologies Logo"
+              class="login-wenxt-logo">
+          </div>
+
+          <!-- <div class="logo-text">
             <div class="logo-iqas">IQAS</div>
             <div class="logo-wenxt">WENXT</div>
             <div class="logo-technologies">TECHNOLOGIES</div>
-          </div>
+          </div> -->
+
         </div>
       </div>
 
       <!-- HERO CONTENT -->
       <div class="hero-content">
         <h1>
-          Intelligent Insurance
-          <span>Email &amp; Quotation Automation</span>
+          Insurance
+          <span>Quotation Automation</span>
+          <span>System</span>
         </h1>
 
         <p class="hero-description">
@@ -115,8 +124,7 @@
             placeholder="Email Address"
             aria-label="Email Address"
             autocomplete="username"
-            spellcheck="false"
-          />
+            spellcheck="false">
         </div>
 
       </div>
@@ -134,8 +142,7 @@
             [(ngModel)]="password"
             placeholder="Password"
             aria-label="Password"
-            autocomplete="current-password"
-          />
+            autocomplete="current-password">
 
           <button
             type="button"

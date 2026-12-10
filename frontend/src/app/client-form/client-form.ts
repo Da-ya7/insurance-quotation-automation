@@ -174,10 +174,6 @@ export class ClientForm {
   // DATE RESTRICTIONS
   // ------------------------------------------------------------
 
-  /**
-   * Returns today's date in local YYYY-MM-DD format.
-   * Uses local date components to avoid UTC/timezone differences.
-   */
   private localDateString(date: Date): string {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -186,24 +182,10 @@ export class ClientForm {
     return `${year}-${month}-${day}`;
   }
 
-  /**
-   * Today's date.
-   * Date of Birth must not be later than this date.
-   *
-   * Bind in HTML:
-   * [max]="maxDateOfBirth()"
-   */
   maxDateOfBirth(): string {
     return this.localDateString(new Date());
   }
 
-  /**
-   * Tomorrow's date.
-   * Travel Start Date must be tomorrow or a future date.
-   *
-   * Bind in HTML:
-   * [min]="minTravelStartDate()"
-   */
   minTravelStartDate(): string {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
@@ -211,10 +193,6 @@ export class ClientForm {
     return this.localDateString(tomorrow);
   }
 
-  /**
-   * Validates Date of Birth and Travel Start Date.
-   * Also protects submission if someone manually enters a date.
-   */
   private validateDateRestrictions(): boolean {
     const dateOfBirth = String(
       this.a.dateOfBirth ?? ''
@@ -239,6 +217,10 @@ export class ClientForm {
         this.values['travelStartDate'] ?? ''
       ).trim();
 
+      const travelEndDate = String(
+        this.values['travelEndDate'] ?? ''
+      ).trim();
+
       if (travelStartDate) {
         if (!this.isValidDateValue(travelStartDate)) {
           this.error.set('Please enter a valid Travel Start Date.');
@@ -252,14 +234,28 @@ export class ClientForm {
           return false;
         }
       }
+
+      if (travelEndDate) {
+        if (!this.isValidDateValue(travelEndDate)) {
+          this.error.set('Please enter a valid Travel End Date.');
+          return false;
+        }
+
+        if (
+          travelStartDate &&
+          travelEndDate <= travelStartDate
+        ) {
+          this.error.set(
+            'Travel End Date must be at least one day after Travel Start Date.'
+          );
+          return false;
+        }
+      }
     }
 
     return true;
   }
 
-  /**
-   * Checks whether a date is a real YYYY-MM-DD calendar date.
-   */
   private isValidDateValue(value: string): boolean {
     const match = value.match(
       /^(\d{4})-(\d{2})-(\d{2})$/
@@ -662,7 +658,14 @@ export class ClientForm {
     const field = this.canonicalFieldName(fieldName);
 
     switch (field) {
-      case 'name':
+      case 'name': {
+        const cleaned = value.replace(/[^A-Za-z ]/g, '');
+
+        return cleaned
+          ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
+          : '';
+      }
+
       case 'nationality':
         return value.replace(/[^A-Za-z ]/g, '');
 
@@ -780,7 +783,10 @@ export class ClientForm {
 
     const cursorPosition = input.selectionStart ?? input.value.length;
 
-    const sanitized = input.value.replace(/[^A-Za-z ]/g, '');
+    const sanitized = this.sanitizeInput(
+      fieldName,
+      input.value
+    ) ?? '';
 
     if (input.value !== sanitized) {
       input.value = sanitized;
@@ -1235,7 +1241,9 @@ export class ClientForm {
   }
 
   onConfiguredFieldChange(fieldName: string, value: string | null) {
-    if (this.canonicalFieldName(fieldName) === 'identityCountry') {
+    const canonical = this.canonicalFieldName(fieldName);
+
+    if (canonical === 'identityCountry') {
       this.onIdCountry(value);
       return;
     }
@@ -2224,7 +2232,6 @@ export class ClientForm {
       return;
     }
 
-    // Validate Date of Birth and Travel Start Date before submission.
     if (!this.validateDateRestrictions()) {
       this.busy.set(false);
       return;

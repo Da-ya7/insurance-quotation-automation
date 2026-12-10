@@ -2077,3 +2077,116 @@ tbody tr.x-row-selected td {
   cursor: not-allowed !important;
   transform: none !important;
 }
+/* CLOSED AND REJECTED REQUEST ROWS */
+tbody tr.response-closed-row,
+tbody tr.response-rejected-row,
+tbody tr.response-closed-row:hover,
+tbody tr.response-rejected-row:hover,
+tbody tr.response-closed-row.x-row-selected,
+tbody tr.response-rejected-row.x-row-selected {
+  background: #FDE8E8 !important;
+}
+
+tbody tr.response-closed-row td,
+tbody tr.response-rejected-row td {
+  background: transparent;
+}
+
+/* CLOSED AND REJECTED TRACKING - ALL FIVE STAGES */
+.tracking-step.closed-response .tracking-marker,
+.tracking-step.rejected-outcome .tracking-marker {
+  border-color: #dc2626 !important;
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 4px #fee2e2 !important;
+}
+
+.tracking-step.closed-response .tracking-day,
+.tracking-step.rejected-outcome .tracking-day,
+.tracking-step.closed-response .tracking-step-content h5,
+.tracking-step.rejected-outcome .tracking-step-content h5 {
+  color: #b91c1c !important;
+}
+
+/* REJECTED STATUS - LIGHT RED BACKGROUND */
+.approval-status.rejected {
+  display: inline-flex;
+  align-items: center;
+  background: #FDE8E8 !important;
+  color: #B91C1C !important;
+  border: 1px solid #FECACA !important;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-weight: 600;
+}
+
+/* ACCEPTED STATUS - GREEN BACKGROUND */
+.approval-status.approved {
+  display: inline-flex;
+  align-items: center;
+  background: #DCFCE7 !important;
+  color: #15803D !important;
+  border: 1px solid #86EFAC !important;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-weight: 600;
+}
+
+
+/* REQUEST STATUS - LIGHT BLUE */
+.x-badge {
+  background: #DBEAFE !important;
+  color: #1D4ED8 !important;
+  border: 1px solid #BFDBFE !important;
+}
+
+/* CLIENT RESPONSE - LIGHT GREEN */
+.response-badge.accepted,
+.response-badge.ACCEPTED_BEFORE_DEADLINE {
+  background: #DCFCE7 !important;
+  color: #15803D !important;
+  border: 1px solid #86EFAC !important;
+}
+
+/* CLIENT RESPONSE - LIGHT RED */
+.response-badge.rejected,
+.response-badge.closed {
+  background: #FDE8E8 !important;
+  color: #B91C1C !important;
+  border: 1px solid #FECACA !important;
+}
+
+/* KEEP REJECTED AND CLOSED ROW FULL LIGHT RED */
+tbody tr.response-closed-row td,
+tbody tr.response-rejected-row td {
+  background: #FDE8E8 !important;
+}
+
+
+
+/* ACCEPTED TEXT ONLY - NO GREEN BADGE BACKGROUND */
+tbody tr.response-rejected-row .approval-status.approved,
+tbody tr.response-closed-row .approval-status.approved {
+  background: transparent !important;
+  color: #15803D !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ACCEPTED RESPONSE TEXT ONLY INSIDE REJECTED/CLOSED ROW */
+tbody tr.response-rejected-row .response-badge.ACCEPTED_BEFORE_DEADLINE,
+tbody tr.response-rejected-row .response-badge.ACCEPTED,
+tbody tr.response-closed-row .response-badge.ACCEPTED_BEFORE_DEADLINE,
+tbody tr.response-closed-row .response-badge.ACCEPTED {
+  background: transparent !important;
+  color: #15803D !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* KEEP THE WHOLE REJECTED/CLOSED ROW LIGHT RED */
+tbody tr.response-rejected-row td,
+tbody tr.response-closed-row td {
+  background: #FDE8E8 !important;
+}
+

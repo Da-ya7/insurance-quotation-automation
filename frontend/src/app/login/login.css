@@ -155,22 +155,34 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 16px;
 }
 
+/* WENXT COMPANY LOGO IMAGE */
+
 .logo-symbol {
-  position: absolute;
-  top: -32px;
-  right: -28px;
-  width: auto;
-  height: auto;
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 90px;
+  height: 90px;
   border: none;
-  border-radius: 0;
+  border-radius: 10px;
   background: transparent;
-  color: #082c68;
-  font-size: 36px;
-  transform: rotate(-15deg);
+  transform: none;
 }
+
+.login-wenxt-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+/* IQAS / WENXT TEXT */
 
 .logo-text {
   position: relative;
@@ -189,7 +201,7 @@
 .logo-wenxt {
   position: relative;
   margin-top: 5px;
-  padding-left: 105px;
+  padding-left: 0;
   color: #0876df;
   font-size: clamp(25px, 2.3vw, 34px);
   font-weight: 800;
@@ -202,7 +214,7 @@
 .logo-technologies {
   display: block;
   margin-top: 4px;
-  padding-left: 105px;
+  padding-left: 0;
   color: #0876df;
   font-size: clamp(12px, 1vw, 15px);
   font-weight: 600;
@@ -592,6 +604,15 @@
     padding-right: 6%;
   }
 
+  .brand-logo {
+    gap: 12px;
+  }
+
+  .logo-symbol {
+    width: 75px;
+    height: 75px;
+  }
+
   .workflow {
     gap: 5px;
   }
@@ -640,6 +661,19 @@
 
   .brand-header {
     margin-bottom: 35px;
+  }
+
+  .brand-logo {
+    gap: 12px;
+  }
+
+  .logo-symbol {
+    width: 75px;
+    height: 75px;
+  }
+
+  .logo-iqas {
+    font-size: clamp(45px, 9vw, 65px);
   }
 
   .hero-content h1 {
@@ -691,19 +725,28 @@
     min-height: 760px;
   }
 
+  .brand-logo {
+    gap: 9px;
+  }
+
+  .logo-symbol {
+    width: 60px;
+    height: 60px;
+  }
+
   .logo-iqas {
-    font-size: 54px;
+    font-size: 45px;
   }
 
   .logo-wenxt {
-    padding-left: 70px;
-    font-size: 24px;
+    padding-left: 0;
+    font-size: 22px;
   }
 
   .logo-technologies {
-    padding-left: 70px;
-    font-size: 11px;
-    letter-spacing: 1.2px;
+    padding-left: 0;
+    font-size: 10px;
+    letter-spacing: 1px;
   }
 
   .workflow {

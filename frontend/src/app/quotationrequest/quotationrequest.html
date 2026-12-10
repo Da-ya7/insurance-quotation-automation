@@ -204,7 +204,10 @@
 
           <ng-container *ngFor="let request of paginatedRequests">
 
-            <tr [class.x-row-selected]="request.id === selectedId">
+            <tr
+  [class.x-row-selected]="request.id === selectedId"
+  [class.response-closed-row]="getResponseStatus(request) === 'CLOSED'"
+  [class.response-rejected-row]="getResponseStatus(request) === 'REJECTED' || request.approvalStatus === 'REJECTED'">
 
               <!-- REQUEST ID -->
               <td>
@@ -698,6 +701,8 @@
 
                     <!-- STAGE 1 -->
                     <div class="tracking-step"
+                      [class.closed-response]="getTrackingOutcome(trackingQ) === 'CLOSED'"
+                      [class.rejected-outcome]="getTrackingOutcome(trackingQ) === 'REJECTED'"
                       *ngIf="shouldShowTrackingStage(trackingQ, 0)"
                       [class.completed]="getTrackingStageIndex(trackingQ) >= 0"
                       [class.current]="getTrackingStageIndex(trackingQ) === 0">
@@ -729,6 +734,8 @@
 
                     <!-- STAGE 2 -->
                     <div class="tracking-step"
+                      [class.closed-response]="getTrackingOutcome(trackingQ) === 'CLOSED'"
+                      [class.rejected-outcome]="getTrackingOutcome(trackingQ) === 'REJECTED'"
                       *ngIf="shouldShowTrackingStage(trackingQ, 1)"
                       [class.completed]="getTrackingStageIndex(trackingQ) >= 1"
                       [class.current]="getTrackingStageIndex(trackingQ) === 1"
@@ -793,6 +800,8 @@
 
                     <!-- STAGE 3 -->
                     <div class="tracking-step"
+                      [class.closed-response]="getTrackingOutcome(trackingQ) === 'CLOSED'"
+                      [class.rejected-outcome]="getTrackingOutcome(trackingQ) === 'REJECTED'"
                       *ngIf="shouldShowTrackingStage(trackingQ, 2)"
                       [class.completed]="getTrackingStageIndex(trackingQ) >= 2"
                       [class.current]="getTrackingStageIndex(trackingQ) === 2"
@@ -861,6 +870,8 @@
 
                     <!-- STAGE 4 -->
                     <div class="tracking-step"
+                      [class.closed-response]="getTrackingOutcome(trackingQ) === 'CLOSED'"
+                      [class.rejected-outcome]="getTrackingOutcome(trackingQ) === 'REJECTED'"
                       *ngIf="shouldShowTrackingStage(trackingQ, 3)"
                       [class.completed]="getTrackingStageIndex(trackingQ) >= 3"
                       [class.current]="getTrackingStageIndex(trackingQ) === 3">
@@ -888,6 +899,8 @@
 
                     <!-- STAGE 5 -->
                     <div class="tracking-step"
+                      [class.closed-response]="getTrackingOutcome(trackingQ) === 'CLOSED'"
+                      [class.rejected-outcome]="getTrackingOutcome(trackingQ) === 'REJECTED'"
                       *ngIf="shouldShowTrackingStage(trackingQ, 4)"
                       [class.completed]="getTrackingStageIndex(trackingQ) >= 4"
                       [class.current]="getTrackingStageIndex(trackingQ) === 4">
@@ -1043,3 +1056,8 @@
   </div>
 
 </div>
+
+
+
+
+
