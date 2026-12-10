@@ -1,3 +1,4 @@
+
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -9,16 +10,15 @@ import { Observable } from 'rxjs';
 
 export interface LoginResponse {
   token: string;
-  role: 'ADMIN' | 'OPERATIONS' | string;
+  role: 'ADMIN' | 'VIEWER';
   name: string;
+  userId: number;
 }
 
 // ------------------------------------------------------------------ user management
 
 export type UserRole =
   | 'ADMIN'
-  | 'OPERATIONS'
-  | 'APPROVER'
   | 'VIEWER';
 
 export interface ManagedUser {
@@ -35,20 +35,42 @@ export interface CreateManagedUser {
   role: UserRole;
 }
 
-// ------------------------------------------------------------------ internal approval notifications
+export interface ViewerUserManagementPermissions {
+  canCreateUsers: boolean;
+}
+
+// ------------------------------------------------------------------ approval status
 
 export type ApprovalStatus =
   | 'PENDING'
   | 'APPROVED'
   | 'REJECTED';
 
+// ------------------------------------------------------------------ internal approval notifications
+
 export interface RequestApprovalDto {
   id: number;
   requestId: number;
   clientName: string;
+
+  // Original Viewer who submitted the request
   requestedBy: string;
   requestedByEmail: string;
+
+  // Admin assigned for recommendation
+  assignedAdmin?: string | null;
+  assignedAdminEmail?: string | null;
+
+  // Viewer assigned for final review
+  assignedViewer?: string | null;
+  assignedViewerEmail?: string | null;
+
   approvalStatus: ApprovalStatus;
+
+  adminRecommendation?: ApprovalStatus | null;
+  adminRecommendationComments?: string | null;
+  adminRecommendedAt?: string | null;
+
   requestedAt: string;
   decidedAt: string | null;
   comments: string | null;
@@ -627,10 +649,17 @@ export class ApiService {
     );
   }
 
-  // ---- user management (ADMIN only)
+  // ---- user management
 
   managedUsers(): Observable<ManagedUser[]> {
     return this.http.get<ManagedUser[]>('/api/admin/users');
+  }
+
+  viewerUserManagementPermissions():
+    Observable<ViewerUserManagementPermissions> {
+    return this.http.get<ViewerUserManagementPermissions>(
+      '/api/admin/users/permissions'
+    );
   }
 
   createManagedUser(
@@ -658,7 +687,7 @@ export class ApiService {
     );
   }
 
-  // ---- internal approval notifications (APPROVER only)
+  // ---- internal approval notifications (ADMIN)
 
   pendingApprovals(): Observable<RequestApprovalDto[]> {
     return this.http.get<RequestApprovalDto[]>(
@@ -673,6 +702,56 @@ export class ApiService {
   ): Observable<RequestApprovalDto> {
     return this.http.put<RequestApprovalDto>(
       `/api/request-approvals/${approvalId}/decision`,
+      { decision, comments }
+    );
+  }
+
+  // Admin: immediate final decision without Viewer review
+  directDecideApproval(
+    approvalId: number,
+    decision: 'APPROVED' | 'REJECTED',
+    comments: string | null = null
+  ): Observable<RequestApprovalDto> {
+    return this.http.put<RequestApprovalDto>(
+      `/api/request-approvals/${approvalId}/direct-decision`,
+      { decision, comments }
+    );
+  }
+
+  // ---- Viewer approval requests
+
+  // First stage: accepted quotation requests assigned to this Viewer.
+  eligibleRequests(): Observable<RequestDto[]> {
+    return this.http.get<RequestDto[]>(
+      '/api/request-approvals/eligible-requests'
+    );
+  }
+
+  // Submit a request from Viewer First Approval to the assigned Admin.
+  submitForApproval(
+    requestId: number
+  ): Observable<RequestApprovalDto> {
+    return this.http.post<RequestApprovalDto>(
+      `/api/request-approvals/requests/${requestId}/submit`,
+      {}
+    );
+  }
+
+  // Second stage: final-review tasks assigned to this Viewer.
+  myApprovals(): Observable<RequestApprovalDto[]> {
+    return this.http.get<RequestApprovalDto[]>(
+      '/api/request-approvals/my-approvals'
+    );
+  }
+
+  // Final decision by the Viewer assigned for final review.
+  finalizeApproval(
+    approvalId: number,
+    decision: 'APPROVED' | 'REJECTED',
+    comments: string | null = null
+  ): Observable<RequestApprovalDto> {
+    return this.http.put<RequestApprovalDto>(
+      `/api/request-approvals/${approvalId}/final-decision`,
       { decision, comments }
     );
   }

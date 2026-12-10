@@ -1,12 +1,35 @@
 
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  inject
+} from '@angular/core';
+
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ApiService, DashboardStats } from '../core/api.service';
-import { currentRole, currentUserName } from '../core/auth';
-import { GROUP_COLORS, groupLabel, shortDate } from '../core/format';
+
+import {
+  ApiService,
+  DashboardStats
+} from '../core/api.service';
+
+import {
+  currentRole,
+  currentUserName
+} from '../core/auth';
+
+import {
+  GROUP_COLORS,
+  groupLabel,
+  shortDate
+} from '../core/format';
+
 import { startPolling } from '../core/polling';
+
+// ============================================================
+// INTERFACES
+// ============================================================
 
 interface StatCard {
   title: string;
@@ -35,10 +58,18 @@ interface GroupRow {
   link: Record<string, string>;
 }
 
+// ============================================================
+// DASHBOARD COMPONENT
+// ============================================================
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink
+  ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css'
 })
@@ -48,26 +79,46 @@ export class Dashboard {
   private cdr = inject(ChangeDetectorRef);
   private router = inject(Router);
 
+  // ==========================================================
+  // USER DETAILS
+  // ==========================================================
+
   readonly userName = currentUserName() || 'User';
   readonly role = currentRole();
 
+  // ==========================================================
+  // DASHBOARD DATA
+  // ==========================================================
+
   stats: DashboardStats | null = null;
+
   cards: StatCard[] = [];
+
   groupRows: GroupRow[] = [];
+
   requestPoints: ChartPoint[] = [];
+
   quotationPoints: ChartPoint[] = [];
+
   requestLine = '';
+
   quotationLine = '';
+
   yTicks: { y: number; label: number }[] = [];
+
   xLabels: { x: number; label: string }[] = [];
+
   hasChartData = false;
+
   hasGroupData = false;
 
   loading = true;
+
   errorMessage = '';
 
   readonly W = 900;
   readonly H = 350;
+
   private readonly left = 60;
   private readonly right = 850;
   private readonly top = 40;
@@ -76,7 +127,12 @@ export class Dashboard {
   readonly shortDate = shortDate;
 
   showProfileMenu = false;
+
   searchQuery = '';
+
+  // ==========================================================
+  // SEARCH ITEMS
+  // ==========================================================
 
   searchItems = [
     { name: 'Dashboard', route: '/dashboard' },
@@ -91,24 +147,40 @@ export class Dashboard {
   ];
 
   get filteredItems() {
+
     const search = this.searchQuery.toLowerCase().trim();
+
     return search
-      ? this.searchItems.filter(i => i.name.toLowerCase().includes(search))
+      ? this.searchItems.filter(item =>
+          item.name.toLowerCase().includes(search)
+        )
       : [];
   }
 
-  // Automatic refresh every 30 seconds.
+  // ==========================================================
+  // DASHBOARD AUTO REFRESH
+  // ==========================================================
+
   private poller = startPolling(
     () => this.api.dashboardStats(),
+
     stats => {
+
       this.apply(stats);
+
       this.loading = false;
+
       this.errorMessage = '';
+
       this.cdr.markForCheck();
     },
+
     message => {
+
       this.errorMessage = message;
+
       this.loading = false;
+
       this.cdr.markForCheck();
     }
   );
@@ -117,7 +189,12 @@ export class Dashboard {
     this.poller.refresh();
   }
 
+  // ==========================================================
+  // APPLY DASHBOARD DATA
+  // ==========================================================
+
   private apply(s: DashboardStats): void {
+
     this.stats = s;
 
     this.cards = [
@@ -155,101 +232,166 @@ export class Dashboard {
     ];
 
     this.buildChart(s);
+
     this.buildGroups(s);
   }
 
+  // ==========================================================
+  // BUILD REQUEST STATUS GROUPS
+  // ==========================================================
+
   private buildGroups(s: DashboardStats): void {
+
     const rows = s.requestsByGroup ?? [];
-    const total = rows.reduce((sum, r) => sum + r.count, 0);
+
+    const total = rows.reduce(
+      (sum, row) => sum + row.count,
+      0
+    );
 
     this.hasGroupData = total > 0;
 
-    this.groupRows = rows.map(r => ({
-      group: r.group,
-      label: r.label || groupLabel(r.group),
-      count: r.count,
-      percentage: total ? Math.round((r.count / total) * 100) : 0,
-      color: GROUP_COLORS[r.group] ?? '#6b7280',
-      link: { group: r.group }
+    this.groupRows = rows.map(row => ({
+
+      group: row.group,
+
+      label: row.label || groupLabel(row.group),
+
+      count: row.count,
+
+      percentage: total
+        ? Math.round((row.count / total) * 100)
+        : 0,
+
+      color: GROUP_COLORS[row.group] ?? '#6b7280',
+
+      link: {
+        group: row.group
+      }
     }));
   }
 
+  // ==========================================================
+  // BUILD CHART
+  // ==========================================================
+
   private buildChart(s: DashboardStats): void {
+
     const days = s.dailyRequests ?? [];
+
     const rawMax = Math.max(
       0,
-      ...days.map(d => Math.max(d.requests, d.quotations))
+      ...days.map(day =>
+        Math.max(day.requests, day.quotations)
+      )
     );
 
     this.hasChartData = rawMax > 0;
 
     const max = this.niceMax(rawMax);
+
     const n = days.length;
 
     const stepX = n > 1
       ? (this.right - this.left) / (n - 1)
       : 0;
 
-    const yOf = (v: number) =>
-      this.bottom - (v / max) * (this.bottom - this.top);
+    const yOf = (value: number) =>
+      this.bottom -
+      (value / max) * (this.bottom - this.top);
 
-    const xOf = (i: number) =>
+    const xOf = (index: number) =>
       n > 1
-        ? this.left + i * stepX
+        ? this.left + index * stepX
         : (this.left + this.right) / 2;
 
-    const pts = (key: 'requests' | 'quotations'): ChartPoint[] =>
-      days.map((d, i) => ({
-        x: xOf(i),
-        y: yOf(d[key]),
-        label: d.date,
-        requests: d.requests,
-        quotations: d.quotations
+    const points = (
+      key: 'requests' | 'quotations'
+    ): ChartPoint[] =>
+
+      days.map((day, index) => ({
+
+        x: xOf(index),
+
+        y: yOf(day[key]),
+
+        label: day.date,
+
+        requests: day.requests,
+
+        quotations: day.quotations
       }));
 
-    this.requestPoints = pts('requests');
-    this.quotationPoints = pts('quotations');
+    this.requestPoints = points('requests');
+
+    this.quotationPoints = points('quotations');
 
     this.requestLine = this.requestPoints
-      .map(p => `${p.x},${p.y}`)
+      .map(point => `${point.x},${point.y}`)
       .join(' ');
 
     this.quotationLine = this.quotationPoints
-      .map(p => `${p.x},${p.y}`)
+      .map(point => `${point.x},${point.y}`)
       .join(' ');
 
-    this.yTicks = [0, 1, 2, 3, 4].map(i => ({
-      y: yOf((max / 4) * i),
-      label: Math.round((max / 4) * i * 100) / 100
+    this.yTicks = [0, 1, 2, 3, 4].map(index => ({
+
+      y: yOf((max / 4) * index),
+
+      label: Math.round((max / 4) * index * 100) / 100
     }));
 
     this.xLabels = days
-      .map((d, i) => ({
-        x: xOf(i),
-        label: d.date.slice(5)
+      .map((day, index) => ({
+
+        x: xOf(index),
+
+        label: day.date.slice(5)
       }))
-      .filter((_, i) => n <= 7 || i % 2 === 0 || i === n - 1);
+      .filter((_, index) =>
+        n <= 7 || index % 2 === 0 || index === n - 1
+      );
   }
 
-  private niceMax(v: number): number {
-    if (v <= 4) {
+  // ==========================================================
+  // CALCULATE CHART MAXIMUM
+  // ==========================================================
+
+  private niceMax(value: number): number {
+
+    if (value <= 4) {
       return 4;
     }
 
-    return Math.ceil(v / 4) * 4;
+    return Math.ceil(value / 4) * 4;
   }
-  
+
+  // ==========================================================
+  // NAVIGATION
+  // ==========================================================
+
   goToPage(route: string): void {
+
     this.router.navigate([route]);
+
     this.searchQuery = '';
   }
-  
+
+  // ==========================================================
+  // PROFILE MENU
+  // ==========================================================
+
   toggleProfileMenu(): void {
+
     this.showProfileMenu = !this.showProfileMenu;
   }
 
-  // Open the common Layout logout confirmation popup.
+  // ==========================================================
+  // LOGOUT
+  // ==========================================================
+
   logout(): void {
+
     this.showProfileMenu = false;
 
     window.dispatchEvent(

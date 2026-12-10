@@ -1,4 +1,3 @@
-
 package com.insurance.quotation.security;
 
 import java.io.IOException;
@@ -97,6 +96,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             + exception.getClass().getSimpleName()
                             + " - "
                             + exception.getMessage()
+            );
+        }
+
+        // TEMPORARY DEBUG: Display authenticated user and authorities.
+        var authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication != null && authentication.isAuthenticated()) {
+            System.out.println(
+                    "JWT DEBUG | URL: " + request.getRequestURI()
+                            + " | User: " + authentication.getName()
+                            + " | Authorities: " + authentication.getAuthorities()
+            );
+        } else {
+            System.out.println(
+                    "JWT DEBUG | URL: " + request.getRequestURI()
+                            + " | No authenticated user"
             );
         }
 

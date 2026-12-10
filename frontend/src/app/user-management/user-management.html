@@ -1,4 +1,3 @@
-
 <div class="user-page">
 
   <!-- FIXED PAGE HEADER -->
@@ -22,8 +21,8 @@
           Create users, manage their roles and review approval notifications
         </p>
 
-        <p *ngIf="isApprover">
-          Review pending client approval requests
+        <p *ngIf="isViewer">
+          Review client-accepted quotation requests and submit them to Admin
         </p>
       </div>
     </div>
@@ -41,8 +40,132 @@
       {{ error }}
     </p>
 
-    <!-- ADMIN: CREATE USER -->
-    <div class="user-container" *ngIf="isAdmin">
+    <!-- CHECKING PERMISSIONS -->
+    <div class="user-container" *ngIf="permissionsLoading">
+      Checking user-management permissions...
+    </div>
+
+    <!-- =====================================================
+         VIEWER: FIRST APPROVAL — SEND TO ADMIN
+         ===================================================== -->
+    <div
+      id="first-approval"
+      class="user-container pending-approvals-section"
+      *ngIf="isViewer">
+
+      <div class="section-header">
+        <div>
+          <h2>First Approval — Send to Admin</h2>
+          <p>
+            Client-accepted quotation requests assigned to you.
+            Submit a request when you are ready for Admin review.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="loadEligibleRequests()"
+          [disabled]="loadingEligibleRequests">
+          {{ loadingEligibleRequests ? 'Refreshing...' : 'Refresh' }}
+        </button>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>REQUEST ID</th>
+              <th>CLIENT NAME</th>
+              <th>CLIENT EMAIL</th>
+              <th>INSURANCE TYPE</th>
+              <th>PURPOSE</th>
+              <th>STATUS</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+
+          <tbody>
+
+            <tr *ngFor="let request of eligibleRequests">
+              <td>
+                <strong>#{{ request.id }}</strong>
+              </td>
+
+              <td>
+                <strong>
+                  {{ request.clientName || 'Name not available' }}
+                </strong>
+              </td>
+
+              <td>
+                {{ request.clientEmail || '-' }}
+              </td>
+
+              <td>
+                {{ request.policyType || '-' }}
+              </td>
+
+              <td>
+                {{ request.purpose || '-' }}
+              </td>
+
+              <td>
+                <span class="approval-status pending">
+                  Client Accepted
+                </span>
+              </td>
+
+              <td class="approval-action-cell">
+                <button
+                  type="button"
+                  class="primary-btn"
+                  (click)="submitForAdminReview(request.id)"
+                  [disabled]="submittingRequestId === request.id">
+
+                  {{
+                    submittingRequestId === request.id
+                      ? 'Submitting...'
+                      : 'Submit for Admin Review'
+                  }}
+
+                </button>
+              </td>
+            </tr>
+
+            <tr *ngIf="loadingEligibleRequests">
+              <td colspan="7" class="empty-row">
+                Loading eligible quotation requests...
+              </td>
+            </tr>
+
+            <tr
+              *ngIf="
+                !loadingEligibleRequests &&
+                eligibleRequests.length === 0
+              ">
+              <td colspan="7" class="empty-row">
+                No client-accepted quotation requests are waiting for your submission.
+              </td>
+            </tr>
+
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        Requests waiting for your submission:
+        <strong>{{ eligibleRequests.length }}</strong>
+      </div>
+
+    </div>
+
+    <!-- =====================================================
+         MAIN ADMIN: CREATE USER
+         ===================================================== -->
+    <div
+      class="user-container"
+      *ngIf="canManageUsers && !permissionsLoading">
 
       <div class="section-header">
         <div>
@@ -109,8 +232,12 @@
       </form>
     </div>
 
-    <!-- ADMIN: EXISTING USERS -->
-    <div class="user-container users-container" *ngIf="isAdmin">
+    <!-- =====================================================
+         MAIN ADMIN: EXISTING USERS
+         ===================================================== -->
+    <div
+      class="user-container users-container"
+      *ngIf="canManageUsers && !permissionsLoading">
 
       <div class="section-header">
         <div>
@@ -206,7 +333,9 @@
 
     </div>
 
-    <!-- ADMIN AND APPROVER: IN-APP APPROVAL NOTIFICATIONS -->
+    <!-- =====================================================
+         ADMIN: PENDING APPROVAL NOTIFICATIONS
+         ===================================================== -->
     <div
       id="pending-approvals"
       class="user-container pending-approvals-section"
@@ -215,7 +344,7 @@
       <div class="section-header">
         <div>
           <h2>Pending Approval Notifications</h2>
-          <p>Viewer-submitted requests waiting for your decision</p>
+          <p>Viewer-submitted requests waiting for your recommendation</p>
         </div>
 
         <button
@@ -246,7 +375,9 @@
                 <strong>#{{ approval.requestId }}</strong>
               </td>
 
-              <td>{{ approval.clientName || 'Name not available' }}</td>
+              <td>
+                {{ approval.clientName || 'Name not available' }}
+              </td>
 
               <td>
                 <strong>{{ approval.requestedBy }}</strong>
@@ -254,7 +385,9 @@
                 <small>{{ approval.requestedByEmail }}</small>
               </td>
 
-              <td>{{ approval.requestedAt | date:'medium' }}</td>
+              <td>
+                {{ approval.requestedAt | date:'medium' }}
+              </td>
 
               <td class="approval-action-cell">
 
@@ -272,7 +405,7 @@
                     class="primary-btn approval-approve-btn"
                     (click)="openApprovalConfirmation(approval, 'APPROVED')"
                     [disabled]="decidingApprovalId === approval.id">
-                    {{ decidingApprovalId === approval.id ? 'Processing...' : 'Approve' }}
+                    {{ decidingApprovalId === approval.id ? 'Processing...' : 'Recommend Approve' }}
                   </button>
 
                   <button
@@ -280,7 +413,26 @@
                     class="secondary-btn approval-reject-btn"
                     (click)="openApprovalConfirmation(approval, 'REJECTED')"
                     [disabled]="decidingApprovalId === approval.id">
-                    Reject
+                    Recommend Reject
+                  </button>
+
+                  <!-- DIRECT DECISIONS: MAIN ADMIN ONLY -->
+                  <button
+                    *ngIf="isMainAdmin"
+                    type="button"
+                    class="primary-btn approval-approve-btn"
+                    (click)="openDirectApprovalConfirmation(approval, 'APPROVED')"
+                    [disabled]="decidingApprovalId === approval.id">
+                    Direct Approve
+                  </button>
+
+                  <button
+                    *ngIf="isMainAdmin"
+                    type="button"
+                    class="secondary-btn approval-reject-btn"
+                    (click)="openDirectApprovalConfirmation(approval, 'REJECTED')"
+                    [disabled]="decidingApprovalId === approval.id">
+                    Direct Reject
                   </button>
 
                 </div>
@@ -313,7 +465,9 @@
 
   </div>
 
-  <!-- DELETE CONFIRMATION POPUP -->
+  <!-- =====================================================
+       DELETE CONFIRMATION POPUP
+       ===================================================== -->
   <div
     class="logout-confirm-overlay"
     *ngIf="userToDelete"
@@ -367,7 +521,9 @@
     </div>
   </div>
 
-  <!-- APPROVE / REJECT CONFIRMATION POPUP -->
+  <!-- =====================================================
+       ADMIN APPROVE / REJECT CONFIRMATION POPUP
+       ===================================================== -->
   <div
     class="logout-confirm-overlay"
     *ngIf="approvalToDecide && approvalDecision"
@@ -388,13 +544,16 @@
       </div>
 
       <h2 id="approval-modal-title">
-        Confirm {{ approvalDecision === 'APPROVED' ? 'Approval' : 'Rejection' }}
+        Confirm {{ approvalDecision === 'APPROVED' ? 'Recommendation' : 'Recommendation' }}
       </h2>
 
       <p>
-        Are you sure you want to
-        <strong>{{ approvalDecision === 'APPROVED' ? 'approve' : 'reject' }}</strong>
-        the request for
+        Are you sure you want to send an Admin
+        <strong>
+          {{ approvalDecision === 'APPROVED' ? 'approval' : 'rejection' }}
+          recommendation
+        </strong>
+        for
         <strong>{{ approvalToDecide.clientName || 'this client' }}</strong>?
       </p>
 
@@ -417,7 +576,74 @@
           [disabled]="decidingApprovalId !== null">
           {{ decidingApprovalId !== null
             ? 'Processing...'
-            : 'Confirm ' + (approvalDecision === 'APPROVED' ? 'Approve' : 'Reject') }}
+            : 'Confirm ' + (approvalDecision === 'APPROVED' ? 'Recommendation' : 'Recommendation') }}
+        </button>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- =====================================================
+       ADMIN DIRECT FINAL APPROVE / REJECT CONFIRMATION POPUP
+       ===================================================== -->
+  <div
+    class="logout-confirm-overlay"
+    *ngIf="directApprovalToDecide && directApprovalDecision"
+    (click)="cancelDirectApprovalConfirmation()">
+
+    <div
+      class="logout-confirm-popup"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="direct-approval-modal-title"
+      (click)="$event.stopPropagation()">
+
+      <div
+        class="logout-confirm-icon"
+        [class.approve-popup-icon]="directApprovalDecision === 'APPROVED'"
+        [class.reject-popup-icon]="directApprovalDecision === 'REJECTED'">
+        !
+      </div>
+
+      <h2 id="direct-approval-modal-title">
+        Confirm Direct {{ directApprovalDecision === 'APPROVED' ? 'Approval' : 'Rejection' }}
+      </h2>
+
+      <p>
+        Are you sure you want to make a
+        <strong>
+          final {{ directApprovalDecision === 'APPROVED' ? 'approval' : 'rejection' }}
+        </strong>
+        decision for
+        <strong>{{ directApprovalToDecide.clientName || 'this client' }}</strong>
+        (Request #{{ directApprovalToDecide.requestId }})?
+      </p>
+
+      <p class="delete-modal-warning">
+        This is an immediate final decision by Admin. It bypasses the Viewer final-review process.
+      </p>
+
+      <div class="logout-confirm-actions">
+
+        <button
+          type="button"
+          class="logout-cancel-btn"
+          (click)="cancelDirectApprovalConfirmation()"
+          [disabled]="decidingApprovalId !== null">
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          class="logout-confirm-btn"
+          [class.approve-action-confirm-btn]="directApprovalDecision === 'APPROVED'"
+          [class.reject-action-confirm-btn]="directApprovalDecision === 'REJECTED'"
+          (click)="confirmDirectApprovalDecision()"
+          [disabled]="decidingApprovalId !== null">
+          {{ decidingApprovalId !== null
+            ? 'Processing...'
+            : 'Confirm Direct ' + (directApprovalDecision === 'APPROVED' ? 'Approve' : 'Reject') }}
         </button>
 
       </div>

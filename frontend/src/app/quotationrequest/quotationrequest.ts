@@ -1,10 +1,11 @@
+
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
 
 import {
   ApiService,
@@ -34,13 +35,30 @@ import { startPolling } from '../core/polling';
 
 import { ClientAvatarComponent } from '../shared/client-avatar/client-avatar.component';
 
+interface ApprovalWorkflowDto {
+  id: number;
+  requestId: number;
+  clientName?: string;
+  requestedBy?: number;
+  requestedByEmail?: string;
+  assignedAdmin?: number;
+  assignedAdminEmail?: string;
+  approvalStatus: string;
+  adminRecommendation?: 'APPROVED' | 'REJECTED' | null;
+  adminRecommendationComments?: string | null;
+  adminRecommendedAt?: string | null;
+  requestedAt?: string | null;
+  decidedAt?: string | null;
+  comments?: string | null;
+  decidedBy?: number | null;
+}
+
 @Component({
   selector: 'app-quotationrequest',
   standalone: true,
   imports: [
     CommonModule,
     FormsModule,
-    RouterLink,
     ClientAvatarComponent
   ],
   templateUrl: './quotationrequest.html',
@@ -84,6 +102,9 @@ export class Quotationrequest {
   requests: RequestDto[] = [];
   summary: RequestSummary | null = null;
 
+  // Approval records used to display the workflow status.
+  approvals: ApprovalWorkflowDto[] = [];
+
   statusOptions = new Map<string, string>();
 
   detail: RequestDetailDto | null = null;
@@ -108,51 +129,139 @@ export class Quotationrequest {
   errorMessage = '';
   lastUpdated: Date | null = null;
 
-  // Internal approval action state.
+  // Admin recommendation action state.
   approvalActionRequestId: number | null = null;
   approvalMessage = '';
   approvalError = '';
 
-  // Shared centred confirmation popup.
+  // Admin confirmation popup state.
   showApprovalConfirm = false;
   pendingApprovalRequestId: number | null = null;
   pendingDecision: 'APPROVED' | 'REJECTED' | null = null;
 
-  // Identifies a Viewer submission confirmation.
-  pendingViewerSubmission = false;
-
   // =========================================================
-  // USER ROLE
+  // USER ROLE AND USER ID
   // =========================================================
 
   get loggedInRole(): string {
     return currentRole().toUpperCase().replace('ROLE_', '');
   }
 
+  get isAdmin(): boolean {
+    return this.loggedInRole === 'ADMIN';
+  }
+
   get isViewer(): boolean {
     return this.loggedInRole === 'VIEWER';
   }
 
-  get isApprover(): boolean {
-    return this.loggedInRole === 'APPROVER'
-      || this.loggedInRole === 'ADMIN';
+  get loggedInUserId(): number | null {
+
+    const storedId = localStorage.getItem('userId');
+
+    if (!storedId) {
+      return null;
+    }
+
+    const id = Number(storedId);
+
+    return Number.isFinite(id) && id > 0
+      ? id
+      : null;
+  }
+
+  // =========================================================
+  // APPROVAL RECORD HELPERS
+  // =========================================================
+
+  getApprovalForRequest(
+    requestId: number
+  ): ApprovalWorkflowDto | undefined {
+
+    return this.approvals.find(
+      approval => Number(approval.requestId) === Number(requestId)
+    );
+  }
+
+  /**
+   * Checks whether a Viewer is assigned to this request.
+   * This page only displays "Waiting for Viewer".
+   * The actual submission action is available in User Management.
+   */
+  hasAssignedViewer(
+    request: RequestDto | null | undefined
+  ): boolean {
+
+    if (!request) {
+      return false;
+    }
+
+    const assignedToId = (
+      request as RequestDto & {
+        assignedToId?: number | null;
+      }
+    ).assignedToId;
+
+    return (
+      assignedToId !== null &&
+      assignedToId !== undefined &&
+      Number(assignedToId) > 0
+    );
+  }
+
+  getAdminRecommendationLabel(
+    approval: ApprovalWorkflowDto
+  ): string {
+
+    if (approval.adminRecommendation === 'APPROVED') {
+      return 'Admin recommends approval';
+    }
+
+    if (approval.adminRecommendation === 'REJECTED') {
+      return 'Admin recommends rejection';
+    }
+
+    return 'Waiting for Admin recommendation';
+  }
+
+  // =========================================================
+  // LOAD APPROVALS FOR CURRENT USER
+  // =========================================================
+
+  private getApprovalsForCurrentUser() {
+
+    if (this.isAdmin) {
+      return this.http.get<ApprovalWorkflowDto[]>(
+        '/api/request-approvals/pending'
+      );
+    }
+
+    if (this.isViewer) {
+      return this.http.get<ApprovalWorkflowDto[]>(
+        '/api/request-approvals/my-approvals'
+      );
+    }
+
+    return of([] as ApprovalWorkflowDto[]);
   }
 
   // =========================================================
   // AUTOMATIC POLLING
-  // LOAD REQUEST LIST AND SUMMARY
+  // LOAD REQUEST LIST, SUMMARY AND APPROVALS
   // =========================================================
 
   private poller = startPolling(
     () => forkJoin({
       list: this.api.requests(this.status, this.group),
-      summary: this.api.requestSummary()
+      summary: this.api.requestSummary(),
+      approvals: this.getApprovalsForCurrentUser()
     }),
 
-    ({ list, summary }) => {
+    ({ list, summary, approvals }) => {
 
       this.requests = list;
       this.summary = summary;
+      this.approvals = approvals ?? [];
 
       list.forEach(r => {
         this.statusOptions.set(r.status, r.statusLabel);
@@ -192,8 +301,6 @@ export class Quotationrequest {
 
       next: response => {
 
-        // Ignore an outdated response if another request
-        // has been selected while this request was loading.
         if (
           sequence !== this.detailLoadSequence ||
           this.selectedId !== requestId
@@ -207,7 +314,6 @@ export class Quotationrequest {
 
         this.cdr.detectChanges();
 
-        // Scroll only after the selected request details load.
         if (this.shouldScrollToDetails) {
 
           this.shouldScrollToDetails = false;
@@ -317,7 +423,6 @@ export class Quotationrequest {
 
   // =========================================================
   // CLIENT RESPONSE STATUS
-  // THIS REPRESENTS THE LATEST QUOTATION RESPONSE.
   // =========================================================
 
   getResponseStatus(request: RequestDto): string {
@@ -325,7 +430,6 @@ export class Quotationrequest {
     const responseStatus =
       (request.responseStatus ?? '').trim().toUpperCase();
 
-    // Client acceptance takes priority over closure.
     if (
       responseStatus === 'ACCEPTED' ||
       responseStatus === 'ACCEPTED_BEFORE_DEADLINE'
@@ -337,7 +441,6 @@ export class Quotationrequest {
       return 'REJECTED';
     }
 
-    // Closed without a client response.
     if (
       request.closedAt &&
       (request.closureReason ?? '').toUpperCase() === 'NO_RESPONSE'
@@ -363,7 +466,6 @@ export class Quotationrequest {
       return 'NOT_SENT';
     }
 
-    // Quotation sent, waiting for the client's response.
     return 'PENDING';
   }
 
@@ -381,7 +483,6 @@ export class Quotationrequest {
 
   // =========================================================
   // CHECK WHETHER THE CLIENT HAS ACCEPTED
-  // ONLY CLIENT ACCEPTANCE ALLOWS INTERNAL APPROVAL.
   // =========================================================
 
   hasClientAccepted(request: RequestDto): boolean {
@@ -390,7 +491,6 @@ export class Quotationrequest {
 
   // =========================================================
   // INTERNAL APPROVAL STATUS
-  // THIS IS SEPARATE FROM THE CLIENT EMAIL RESPONSE.
   // =========================================================
 
   getInternalApprovalStatus(request: RequestDto): string {
@@ -469,32 +569,30 @@ export class Quotationrequest {
   }
 
   // =========================================================
-  // ADMIN / APPROVER BUTTON VISIBILITY
-  // ONLY CLIENT-ACCEPTED REQUESTS CAN BE DECIDED.
+  // ADMIN BUTTON VISIBILITY
+  // ONLY ASSIGNED ADMIN CAN RECOMMEND
   // =========================================================
 
   canDecideRequest(request: RequestDto): boolean {
 
-    if (!this.isApprover) {
+    if (
+      !this.isAdmin ||
+      !this.hasClientAccepted(request) ||
+      this.loggedInUserId === null
+    ) {
       return false;
     }
 
-    // A client rejection, pending response, or closed request
-    // must never allow an internal approval decision.
-    if (!this.hasClientAccepted(request)) {
-      return false;
-    }
+    const approval = this.getApprovalForRequest(request.id);
 
-    const approvalStatus =
-      this.getInternalApprovalStatus(request);
-
-    // A pending Viewer submission can still be decided.
-    // Final decisions cannot be changed.
-    return !approvalStatus || approvalStatus === 'PENDING';
+    return !!approval
+      && approval.approvalStatus?.toUpperCase() === 'PENDING'
+      && !approval.adminRecommendation
+      && Number(approval.assignedAdmin) === this.loggedInUserId;
   }
 
   // =========================================================
-  // CLIENT RESPONSE MESSAGE FOR ADMIN / APPROVER
+  // CLIENT RESPONSE MESSAGE FOR ADMIN
   // =========================================================
 
   getApprovalWaitingMessage(request: RequestDto): string {
@@ -524,53 +622,7 @@ export class Quotationrequest {
   }
 
   // =========================================================
-  // VIEWER: OPEN CENTRED SUBMISSION CONFIRMATION
-  // =========================================================
-
-  requestApproval(requestId: number): void {
-
-    if (!this.isViewer) {
-      return;
-    }
-
-    if (this.approvalActionRequestId !== null) {
-      return;
-    }
-
-    const request = this.requests.find(r => r.id === requestId);
-
-    if (!request) {
-      this.approvalError =
-        'Request not found. Please refresh the page.';
-      return;
-    }
-
-    // Viewer cannot submit a request unless the client accepted.
-    if (!this.hasClientAccepted(request)) {
-      this.approvalError =
-        'Only a client-accepted quotation can be submitted for internal approval.';
-      return;
-    }
-
-    if (this.getInternalApprovalStatus(request)) {
-      this.approvalError =
-        'An approval request has already been submitted or decided.';
-      return;
-    }
-
-    this.pendingApprovalRequestId = requestId;
-    this.pendingDecision = null;
-    this.pendingViewerSubmission = true;
-    this.showApprovalConfirm = true;
-
-    this.approvalError = '';
-    this.approvalMessage = '';
-
-    this.cdr.markForCheck();
-  }
-
-  // =========================================================
-  // ADMIN / APPROVER: APPROVE OR REJECT
+  // ADMIN: OPEN RECOMMENDATION CONFIRMATION
   // =========================================================
 
   decideRequest(
@@ -578,7 +630,7 @@ export class Quotationrequest {
     decision: 'APPROVED' | 'REJECTED'
   ): void {
 
-    if (!this.isApprover) {
+    if (!this.isAdmin) {
       return;
     }
 
@@ -594,37 +646,30 @@ export class Quotationrequest {
       return;
     }
 
-    // Client rejection must block BOTH internal decisions.
     if (!this.hasClientAccepted(request)) {
       this.approvalError =
-        'The client must accept the quotation before an internal approval decision.';
+        'The client must accept the quotation before an internal approval recommendation.';
       return;
     }
 
-    const approvalStatus =
-      this.getInternalApprovalStatus(request);
-
-    if (
-      approvalStatus === 'APPROVED' ||
-      approvalStatus === 'REJECTED'
-    ) {
+    if (!this.canDecideRequest(request)) {
       this.approvalError =
-        'This request already has a final approval decision.';
+        'This approval is not assigned to your Admin account or has already been reviewed.';
       return;
     }
 
     this.pendingApprovalRequestId = requestId;
     this.pendingDecision = decision;
-    this.pendingViewerSubmission = false;
     this.showApprovalConfirm = true;
 
     this.approvalError = '';
+    this.approvalMessage = '';
 
     this.cdr.markForCheck();
   }
 
   // =========================================================
-  // CANCEL CENTRED CONFIRMATION POPUP
+  // CANCEL ADMIN CONFIRMATION POPUP
   // =========================================================
 
   cancelApprovalDecision(): void {
@@ -632,119 +677,33 @@ export class Quotationrequest {
     this.showApprovalConfirm = false;
     this.pendingApprovalRequestId = null;
     this.pendingDecision = null;
-    this.pendingViewerSubmission = false;
 
     this.cdr.markForCheck();
   }
 
   // =========================================================
-  // CONFIRM VIEWER SUBMISSION OR ADMIN / APPROVER DECISION
+  // CONFIRM ADMIN RECOMMENDATION
   // =========================================================
 
   confirmApprovalDecision(): void {
 
     const requestId = this.pendingApprovalRequestId;
     const decision = this.pendingDecision;
-    const isViewerSubmission = this.pendingViewerSubmission;
 
-    if (requestId === null) {
-      return;
-    }
-
-    if (!isViewerSubmission && decision === null) {
+    if (requestId === null || decision === null) {
       return;
     }
 
     this.showApprovalConfirm = false;
     this.pendingApprovalRequestId = null;
     this.pendingDecision = null;
-    this.pendingViewerSubmission = false;
 
-    if (isViewerSubmission) {
-      this.executeViewerApprovalSubmission(requestId);
-      return;
-    }
-
-    if (decision !== null) {
-      this.executeDecision(requestId, decision);
-    }
+    this.executeDecision(requestId, decision);
   }
 
   // =========================================================
-  // VIEWER: ACTUALLY SUBMIT APPROVAL REQUEST
-  // =========================================================
-
-  private executeViewerApprovalSubmission(requestId: number): void {
-
-    if (!this.isViewer) {
-      return;
-    }
-
-    if (this.approvalActionRequestId !== null) {
-      return;
-    }
-
-    const request = this.requests.find(r => r.id === requestId);
-
-    // Recheck client acceptance immediately before the API call.
-    if (!request || !this.hasClientAccepted(request)) {
-      this.approvalError =
-        'Only a client-accepted quotation can be submitted for internal approval. Please refresh the page.';
-      this.cdr.markForCheck();
-      return;
-    }
-
-    if (this.getInternalApprovalStatus(request)) {
-      this.approvalError =
-        'An approval request has already been submitted or decided.';
-      this.cdr.markForCheck();
-      return;
-    }
-
-    this.approvalActionRequestId = requestId;
-    this.approvalMessage = '';
-    this.approvalError = '';
-
-    this.http.post<{ approvalStatus: 'PENDING' }>(
-      `/api/request-approvals/requests/${requestId}/submit`,
-      {}
-    ).subscribe({
-
-      next: response => {
-
-        this.requests = this.requests.map(r =>
-          r.id === requestId
-            ? {
-                ...r,
-                approvalStatus: response.approvalStatus || 'PENDING'
-              }
-            : r
-        );
-
-        this.approvalMessage =
-          `Approval request submitted for Request #${requestId}.`;
-
-        this.approvalActionRequestId = null;
-
-        this.cdr.markForCheck();
-        this.poller.refresh();
-      },
-
-      error: err => {
-
-        this.approvalError = errorMessage(
-          err,
-          'Could not submit the approval request.'
-        );
-
-        this.approvalActionRequestId = null;
-        this.cdr.markForCheck();
-      }
-    });
-  }
-
-  // =========================================================
-  // ADMIN / APPROVER: EXECUTE APPROVAL OR REJECTION
+  // ADMIN: SUBMIT RECOMMENDATION
+  // APPROVAL STATUS REMAINS PENDING
   // =========================================================
 
   private executeDecision(
@@ -752,45 +711,34 @@ export class Quotationrequest {
     decision: 'APPROVED' | 'REJECTED'
   ): void {
 
-    if (!this.isApprover) {
-      return;
-    }
-
-    if (this.approvalActionRequestId !== null) {
+    if (
+      !this.isAdmin ||
+      this.approvalActionRequestId !== null
+    ) {
       return;
     }
 
     const request = this.requests.find(r => r.id === requestId);
-
-    // Recheck client acceptance immediately before the API call.
-    if (!request || !this.hasClientAccepted(request)) {
-      this.approvalError =
-        'Only a client-accepted quotation can receive an internal approval decision. Please refresh the page.';
-      this.cdr.markForCheck();
-      return;
-    }
-
-    const approvalStatus =
-      this.getInternalApprovalStatus(request);
+    const approval = this.getApprovalForRequest(requestId);
 
     if (
-      approvalStatus === 'APPROVED' ||
-      approvalStatus === 'REJECTED'
+      !request ||
+      !approval ||
+      !this.hasClientAccepted(request) ||
+      !this.canDecideRequest(request)
     ) {
       this.approvalError =
-        'This request already has a final approval decision.';
+        'This approval is not assigned to you or is no longer available.';
       this.cdr.markForCheck();
       return;
     }
-
-    const action = decision === 'APPROVED' ? 'approve' : 'reject';
 
     this.approvalActionRequestId = requestId;
     this.approvalMessage = '';
     this.approvalError = '';
 
-    this.http.post<{ approvalStatus: 'APPROVED' | 'REJECTED' }>(
-      `/api/request-approvals/requests/${requestId}/decision`,
+    this.http.put<ApprovalWorkflowDto>(
+      `/api/request-approvals/${approval.id}/decision`,
       {
         decision,
         comments: null
@@ -799,17 +747,16 @@ export class Quotationrequest {
 
       next: response => {
 
-        this.requests = this.requests.map(r =>
-          r.id === requestId
-            ? {
-                ...r,
-                approvalStatus: response.approvalStatus || decision
-              }
-            : r
+        this.approvals = this.approvals.map(a =>
+          a.id === approval.id
+            ? response
+            : a
         );
 
+        // The Admin only recommends.
+        // The final approval status remains PENDING.
         this.approvalMessage =
-          `Request #${requestId} has been ${action}d.`;
+          `Your recommendation for Request #${requestId} has been sent to the assigned Viewer.`;
 
         this.approvalActionRequestId = null;
 
@@ -821,7 +768,7 @@ export class Quotationrequest {
 
         this.approvalError = errorMessage(
           err,
-          `Could not ${action} this request.`
+          'Could not submit the Admin recommendation.'
         );
 
         this.approvalActionRequestId = null;
@@ -1267,7 +1214,6 @@ export class Quotationrequest {
 
   // =========================================================
   // INTERNAL USER APPROVAL COUNTS
-  // COUNTS USE ONLY INTERNAL APPROVAL STATUS.
   // =========================================================
 
   get userAcceptedCount(): number {
@@ -1341,7 +1287,6 @@ export class Quotationrequest {
 
   // =========================================================
   // FILTERED REQUESTS
-  // CLIENT RESPONSE AND INTERNAL APPROVAL ARE SEPARATE.
   // =========================================================
 
   get filteredRequests(): RequestDto[] {
@@ -1363,15 +1308,11 @@ export class Quotationrequest {
         return false;
       }
 
-      // Client Accepted / Client Rejected:
-      // Filter only by the client's email response.
       const matchesResponse =
         !this.responseFilter ||
         this.getResponseStatus(r) ===
           this.responseFilter.trim().toUpperCase();
 
-      // User Accepted / User Rejected:
-      // Filter only by the internal Admin/Approver decision.
       const matchesApproval =
         !this.approvalFilter ||
         this.getInternalApprovalStatus(r) ===
@@ -1432,7 +1373,6 @@ export class Quotationrequest {
 
     const normalized = this.normalizeFieldKey(key);
 
-    // 1. Personal information
     if (
       /^(name|full name|client name|first name|last name|given name|surname)$/.test(normalized)
     ) return 10;
@@ -1453,7 +1393,6 @@ export class Quotationrequest {
       /^(gender|sex)$/.test(normalized)
     ) return 50;
 
-    // 2. Nationality and address information
     if (
       /^(nationality|citizenship)$/.test(normalized)
     ) return 60;
@@ -1470,7 +1409,6 @@ export class Quotationrequest {
       /^(address|residential address|permanent address|street address)$/.test(normalized)
     ) return 90;
 
-    // 3. Insurance information
     if (
       /^(insurance type|insurance|insurance category)$/.test(normalized)
     ) return 100;
@@ -1479,7 +1417,6 @@ export class Quotationrequest {
       /^(policy type|policy|plan type|plan)$/.test(normalized)
     ) return 110;
 
-    // 4. Travel and insurance-specific information
     if (
       /^(origin|departure|departure country)$/.test(normalized)
     ) return 120;
@@ -1508,7 +1445,6 @@ export class Quotationrequest {
       /^(travellers|travelers|number of travellers|number of travelers|number of persons)$/.test(normalized)
     ) return 180;
 
-    // 5. Identity document information
     if (
       /^(identity type|identity document type|document type|id type)$/.test(normalized)
     ) return 190;
@@ -1521,7 +1457,6 @@ export class Quotationrequest {
       /^(document expiry date|expiry date|expiration date)$/.test(normalized)
     ) return 210;
 
-    // Other submitted fields appear at the end.
     return 1000;
   }
 

@@ -1,3 +1,4 @@
+
 package com.insurance.quotation.dto.auth;
 
 public class LoginResponse {
@@ -5,11 +6,18 @@ public class LoginResponse {
     private final String token;
     private final String role;
     private final String name;
+    private final Long userId;
 
-    public LoginResponse(String token, String role, String name) {
+    public LoginResponse(
+            String token,
+            String role,
+            String name,
+            Long userId) {
+
         this.token = token;
         this.role = role;
         this.name = name;
+        this.userId = userId;
     }
 
     public String getToken() {
@@ -22,5 +30,9 @@ public class LoginResponse {
 
     public String getName() {
         return name;
+    }
+
+    public Long getUserId() {
+        return userId;
     }
 }

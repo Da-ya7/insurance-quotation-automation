@@ -34,6 +34,7 @@ import com.insurance.quotation.service.master.MasterDataService;
 import com.insurance.quotation.service.otp.OtpService;
 import com.insurance.quotation.service.quotation.QuotationWorkflowService;
 import com.insurance.quotation.service.stats.RequestStatusInfo;
+import com.insurance.quotation.service.usermanagement.ViewerAssignmentService;
 import com.insurance.quotation.service.validation.ValidationService;
 
 @Service
@@ -111,6 +112,7 @@ public class GenericSubmissionService {
     private final RequiredFieldRepository requiredFieldRepository;
     private final RequestFieldValueRepository fieldValueRepository;
     private final QuotationWorkflowService workflow;
+    private final ViewerAssignmentService viewerAssignmentService;
 
     public GenericSubmissionService(
             FormLinkService formLinks,
@@ -122,7 +124,8 @@ public class GenericSubmissionService {
             QuotationRepository quotationRepository,
             RequiredFieldRepository requiredFieldRepository,
             RequestFieldValueRepository fieldValueRepository,
-            QuotationWorkflowService workflow) {
+            QuotationWorkflowService workflow,
+            ViewerAssignmentService viewerAssignmentService) {
 
         this.formLinks = formLinks;
         this.otp = otp;
@@ -134,6 +137,7 @@ public class GenericSubmissionService {
         this.requiredFieldRepository = requiredFieldRepository;
         this.fieldValueRepository = fieldValueRepository;
         this.workflow = workflow;
+        this.viewerAssignmentService = viewerAssignmentService;
     }
 
     public Result submit(String token, String pathType, Submission body) {
@@ -365,17 +369,26 @@ public class GenericSubmissionService {
                         ? requestRepository.findById(link.requestId()).orElse(null)
                         : null;
 
-        if (request == null) {
+        boolean isNewRequest = request == null;
+
+        if (isNewRequest) {
 
             request = new QuotationRequest();
             request.setClient(client);
             request.setCreatedAt(LocalDateTime.now());
             request.setStatus(RequestStatus.EMAIL_RECEIVED);
+
+            // Assign only newly created requests to the least-loaded Viewer.
+            viewerAssignmentService.assignViewer(request);
         }
 
         request.setPolicyType(def.code());
         request.setUpdatedAt(LocalDateTime.now());
         request = requestRepository.save(request);
+
+        if (isNewRequest) {
+            // The request is now saved with its Viewer assignment.
+        }
 
         if (link != null && link.requestId() == null) {
             formLinks.attachRequest(link.id(), request.getId());

@@ -1,3 +1,4 @@
+
 <!-- =====================================================
      DASHBOARD MAIN CONTENT
      Sidebar is handled by Layout.
@@ -75,7 +76,11 @@
           <div class="profile-info">
             <strong>{{ userName }}</strong>
             <span>
-              {{ role === 'ADMIN' ? 'Administrator' : (role === 'OPERATIONS' ? 'Operations' : 'Staff') }}
+              {{ role === 'ADMIN'
+                ? 'Administrator'
+                : role === 'VIEWER'
+                  ? 'Viewer'
+                  : 'Staff' }}
             </span>
           </div>
 
@@ -282,3 +287,5 @@
 
   </section>
 </div>
+
+

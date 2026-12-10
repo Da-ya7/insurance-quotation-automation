@@ -1,3 +1,4 @@
+
 package com.insurance.quotation.entity;
 
 import java.time.LocalDateTime;
@@ -26,6 +27,28 @@ public class RequestApproval {
     @JoinColumn(name = "decided_by")
     private User decidedBy;
 
+    // Admin assigned to review this approval request
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_admin")
+    private User assignedAdmin;
+
+    // Viewer assigned to make the final decision
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_viewer")
+    private User assignedViewer;
+
+    // Admin's recommendation
+    @Enumerated(EnumType.STRING)
+    @Column(name = "admin_recommendation")
+    private ApprovalStatus adminRecommendation;
+
+    @Column(name = "admin_recommendation_comments", columnDefinition = "TEXT")
+    private String adminRecommendationComments;
+
+    @Column(name = "admin_recommended_at")
+    private LocalDateTime adminRecommendedAt;
+
+    // Final decision made by Viewer
     @Enumerated(EnumType.STRING)
     @Column(name = "approval_status", nullable = false)
     private ApprovalStatus approvalStatus = ApprovalStatus.PENDING;
@@ -76,6 +99,46 @@ public class RequestApproval {
 
     public void setDecidedBy(User decidedBy) {
         this.decidedBy = decidedBy;
+    }
+
+    public User getAssignedAdmin() {
+        return assignedAdmin;
+    }
+
+    public void setAssignedAdmin(User assignedAdmin) {
+        this.assignedAdmin = assignedAdmin;
+    }
+
+    public User getAssignedViewer() {
+        return assignedViewer;
+    }
+
+    public void setAssignedViewer(User assignedViewer) {
+        this.assignedViewer = assignedViewer;
+    }
+
+    public ApprovalStatus getAdminRecommendation() {
+        return adminRecommendation;
+    }
+
+    public void setAdminRecommendation(ApprovalStatus adminRecommendation) {
+        this.adminRecommendation = adminRecommendation;
+    }
+
+    public String getAdminRecommendationComments() {
+        return adminRecommendationComments;
+    }
+
+    public void setAdminRecommendationComments(String adminRecommendationComments) {
+        this.adminRecommendationComments = adminRecommendationComments;
+    }
+
+    public LocalDateTime getAdminRecommendedAt() {
+        return adminRecommendedAt;
+    }
+
+    public void setAdminRecommendedAt(LocalDateTime adminRecommendedAt) {
+        this.adminRecommendedAt = adminRecommendedAt;
     }
 
     public ApprovalStatus getApprovalStatus() {

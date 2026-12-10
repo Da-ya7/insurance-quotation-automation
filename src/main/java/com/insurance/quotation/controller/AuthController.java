@@ -1,3 +1,4 @@
+
 package com.insurance.quotation.controller;
 
 import org.springframework.security.authentication.AuthenticationManager;
@@ -19,6 +20,7 @@ import com.insurance.quotation.security.JwtService;
 @RequestMapping("/api/auth")
 @CrossOrigin(origins = "http://localhost:4200")
 public class AuthController {
+
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
     private final JwtService jwtService;
@@ -27,11 +29,12 @@ public class AuthController {
             AuthenticationManager authenticationManager,
             UserRepository userRepository,
             JwtService jwtService) {
+
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.jwtService = jwtService;
     }
-    
+
     @PostMapping("/login")
     public LoginResponse login(@RequestBody LoginRequest request) {
 
@@ -51,8 +54,13 @@ public class AuthController {
                 user.getRole().name()
         );
 
-        return new LoginResponse(token, user.getRole().name(),
-                user.getName() != null && !user.getName().isBlank() ? user.getName() : user.getEmail());
+        return new LoginResponse(
+                token,
+                user.getRole().name(),
+                user.getName() != null && !user.getName().isBlank()
+                        ? user.getName()
+                        : user.getEmail(),
+                user.getId()
+        );
     }
-    
 }

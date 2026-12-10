@@ -39,6 +39,7 @@ import com.insurance.quotation.service.master.InsuranceTypeDef;
 import com.insurance.quotation.service.master.MasterDataService;
 import com.insurance.quotation.service.quotation.QuotationEmailService;
 import com.insurance.quotation.service.quotation.QuotationWorkflowService;
+import com.insurance.quotation.service.usermanagement.ViewerAssignmentService;
 import com.insurance.quotation.service.validation.ValidationService;
 
 @Service
@@ -66,6 +67,7 @@ public class AutomationService {
     private final IncomingEmailRepository incomingEmailRepository;
     private final QuotationRequestRepository requestRepository;
     private final RequestFieldValueRepository fieldValueRepository;
+    private final ViewerAssignmentService viewerAssignmentService;
 
     private final ReentrantLock running = new ReentrantLock();
 
@@ -80,7 +82,8 @@ public class AutomationService {
             RequiredFieldRepository requiredFieldRepository,
             IncomingEmailRepository incomingEmailRepository,
             QuotationRequestRepository requestRepository,
-            RequestFieldValueRepository fieldValueRepository) {
+            RequestFieldValueRepository fieldValueRepository,
+            ViewerAssignmentService viewerAssignmentService) {
 
         this.ingestion = ingestion;
         this.extraction = extraction;
@@ -93,6 +96,7 @@ public class AutomationService {
         this.incomingEmailRepository = incomingEmailRepository;
         this.requestRepository = requestRepository;
         this.fieldValueRepository = fieldValueRepository;
+        this.viewerAssignmentService = viewerAssignmentService;
     }
 
     // ---------------------------------------------------------
@@ -428,9 +432,14 @@ public class AutomationService {
             request.setStatus(RequestStatus.EMAIL_RECEIVED);
             request.setCreatedAt(LocalDateTime.now());
 
+            // ASSIGN THE NEW REQUEST TO THE LEAST-LOADED VIEWER
+            viewerAssignmentService.assignViewer(request);
+
             log.info(
-                    "Creating quotation request for client {}",
-                    client.getId()
+                    "Creating quotation request for client {} "
+                            + "and assigning it to Viewer {}",
+                    client.getId(),
+                    request.getAssignedTo().getId()
             );
         }
 

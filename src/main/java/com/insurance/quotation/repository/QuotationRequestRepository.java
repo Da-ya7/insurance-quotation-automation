@@ -54,6 +54,54 @@ public interface QuotationRequestRepository
             @Param("since") LocalDateTime since
     );
 
-    // Check whether this user is assigned to any quotation requests.
+    // Existing method: counts all requests assigned to this user.
     long countByAssignedTo_Id(Long userId);
+
+    // Retrieve only requests assigned to a particular Viewer.
+    List<QuotationRequest> findByAssignedTo_IdOrderByCreatedAtDesc(
+            Long viewerId
+    );
+
+    /**
+     * Counts requests still waiting for the initial Viewer submission
+     * to Admin.
+     *
+     * Includes requests assigned to the Viewer that have not entered
+     * the internal approval workflow.
+     *
+     * Excludes requests that:
+     * 1. Have already been submitted for internal approval.
+     * 2. Have a latest quotation that was rejected by the client.
+     * 3. Have a latest quotation that has been closed.
+     *
+     * Once a Viewer submits a request to Admin, it no longer counts
+     * toward the initial Viewer workload.
+     */
+    @Query("""
+        SELECT COUNT(q)
+        FROM QuotationRequest q
+        WHERE q.assignedTo.id = :viewerId
+          AND NOT EXISTS (
+              SELECT ra.id
+              FROM RequestApproval ra
+              WHERE ra.quotationRequest = q
+          )
+          AND NOT EXISTS (
+              SELECT qt.id
+              FROM Quotation qt
+              WHERE qt.quotationRequest = q
+                AND qt.versionNo = (
+                    SELECT MAX(qt2.versionNo)
+                    FROM Quotation qt2
+                    WHERE qt2.quotationRequest = q
+                )
+                AND (
+                    UPPER(qt.responseStatus) = 'REJECTED'
+                    OR qt.closedAt IS NOT NULL
+                )
+          )
+        """)
+    long countPendingApprovalClientsForViewer(
+            @Param("viewerId") Long viewerId
+    );
 }
