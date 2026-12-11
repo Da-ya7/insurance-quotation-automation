@@ -471,6 +471,8 @@ public class GenericSubmissionService {
             ));
         }
 
+        // Keep the existing workflow call: generic submissions send the
+        // quotation email as they did before.
         QuotationWorkflowService.Outcome outcome =
                 workflow.process(request, client, fields, hadQuotation);
 
@@ -499,11 +501,26 @@ public class GenericSubmissionService {
                             id,
                             "QUOTATION_SENT",
                             label,
-                            outcome.quotation().getQuotationNumber(),
+                            outcome.quotation() == null
+                                    ? null
+                                    : outcome.quotation().getQuotationNumber(),
                             "Your quotation "
                                     + outcome.quotation().getQuotationNumber()
                                     + " has been emailed to "
                                     + client.getEmail() + ".",
+                            List.of(),
+                            List.of()
+                    );
+
+            case QUOTATION_GENERATED ->
+                    new Result(
+                            id,
+                            "QUOTATION_GENERATED",
+                            label,
+                            outcome.quotation() == null
+                                    ? null
+                                    : outcome.quotation().getQuotationNumber(),
+                            "Your quotation has been generated.",
                             List.of(),
                             List.of()
                     );

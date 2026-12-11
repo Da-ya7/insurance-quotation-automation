@@ -5,16 +5,25 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.insurance.quotation.dto.request.QuotationFormRequest;
 import com.insurance.quotation.service.submission.FormSubmissionService;
+import com.insurance.quotation.service.submission.FormSubmissionService.ChatbotPdf;
 
 import jakarta.validation.Valid;
 
@@ -33,6 +42,21 @@ public class ChatbotIntegrationController {
         this.submissionService = submissionService;
     }
 
+    public record ChatbotQuotationResponse(
+            String status,
+            String quotationNumber,
+            String pdfUrl,
+            String message) {
+    }
+
+    /**
+     * Submit a quotation from the chatbot.
+     *
+     * responseType=PDF -> returns the actual PDF bytes.
+     * responseType=URL -> returns JSON containing a download URL.
+     *
+     * Default responseType is PDF.
+     */
     @PostMapping("/quotation")
     public ResponseEntity<?> submitQuotation(
             @RequestHeader(
@@ -40,51 +64,143 @@ public class ChatbotIntegrationController {
                     required = false
             ) String suppliedApiKey,
 
+            @RequestParam(
+                    name = "responseType",
+                    defaultValue = "PDF"
+            ) String responseType,
+
             @Valid @RequestBody QuotationFormRequest form) {
 
-        // Temporary diagnostics: never print the actual API key.
-        System.out.println("CHATBOT KEY CONFIGURED: "
-                + (configuredApiKey != null
-                && !configuredApiKey.isBlank()));
+        if (!isValidApiKey(suppliedApiKey)) {
+            return ResponseEntity
+                    .status(HttpStatus.UNAUTHORIZED)
+                    .body("Invalid chatbot API key.");
+        }
 
-        System.out.println("CHATBOT CONFIGURED KEY LENGTH: "
-                + (configuredApiKey == null
-                ? 0 : configuredApiKey.length()));
+        if (!"PDF".equalsIgnoreCase(responseType)
+                && !"URL".equalsIgnoreCase(responseType)) {
 
-        System.out.println("CHATBOT RECEIVED KEY LENGTH: "
-                + (suppliedApiKey == null
-                ? 0 : suppliedApiKey.length()));
+            return ResponseEntity
+                    .badRequest()
+                    .body("Invalid responseType. Use PDF or URL.");
+        }
 
-        // Reject requests if the server API key is not configured.
+        FormSubmissionService.SubmissionResult result =
+                submissionService.submitFromChatbot(form);
+
+        // Return normal business validation/error results as JSON.
+        if (!"QUOTATION_GENERATED".equals(result.status())) {
+            return ResponseEntity.ok(result);
+        }
+
+        // -------------------------------------------------
+        // OPTION 1: RETURN ACTUAL PDF BYTES
+        // -------------------------------------------------
+
+        if ("PDF".equalsIgnoreCase(responseType)) {
+
+            ChatbotPdf pdf =
+                    submissionService.getChatbotQuotationPdf(
+                            result.requestId());
+
+            HttpHeaders headers = new HttpHeaders();
+
+            headers.setContentType(MediaType.APPLICATION_PDF);
+
+            headers.setContentDisposition(
+                    ContentDisposition.inline()
+                            .filename(pdf.fileName())
+                            .build());
+
+            headers.setCacheControl(CacheControl.noStore());
+
+            headers.setContentLength(pdf.bytes().length);
+
+            return new ResponseEntity<>(
+                    pdf.bytes(),
+                    headers,
+                    HttpStatus.OK);
+        }
+
+        // -------------------------------------------------
+        // OPTION 2: RETURN DOWNLOAD URL AS JSON
+        // -------------------------------------------------
+
+        String pdfUrl =
+                ServletUriComponentsBuilder
+                        .fromCurrentContextPath()
+                        .path("/api/integration/chatbot/quotation/")
+                        .path(String.valueOf(result.requestId()))
+                        .path("/pdf")
+                        .toUriString();
+
+        ChatbotQuotationResponse response =
+                new ChatbotQuotationResponse(
+                        "QUOTATION_GENERATED",
+                        result.quotationNumber(),
+                        pdfUrl,
+                        "Quotation PDF generated successfully.");
+
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Authenticated PDF download endpoint.
+     *
+     * The chatbot must send X-API-Key again when downloading.
+     */
+    @GetMapping("/quotation/{requestId}/pdf")
+    public ResponseEntity<?> downloadQuotationPdf(
+            @RequestHeader(
+                    value = "X-API-Key",
+                    required = false
+            ) String suppliedApiKey,
+
+            @PathVariable Long requestId) {
+
+        if (!isValidApiKey(suppliedApiKey)) {
+            return ResponseEntity
+                    .status(HttpStatus.UNAUTHORIZED)
+                    .body("Invalid chatbot API key.");
+        }
+
+        ChatbotPdf pdf =
+                submissionService.getChatbotQuotationPdf(requestId);
+
+        HttpHeaders headers = new HttpHeaders();
+
+        headers.setContentType(MediaType.APPLICATION_PDF);
+
+        headers.setContentDisposition(
+                ContentDisposition.attachment()
+                        .filename(pdf.fileName())
+                        .build());
+
+        headers.setCacheControl(CacheControl.noStore());
+
+        headers.setContentLength(pdf.bytes().length);
+
+        return new ResponseEntity<>(
+                pdf.bytes(),
+                headers,
+                HttpStatus.OK);
+    }
+
+    /**
+     * Constant-time API key comparison.
+     */
+    private boolean isValidApiKey(String suppliedApiKey) {
+
         if (configuredApiKey == null
                 || configuredApiKey.isBlank()
                 || suppliedApiKey == null
                 || suppliedApiKey.isBlank()) {
 
-            return ResponseEntity
-                    .status(HttpStatus.UNAUTHORIZED)
-                    .body("Invalid chatbot API key.");
+            return false;
         }
 
-        // Constant-time API key comparison.
-        boolean validKey = MessageDigest.isEqual(
+        return MessageDigest.isEqual(
                 configuredApiKey.getBytes(StandardCharsets.UTF_8),
-                suppliedApiKey.getBytes(StandardCharsets.UTF_8)
-        );
-
-        // Diagnostic result: true means both keys match.
-        System.out.println("CHATBOT API KEY MATCH: " + validKey);
-
-        if (!validKey) {
-            return ResponseEntity
-                    .status(HttpStatus.UNAUTHORIZED)
-                    .body("Invalid chatbot API key.");
-        }
-
-        // Reuse the existing IQAS quotation workflow.
-        FormSubmissionService.SubmissionResult result =
-                submissionService.submitFromChatbot(form);
-
-        return ResponseEntity.ok(result);
+                suppliedApiKey.getBytes(StandardCharsets.UTF_8));
     }
 }

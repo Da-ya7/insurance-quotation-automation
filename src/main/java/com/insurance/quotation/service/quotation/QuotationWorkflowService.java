@@ -30,6 +30,7 @@ public class QuotationWorkflowService {
     public enum Result {
         MISSING_INFORMATION,
         QUOTATION_SENT,
+        QUOTATION_GENERATED,
         EMAIL_SEND_FAILED,
         QUOTATION_GENERATION_FAILED
     }
@@ -62,18 +63,32 @@ public class QuotationWorkflowService {
     }
 
     /**
-     * Validates customer details.
-     *
-     * If details are missing, sends a missing-information email.
-     * If all details are valid, generates the quotation and sends it.
-     *
-     * @param revise true when a new quotation version must be generated.
+     * Existing IQAS workflow.
+     * Generates the quotation and sends it by email.
      */
     public Outcome process(
             QuotationRequest request,
             Client client,
             List<ExtractedFieldData> fields,
             boolean revise) {
+
+        return process(request, client, fields, revise, true);
+    }
+
+    /**
+     * Shared quotation workflow.
+     *
+     * sendQuotationEmail = true  -> Normal IQAS submission.
+     * sendQuotationEmail = false -> Chatbot submission.
+     *
+     * Both paths generate the same official PDF.
+     */
+    public Outcome process(
+            QuotationRequest request,
+            Client client,
+            List<ExtractedFieldData> fields,
+            boolean revise,
+            boolean sendQuotationEmail) {
 
         if (request == null) {
             throw new IllegalArgumentException(
@@ -149,7 +164,7 @@ public class QuotationWorkflowService {
         }
 
         // -------------------------------------------------
-        // GENERATE QUOTATION
+        // GENERATE QUOTATION AND PDF
         // -------------------------------------------------
 
         Quotation quotation;
@@ -193,7 +208,27 @@ public class QuotationWorkflowService {
         requestRepository.save(request);
 
         // -------------------------------------------------
-        // SEND QUOTATION EMAIL
+        // CHATBOT: RETURN GENERATED QUOTATION WITHOUT EMAIL
+        // -------------------------------------------------
+
+        if (!sendQuotationEmail) {
+
+            log.info(
+                    "Quotation PDF generated for chatbot request {}. "
+                            + "Quotation email skipped.",
+                    request.getId()
+            );
+
+            return new Outcome(
+                    Result.QUOTATION_GENERATED,
+                    quotation,
+                    List.of(),
+                    List.of()
+            );
+        }
+
+        // -------------------------------------------------
+        // NORMAL IQAS: SEND QUOTATION EMAIL
         // -------------------------------------------------
 
         try {
@@ -227,7 +262,7 @@ public class QuotationWorkflowService {
         }
 
         // -------------------------------------------------
-        // MARK QUOTATION AS SENT
+        // MARK NORMAL IQAS QUOTATION AS SENT
         // -------------------------------------------------
 
         request.setStatus(RequestStatus.QUOTATION_SENT);
@@ -281,25 +316,11 @@ public class QuotationWorkflowService {
                             client.getIdentityNumberEnc()
                     );
 
-            out.add(value(
-                    "identityType",
-                    client.getIdentityType()
-            ));
-
-            out.add(value(
-                    "identityCountry",
-                    client.getIdentityCountry()
-            ));
-
-            out.add(value(
-                    "identityNumber",
-                    identityNumber
-            ));
+            out.add(value("identityType", client.getIdentityType()));
+            out.add(value("identityCountry", client.getIdentityCountry()));
+            out.add(value("identityNumber", identityNumber));
 
         } else if (fields != null) {
-
-            // Keep identity details submitted in the current email
-            // when the client master does not have a saved identity number.
 
             for (ExtractedFieldData field : fields) {
 
