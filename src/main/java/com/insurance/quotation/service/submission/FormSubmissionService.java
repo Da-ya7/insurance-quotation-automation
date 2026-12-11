@@ -1,6 +1,9 @@
 
 package com.insurance.quotation.service.submission;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
@@ -18,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.insurance.quotation.dto.request.QuotationFormRequest;
 import com.insurance.quotation.dto.request.TravellerForm;
 import com.insurance.quotation.entity.Client;
+import com.insurance.quotation.entity.Quotation;
 import com.insurance.quotation.entity.QuotationRequest;
 import com.insurance.quotation.entity.QuotationRequestTraveller;
 import com.insurance.quotation.entity.RequiredField;
@@ -58,6 +62,14 @@ public class FormSubmissionService {
 
             this(requestId, status, quotationNumber, message, List.of());
         }
+    }
+
+    /**
+     * Generated PDF information for chatbot delivery.
+     */
+    public record ChatbotPdf(
+            byte[] bytes,
+            String fileName) {
     }
 
     private final ClientMasterService clientMasterService;
@@ -118,6 +130,69 @@ public class FormSubmissionService {
             String token) {
 
         return submitInternal(form, token, false);
+    }
+
+    /**
+     * Retrieves the already-generated quotation PDF for chatbot delivery.
+     * Does not generate another PDF.
+     */
+    public ChatbotPdf getChatbotQuotationPdf(Long requestId) {
+
+        if (requestId == null) {
+            throw new IllegalArgumentException(
+                    "Quotation request ID is required.");
+        }
+
+        Quotation quotation = quotationRepository
+                .findFirstByQuotationRequestIdOrderByVersionNoDesc(
+                        requestId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No quotation was found for this request."));
+
+        String pdfPath = quotation.getPdfPath();
+
+        if (pdfPath == null || pdfPath.isBlank()) {
+            throw new IllegalStateException(
+                    "The quotation PDF is not available.");
+        }
+
+        try {
+
+            Path path = Path.of(pdfPath).normalize();
+
+            if (!Files.isRegularFile(path)
+                    || !Files.isReadable(path)) {
+
+                throw new IllegalStateException(
+                        "The quotation PDF file is not available.");
+            }
+
+            String quotationNumber =
+                    quotation.getQuotationNumber();
+
+            String fileName =
+                    (quotationNumber == null
+                            ? "quotation"
+                            : quotationNumber.replaceAll(
+                                    "[^a-zA-Z0-9._-]", "_"))
+                            + ".pdf";
+
+            byte[] pdfBytes = Files.readAllBytes(path);
+
+            return new ChatbotPdf(
+                    pdfBytes,
+                    fileName);
+
+        } catch (IOException e) {
+
+            log.error(
+                    "Could not read quotation PDF for request {}",
+                    requestId,
+                    e);
+
+            throw new IllegalStateException(
+                    "Could not read the quotation PDF.", e);
+        }
     }
 
     // Deliberately NOT @Transactional as a whole, so that a failure
@@ -183,7 +258,6 @@ public class FormSubmissionService {
         } else if (chatbotRequest) {
             // Chatbot server authentication is handled separately
             // by the integration controller API key.
-            // It is NOT customer OTP verification.
             otpOk = false;
         } else {
             otpOk = otp.isPhoneVerified(
@@ -237,6 +311,17 @@ public class FormSubmissionService {
                         applicant.getIdentityNumber()
                 );
 
+        /*
+         * Normal IQAS form:
+         * Personal-detail changes require verified OTP.
+         *
+         * Chatbot:
+         * Personal-detail changes are allowed because the chatbot
+         * integration is authenticated by the backend API key.
+         */
+        boolean allowPersonalDetailChanges =
+                otpOk || chatbotRequest;
+
         ClientMasterService.ApplyResult applied;
 
         if (link != null && link.clientId() != null) {
@@ -250,7 +335,7 @@ public class FormSubmissionService {
                     details,
                     "FORM",
                     "CUSTOMER_FORM",
-                    otpOk);
+                    allowPersonalDetailChanges);
 
         } else {
 
@@ -258,11 +343,12 @@ public class FormSubmissionService {
                     details,
                     chatbotRequest ? "CHATBOT" : "FORM",
                     chatbotRequest ? "CHATBOT_API" : "CUSTOMER_FORM",
-                    otpOk);
+                    allowPersonalDetailChanges);
         }
 
         Client client = applied.client();
 
+        // Retain the existing blocked-change protection for normal IQAS.
         if (applied.hasBlockedChanges()) {
 
             return new SubmissionResult(
@@ -458,12 +544,22 @@ public class FormSubmissionService {
 
         try {
 
+            /*
+             * Normal IQAS submission:
+             * sendQuotationEmail = true.
+             *
+             * Chatbot submission:
+             * sendQuotationEmail = false.
+             *
+             * Both use the same quotation and PDF generation logic.
+             */
             QuotationWorkflowService.Outcome outcome =
                     workflow.process(
                             request,
                             client,
                             fields,
-                            hadQuotation);
+                            hadQuotation,
+                            !chatbotRequest);
 
             consumeNewCustomerOtpIfRequired(
                     link,
@@ -480,52 +576,89 @@ public class FormSubmissionService {
                 formLinks.markUsed(link.id());
             }
 
-            return switch (outcome.result()) {
+            // --------------------------------------------------------
+            // HANDLE WORKFLOW RESULTS WITHOUT AN ENUM SWITCH
+            // --------------------------------------------------------
 
-                case QUOTATION_SENT ->
+            QuotationWorkflowService.Result workflowResult =
+                    outcome.result();
 
-                        new SubmissionResult(
-                                id,
-                                "QUOTATION_SENT",
-                                outcome.quotation().getQuotationNumber(),
-                                "Your quotation "
-                                        + outcome.quotation().getQuotationNumber()
-                                        + " has been emailed to "
-                                        + client.getEmail() + ".");
+            if (workflowResult
+                    == QuotationWorkflowService.Result.QUOTATION_SENT) {
 
-                case MISSING_INFORMATION -> {
+                String quotationNumber =
+                        outcome.quotation() == null
+                                ? null
+                                : outcome.quotation().getQuotationNumber();
 
-                    List<String> allMissing =
-                            new ArrayList<>(outcome.missingFields());
+                return new SubmissionResult(
+                        id,
+                        "QUOTATION_SENT",
+                        quotationNumber,
+                        "Your quotation "
+                                + quotationNumber
+                                + " has been emailed to "
+                                + client.getEmail() + ".");
 
-                    allMissing.addAll(outcome.invalidFields());
+            } else if (workflowResult
+                    == QuotationWorkflowService.Result.QUOTATION_GENERATED) {
 
-                    yield new SubmissionResult(
-                            id,
-                            "MISSING_INFORMATION",
-                            null,
-                            "We still need a few details: "
-                                    + String.join(", ", allMissing) + ".");
-                }
+                String quotationNumber =
+                        outcome.quotation() == null
+                                ? null
+                                : outcome.quotation().getQuotationNumber();
 
-                case EMAIL_SEND_FAILED ->
+                return new SubmissionResult(
+                        id,
+                        "QUOTATION_GENERATED",
+                        quotationNumber,
+                        "Your quotation "
+                                + quotationNumber
+                                + " has been generated and is available through the chatbot API.");
 
-                        new SubmissionResult(
-                                id,
-                                "EMAIL_SEND_FAILED",
-                                outcome.quotation() == null
-                                        ? null
-                                        : outcome.quotation().getQuotationNumber(),
-                                "Your quotation was created but the email could not be sent. Our team will send it to you.");
+            } else if (workflowResult
+                    == QuotationWorkflowService.Result.MISSING_INFORMATION) {
 
-                case QUOTATION_GENERATION_FAILED ->
+                List<String> allMissing =
+                        new ArrayList<>(outcome.missingFields());
 
-                        new SubmissionResult(
-                                id,
-                                "QUOTATION_GENERATION_FAILED",
-                                null,
-                                "We received your request but could not create the quotation yet. Our team will contact you.");
-            };
+                allMissing.addAll(outcome.invalidFields());
+
+                return new SubmissionResult(
+                        id,
+                        "MISSING_INFORMATION",
+                        null,
+                        "We still need a few details: "
+                                + String.join(", ", allMissing) + ".");
+
+            } else if (workflowResult
+                    == QuotationWorkflowService.Result.EMAIL_SEND_FAILED) {
+
+                String quotationNumber =
+                        outcome.quotation() == null
+                                ? null
+                                : outcome.quotation().getQuotationNumber();
+
+                return new SubmissionResult(
+                        id,
+                        "EMAIL_SEND_FAILED",
+                        quotationNumber,
+                        "Your quotation was created but the email could not be sent. Our team will send it to you.");
+
+            } else if (workflowResult
+                    == QuotationWorkflowService.Result.QUOTATION_GENERATION_FAILED) {
+
+                return new SubmissionResult(
+                        id,
+                        "QUOTATION_GENERATION_FAILED",
+                        null,
+                        "We received your request but could not create the quotation yet. Our team will contact you.");
+            }
+
+            // Handles any future or unexpected workflow result.
+            throw new IllegalStateException(
+                    "Unexpected quotation workflow result: "
+                            + workflowResult);
 
         } catch (Exception e) {
 
