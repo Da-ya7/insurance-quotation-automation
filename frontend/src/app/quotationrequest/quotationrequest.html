@@ -150,13 +150,69 @@
     <!-- SEARCH AND FILTERS -->
     <div class="toolbar">
 
-      <div class="search-box">
-        <span>&#8981;</span>
-        <input type="text"
-          placeholder="Search by request, client, insurance type or destination..."
-          [(ngModel)]="searchText"
-          (ngModelChange)="onSearchChange()"
-          [ngModelOptions]="{standalone: true}" />
+      <!-- SEARCH WITH AUTOCOMPLETE -->
+      <div class="search-wrapper">
+
+        <div class="search-box">
+          <span>&#8981;</span>
+
+          <input
+            type="text"
+            placeholder="Search by request, client, insurance type or destination..."
+            [(ngModel)]="searchText"
+            (ngModelChange)="onSearchInput()"
+            (focus)="showSearchSuggestions = true"
+            (blur)="hideSearchSuggestions()"
+            [ngModelOptions]="{standalone: true}"
+            autocomplete="off"
+            aria-label="Search quotation requests"
+          />
+
+          <button
+            *ngIf="searchText"
+            type="button"
+            class="search-clear-btn"
+            (mousedown)="$event.preventDefault()"
+            (click)="clearSearch()"
+            aria-label="Clear search">
+            &times;
+          </button>
+        </div>
+
+        <!-- AUTOCOMPLETE SUGGESTIONS -->
+        <div
+          class="search-suggestions"
+          *ngIf="
+            showSearchSuggestions
+            && searchText.trim()
+            && searchSuggestions.length > 0
+          ">
+
+          <button
+            type="button"
+            class="search-suggestion"
+            *ngFor="let suggestion of searchSuggestions"
+            (mousedown)="$event.preventDefault()"
+            (click)="selectSearchSuggestion(suggestion)">
+
+            <span class="suggestion-icon">&#8981;</span>
+            <span>{{ suggestion }}</span>
+
+          </button>
+
+        </div>
+
+        <!-- NO SUGGESTIONS -->
+        <div
+          class="search-suggestions no-suggestions"
+          *ngIf="
+            showSearchSuggestions
+            && searchText.trim()
+            && searchSuggestions.length === 0
+          ">
+          No matching suggestions
+        </div>
+
       </div>
 
       <div class="filter-box">

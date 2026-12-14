@@ -1,3 +1,4 @@
+
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -5,7 +6,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, of } from 'rxjs';
-
 
 import {
   ApiService,
@@ -133,6 +133,9 @@ export class Quotationrequest {
   group = '';
   status = '';
 
+  // SEARCH AUTOCOMPLETE
+  showSearchSuggestions = false;
+
   responseFilter = '';
   approvalFilter = '';
 
@@ -166,6 +169,55 @@ export class Quotationrequest {
 
   get isViewer(): boolean {
     return this.loggedInRole === 'VIEWER';
+  }
+
+  // =========================================================
+  // SEARCH AUTOCOMPLETE SUGGESTIONS
+  // =========================================================
+
+  get searchSuggestions(): string[] {
+    const query = this.searchText.trim().toLowerCase();
+
+    if (!query) {
+      return [];
+    }
+
+    const values = this.requests.flatMap(request => [
+      request.reference ?? '',
+      request.clientName ?? '',
+      request.clientCode ?? '',
+      request.destination ?? '',
+      request.insuranceType ?? '',
+      request.clientEmail ?? ''
+    ]);
+
+    return [...new Set(
+      values
+        .filter(value =>
+          value.toLowerCase().startsWith(query)
+        )
+    )].slice(0, 10);
+  }
+
+  onSearchInput(): void {
+    this.currentPage = 0;
+    this.showSearchSuggestions = true;
+  }
+
+  selectSearchSuggestion(value: string): void {
+    this.searchText = value;
+    this.showSearchSuggestions = false;
+    this.currentPage = 0;
+  }
+
+  hideSearchSuggestions(): void {
+    this.showSearchSuggestions = false;
+  }
+
+  clearSearch(): void {
+    this.searchText = '';
+    this.showSearchSuggestions = false;
+    this.currentPage = 0;
   }
 
   // =========================================================
@@ -379,13 +431,6 @@ export class Quotationrequest {
 
   private poller = startPolling(
     (background) => {
-      /*
-       * Initial load and manual refresh:
-       *   background = false -> normal global loader.
-       *
-       * Automatic polling:
-       *   background = true -> skip global loader.
-       */
       const context = new HttpContext().set(
         SKIP_GLOBAL_LOADING,
         background
@@ -1720,6 +1765,7 @@ export class Quotationrequest {
 
   clearFilters(): void {
     this.searchText = '';
+    this.showSearchSuggestions = false;
     this.currentPage = 0;
 
     this.navigateQuery({

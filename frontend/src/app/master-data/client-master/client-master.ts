@@ -1,3 +1,4 @@
+
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -105,6 +106,12 @@ export class ClientMaster implements OnInit {
   searchId = '';
   searchEmail = '';
 
+  // AUTOCOMPLETE VISIBILITY
+  showNameSuggestions = false;
+  showPhoneSuggestions = false;
+  showIdSuggestions = false;
+  showEmailSuggestions = false;
+
   loading = false;
   popupLoading = false;
   errorMessage = '';
@@ -119,80 +126,246 @@ export class ClientMaster implements OnInit {
   }
 
   // =====================================================
-  // SEARCH INPUT RESTRICTIONS
+// SEARCH INPUT RESTRICTIONS
+// =====================================================
+
+/**
+ * Client Name:
+ * Only alphabet letters and spaces are allowed.
+ * Suggestions appear only when text is entered.
+ */
+onNameSearchChange(value: string): void {
+  this.searchName = (value || '').replace(/[^a-zA-Z ]/g, '');
+  this.showNameSuggestions = this.searchName.trim().length > 0;
+  this.onSearchChange();
+}
+
+sanitizeNameInput(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const sanitized = input.value.replace(/[^a-zA-Z ]/g, '');
+
+  if (input.value !== sanitized) {
+    input.value = sanitized;
+  }
+
+  this.searchName = sanitized;
+  this.showNameSuggestions = sanitized.trim().length > 0;
+  this.onSearchChange();
+}
+
+/**
+ * Phone Number:
+ * Only digits are allowed.
+ */
+onPhoneSearchChange(value: string): void {
+  this.searchPhone = (value || '').replace(/[^0-9]/g, '');
+  this.showPhoneSuggestions = this.searchPhone.length > 0;
+  this.onSearchChange();
+}
+
+sanitizePhoneInput(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const sanitized = input.value.replace(/[^0-9]/g, '');
+
+  if (input.value !== sanitized) {
+    input.value = sanitized;
+  }
+
+  this.searchPhone = sanitized;
+  this.showPhoneSuggestions = sanitized.length > 0;
+  this.onSearchChange();
+}
+
+/**
+ * Client ID:
+ * Allows numbers and client-code characters.
+ * Suggestions appear only when text is entered.
+ */
+onIdSearchChange(value: string): void {
+  this.searchId = (value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '');
+
+  this.showIdSuggestions = this.searchId.trim().length > 0;
+  this.onSearchChange();
+}
+
+sanitizeIdInput(event: Event): void {
+  const input = event.target as HTMLInputElement;
+
+  const sanitized = input.value
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '');
+
+  if (input.value !== sanitized) {
+    input.value = sanitized;
+  }
+
+  this.searchId = sanitized;
+  this.showIdSuggestions = sanitized.trim().length > 0;
+  this.onSearchChange();
+}
+
+/**
+ * Email:
+ * Only lowercase letters, numbers and common email symbols.
+ * Maximum 25 characters.
+ */
+onEmailSearchChange(value: string): void {
+  this.searchEmail = (value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9@._+-]/g, '')
+    .slice(0, 25);
+
+  this.showEmailSuggestions = this.searchEmail.trim().length > 0;
+  this.onSearchChange();
+}
+
+sanitizeEmailInput(event: Event): void {
+  const input = event.target as HTMLInputElement;
+
+  const sanitized = input.value
+    .toLowerCase()
+    .replace(/[^a-z0-9@._+-]/g, '')
+    .slice(0, 25);
+
+  if (input.value !== sanitized) {
+    input.value = sanitized;
+  }
+
+  this.searchEmail = sanitized;
+  this.showEmailSuggestions = sanitized.trim().length > 0;
+  this.onSearchChange();
+}
+  // =====================================================
+  // AUTOCOMPLETE SUGGESTIONS
   // =====================================================
 
-  /**
-   * Client Name:
-   * Only alphabet letters and spaces are allowed.
-   */
-  onNameSearchChange(value: string): void {
-    this.searchName = (value || '').replace(/[^a-zA-Z ]/g, '');
-    this.onSearchChange();
-  }
+  get nameSuggestions(): string[] {
+    const query = this.searchName.trim().toLowerCase();
 
-  sanitizeNameInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const sanitized = input.value.replace(/[^a-zA-Z ]/g, '');
-
-    if (input.value !== sanitized) {
-      input.value = sanitized;
+    if (!query) {
+      return [];
     }
 
-    this.searchName = sanitized;
-    this.onSearchChange();
+    return [...new Set(
+      this.clients
+        .map(client => (client.name || '').trim())
+        .filter(name =>
+          name.toLowerCase().startsWith(query)
+        )
+    )].slice(0, 10);
   }
 
-  /**
-   * Phone Number:
-   * Only digits are allowed.
-   */
-  onPhoneSearchChange(value: string): void {
-    this.searchPhone = (value || '').replace(/[^0-9]/g, '');
-    this.onSearchChange();
-  }
+  get phoneSuggestions(): string[] {
+    const query = this.searchPhone.trim();
 
-  sanitizePhoneInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const sanitized = input.value.replace(/[^0-9]/g, '');
-
-    if (input.value !== sanitized) {
-      input.value = sanitized;
+    if (!query) {
+      return [];
     }
 
-    this.searchPhone = sanitized;
-    this.onSearchChange();
+    return [...new Set(
+      this.clients
+        .map(client => (client.phone || '').trim())
+        .filter(phone =>
+          phone.startsWith(query)
+        )
+    )].slice(0, 10);
   }
 
-  /**
-   * Email:
-   * Only lowercase letters, numbers and common email symbols.
-   * Maximum 25 characters.
-   */
-  onEmailSearchChange(value: string): void {
-    this.searchEmail = (value || '')
-      .toLowerCase()
-      .replace(/[^a-z0-9@._+-]/g, '')
-      .slice(0, 25);
+  get idSuggestions(): string[] {
+    const query = this.searchId.trim().toLowerCase();
 
-    this.onSearchChange();
-  }
-
-  sanitizeEmailInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-
-    const sanitized = input.value
-      .toLowerCase()
-      .replace(/[^a-z0-9@._+-]/g, '')
-      .slice(0, 25);
-
-    if (input.value !== sanitized) {
-      input.value = sanitized;
+    if (!query) {
+      return [];
     }
 
-    this.searchEmail = sanitized;
+    return [...new Set(
+      this.clients
+        .flatMap(client => [
+          String(client.id),
+          client.clientCode || ''
+        ])
+        .filter(value =>
+          value.toLowerCase().startsWith(query)
+        )
+    )].slice(0, 10);
+  }
+
+  get emailSuggestions(): string[] {
+    const query = this.searchEmail.trim().toLowerCase();
+
+    if (!query) {
+      return [];
+    }
+
+    return [...new Set(
+      this.clients
+        .map(client => (client.email || '').trim().toLowerCase())
+        .filter(email =>
+          email.startsWith(query)
+        )
+    )].slice(0, 10);
+  }
+
+  // =====================================================
+  // SELECT AUTOCOMPLETE SUGGESTIONS
+  // =====================================================
+
+  selectNameSuggestion(value: string): void {
+    this.searchName = value;
+    this.showNameSuggestions = false;
     this.onSearchChange();
   }
+
+  selectPhoneSuggestion(value: string): void {
+    this.searchPhone = value;
+    this.showPhoneSuggestions = false;
+    this.onSearchChange();
+  }
+
+  selectIdSuggestion(value: string): void {
+    this.searchId = value;
+    this.showIdSuggestions = false;
+    this.onSearchChange();
+  }
+
+  selectEmailSuggestion(value: string): void {
+    this.searchEmail = value;
+    this.showEmailSuggestions = false;
+    this.onSearchChange();
+  }
+
+  // =====================================================
+  // CLOSE AUTOCOMPLETE SUGGESTIONS
+  // =====================================================
+
+  hideNameSuggestions(): void {
+    this.showNameSuggestions = false;
+  }
+
+  hidePhoneSuggestions(): void {
+    this.showPhoneSuggestions = false;
+  }
+
+  hideIdSuggestions(): void {
+    this.showIdSuggestions = false;
+  }
+
+  hideEmailSuggestions(): void {
+    this.showEmailSuggestions = false;
+  }
+
+  closeAllSearchSuggestions(): void {
+    this.showNameSuggestions = false;
+    this.showPhoneSuggestions = false;
+    this.showIdSuggestions = false;
+    this.showEmailSuggestions = false;
+  }
+
+  // =====================================================
+  // COMPARISON AND HISTORY GETTERS
+  // =====================================================
 
   get comparisonRows(): VersionComparisonField[] {
     return [
@@ -554,13 +727,15 @@ export class ClientMaster implements OnInit {
   }
 
   clearSearch(): void {
-    this.searchName = '';
-    this.searchPhone = '';
-    this.searchId = '';
-    this.searchEmail = '';
+  this.searchName = '';
+  this.searchPhone = '';
+  this.searchId = '';
+  this.searchEmail = '';
 
-    this.filteredClients = [...this.clients];
-  }
+  this.closeAllSearchSuggestions();
+
+  this.filteredClients = [...this.clients];
+}
 
   // =====================================================
   // CLIENT DETAILS

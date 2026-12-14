@@ -51,18 +51,75 @@
       </button>
     </div>
 
-    <!-- SEARCH -->
+    <!-- SEARCH WITH AUTOCOMPLETE -->
     <div class="toolbar">
-      <div class="search-box">
-        <span>⌕</span>
 
-        <input
-          type="text"
-          placeholder="Search by name, code, email or phone..."
-          aria-label="Search clients"
-          [(ngModel)]="searchText"
-          (ngModelChange)="onSearchChange()" />
+      <div class="search-wrapper">
+
+        <div class="search-box">
+          <span>⌕</span>
+
+          <input
+            type="text"
+            placeholder="Search by name, code, email or phone..."
+            aria-label="Search clients"
+            [(ngModel)]="searchText"
+            (ngModelChange)="onSearchInput()"
+            (focus)="showSearchSuggestions = true"
+            (blur)="hideSearchSuggestions()"
+            [ngModelOptions]="{ standalone: true }"
+            autocomplete="off" />
+
+          <button
+            *ngIf="searchText"
+            type="button"
+            class="search-clear-btn"
+            (mousedown)="$event.preventDefault()"
+            (click)="searchText = ''; onSearchChange(); showSearchSuggestions = false"
+            aria-label="Clear search">
+            ×
+          </button>
+        </div>
+
+        <!-- AUTOCOMPLETE SUGGESTIONS -->
+        <div
+          class="search-suggestions"
+          *ngIf="
+            showSearchSuggestions &&
+            searchText.trim() &&
+            searchSuggestions.length > 0
+          ">
+
+          <button
+            type="button"
+            class="search-suggestion"
+            *ngFor="let suggestion of searchSuggestions"
+            (mousedown)="$event.preventDefault()"
+            (click)="selectSearchSuggestion(suggestion)">
+
+            <span class="suggestion-icon">⌕</span>
+
+            <span>{{ suggestion }}</span>
+
+          </button>
+
+        </div>
+
+        <!-- NO MATCHING SUGGESTIONS -->
+        <div
+          class="search-suggestions no-suggestions"
+          *ngIf="
+            showSearchSuggestions &&
+            searchText.trim() &&
+            searchSuggestions.length === 0
+          ">
+
+          No matching suggestions
+
+        </div>
+
       </div>
+
     </div>
 
     <!-- CLIENT TABLE -->
