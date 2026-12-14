@@ -37,6 +37,9 @@ export class IncomingEmails {
 
   currentPage = 0;
 
+  // Autocomplete state
+  showSearchSuggestions = false;
+
   readonly kinds = [
     { value: '', label: 'All kinds' },
     { value: 'NEW_REQUEST', label: 'New request' },
@@ -61,6 +64,28 @@ export class IncomingEmails {
   loading = true;
   errorMessage = '';
   lastUpdated: Date | null = null;
+
+  // Suggestions beginning with the entered text
+  get searchSuggestions(): string[] {
+    const q = this.searchText.trim().toLowerCase();
+
+    if (!q) {
+      return [];
+    }
+
+    const values = this.emails.flatMap(email => [
+      email.senderEmail ?? '',
+      email.subject ?? '',
+      email.clientName ?? '',
+      email.clientCode ?? ''
+    ]);
+
+    return [...new Set(
+      values.filter(value =>
+        value.toLowerCase().startsWith(q)
+      )
+    )].slice(0, 10);
+  }
 
   private poller = startPolling(
     () => forkJoin({
@@ -111,7 +136,7 @@ export class IncomingEmails {
 
     return this.emails.filter(e =>
       !q ||
-      e.senderEmail.toLowerCase().includes(q) ||
+      (e.senderEmail ?? '').toLowerCase().includes(q) ||
       (e.subject ?? '').toLowerCase().includes(q) ||
       (e.clientName ?? '').toLowerCase().includes(q) ||
       (e.clientCode ?? '').toLowerCase().includes(q)
@@ -133,6 +158,22 @@ export class IncomingEmails {
 
   onSearchChange(): void {
     this.currentPage = 0;
+    this.showSearchSuggestions = true;
+  }
+
+  onSearchInput(): void {
+    this.currentPage = 0;
+    this.showSearchSuggestions = true;
+  }
+
+  selectSearchSuggestion(value: string): void {
+    this.searchText = value;
+    this.showSearchSuggestions = false;
+    this.currentPage = 0;
+  }
+
+  hideSearchSuggestions(): void {
+    this.showSearchSuggestions = false;
   }
 
   previousPage(): void {
@@ -177,6 +218,7 @@ export class IncomingEmails {
 
   clearFilters(): void {
     this.searchText = '';
+    this.showSearchSuggestions = false;
     this.currentPage = 0;
     this.quickFilter('', '');
   }

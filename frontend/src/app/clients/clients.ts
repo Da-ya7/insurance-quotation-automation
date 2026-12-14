@@ -49,6 +49,9 @@ export class Clients implements OnInit {
   loading = true;
   errorMessage = '';
 
+  // AUTOCOMPLETE SEARCH
+  showSearchSuggestions = false;
+
   // PAGINATION
   readonly pageSize = 5;
   currentPage = 0;
@@ -146,6 +149,48 @@ export class Clients implements OnInit {
       (c.email ?? '').toLowerCase().includes(q) ||
       (c.phone ?? '').toLowerCase().includes(q)
     );
+  }
+
+  // AUTOCOMPLETE SUGGESTIONS
+  get searchSuggestions(): string[] {
+    const q = this.searchText.trim().toLowerCase();
+
+    if (!q) {
+      return [];
+    }
+
+    const values = this.clients.flatMap(c => [
+      c.name ?? '',
+      c.clientCode ?? '',
+      c.email ?? '',
+      c.phone ?? ''
+    ]);
+
+    return [...new Set(
+      values
+        .filter(value =>
+          value.toLowerCase().startsWith(q)
+        )
+        .filter(value => value.trim() !== '')
+    )].slice(0, 10);
+  }
+
+  // Called whenever the user types.
+  onSearchInput(): void {
+    this.currentPage = 0;
+    this.showSearchSuggestions = true;
+  }
+
+  // Select an autocomplete suggestion.
+  selectSearchSuggestion(suggestion: string): void {
+    this.searchText = suggestion;
+    this.currentPage = 0;
+    this.showSearchSuggestions = false;
+  }
+
+  // Hide suggestions when the search box loses focus.
+  hideSearchSuggestions(): void {
+    this.showSearchSuggestions = false;
   }
 
   onSearchChange(): void {

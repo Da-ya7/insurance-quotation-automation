@@ -1,3 +1,4 @@
+
 <div class="client-master-page">
 
   <!-- PAGE HEADER -->
@@ -35,18 +36,36 @@
       <!-- CLIENT NAME -->
       <div class="search-field">
         <label>Client Name</label>
+
         <input
           type="text"
           placeholder="Enter client name"
           [(ngModel)]="searchName"
           (ngModelChange)="onNameSearchChange($event)"
           (input)="sanitizeNameInput($event)"
+          (blur)="hideNameSuggestions()"
           autocomplete="off">
+
+        <div
+          class="search-suggestions"
+          *ngIf="showNameSuggestions && nameSuggestions.length > 0">
+
+          <button
+            type="button"
+            class="search-suggestion"
+            *ngFor="let suggestion of nameSuggestions"
+            (mousedown)="$event.preventDefault()"
+            (click)="selectNameSuggestion(suggestion)">
+
+            {{ suggestion }}
+          </button>
+        </div>
       </div>
 
       <!-- PHONE NUMBER -->
       <div class="search-field">
         <label>Phone Number</label>
+
         <input
           type="text"
           inputmode="numeric"
@@ -54,32 +73,82 @@
           [(ngModel)]="searchPhone"
           (ngModelChange)="onPhoneSearchChange($event)"
           (input)="sanitizePhoneInput($event)"
+          (blur)="hidePhoneSuggestions()"
           autocomplete="off">
+
+        <div
+          class="search-suggestions"
+          *ngIf="showPhoneSuggestions && phoneSuggestions.length > 0">
+
+          <button
+            type="button"
+            class="search-suggestion"
+            *ngFor="let suggestion of phoneSuggestions"
+            (mousedown)="$event.preventDefault()"
+            (click)="selectPhoneSuggestion(suggestion)">
+
+            {{ suggestion }}
+          </button>
+        </div>
       </div>
 
       <!-- CLIENT ID -->
       <div class="search-field">
         <label>Client ID</label>
+
         <input
           type="text"
           placeholder="Enter client ID"
           [(ngModel)]="searchId"
-          (ngModelChange)="onSearchChange()"
+          (ngModelChange)="onIdSearchChange($event)"
+          (input)="sanitizeIdInput($event)"
+          (blur)="hideIdSuggestions()"
           autocomplete="off">
+
+        <div
+          class="search-suggestions"
+          *ngIf="showIdSuggestions && idSuggestions.length > 0">
+
+          <button
+            type="button"
+            class="search-suggestion"
+            *ngFor="let suggestion of idSuggestions"
+            (mousedown)="$event.preventDefault()"
+            (click)="selectIdSuggestion(suggestion)">
+
+            {{ suggestion }}
+          </button>
+        </div>
       </div>
 
       <!-- EMAIL ADDRESS -->
       <div class="search-field">
         <label>Email Address</label>
+
         <input
           type="text"
           placeholder="Enter email address"
           [(ngModel)]="searchEmail"
           maxlength="25"
-          [(ngModel)]="searchEmail"
           (ngModelChange)="onEmailSearchChange($event)"
           (input)="sanitizeEmailInput($event)"
+          (blur)="hideEmailSuggestions()"
           autocomplete="off">
+
+        <div
+          class="search-suggestions"
+          *ngIf="showEmailSuggestions && emailSuggestions.length > 0">
+
+          <button
+            type="button"
+            class="search-suggestion"
+            *ngFor="let suggestion of emailSuggestions"
+            (mousedown)="$event.preventDefault()"
+            (click)="selectEmailSuggestion(suggestion)">
+
+            {{ suggestion }}
+          </button>
+        </div>
       </div>
 
     </div>

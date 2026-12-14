@@ -2190,3 +2190,150 @@ tbody tr.response-closed-row td {
   background: #FDE8E8 !important;
 }
 
+/* =====================================
+   CLIENT ACCEPTED AND USER 1 ACCEPTED
+   SAME LIGHT-GREEN DESIGN
+===================================== */
+
+.client-details .approval-actions .approval-status.approval-approved {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #DCFCE7 !important;
+  color: #15803D !important;
+  border: 1px solid #86EFAC !important;
+  border-radius: 6px !important;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  opacity: 1 !important;
+}
+
+/* USER 1 REJECTED - LIGHT RED */
+.client-details .approval-actions .approval-status.approval-rejected {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #FDE8E8 !important;
+  color: #B91C1C !important;
+  border: 1px solid #FECACA !important;
+  border-radius: 6px !important;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  opacity: 1 !important;
+}
+
+
+
+
+
+/* =====================================
+   SEARCH AUTOCOMPLETE DROPDOWN
+===================================== */
+
+.search-wrapper {
+  position: relative;
+  width: 420px;
+  max-width: 100%;
+  z-index: 100;
+}
+
+.search-wrapper .search-box {
+  width: 100%;
+  max-width: 100%;
+}
+
+.search-suggestions {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #dce3ec;
+  border-radius: 9px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.12);
+  z-index: 1000;
+  padding: 5px;
+}
+
+.search-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #263445;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.search-suggestion:hover {
+  background: #f0f5ff;
+}
+
+.suggestion-icon {
+  color: #64748b;
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.no-suggestions {
+  padding: 12px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.search-clear-btn {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 20px;
+  color: #64748b;
+  padding: 0 5px;
+}
+
+.search-clear-btn:hover {
+  color: #dc2626;
+}
+
+/* =====================================
+   RESPONSIVE SEARCH AUTOCOMPLETE
+===================================== */
+
+@media (max-width: 1100px) {
+  .search-wrapper {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .search-wrapper {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .search-suggestions {
+    max-height: 200px;
+  }
+
+  .search-suggestion {
+    padding: 9px 10px;
+    font-size: 12px;
+  }
+}

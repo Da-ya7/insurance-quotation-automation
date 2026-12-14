@@ -3,9 +3,9 @@ import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 
 import {
   ApiService,
@@ -32,6 +32,7 @@ import {
 import { errorMessage } from '../core/http-error';
 import { goBackOrHome } from '../core/nav';
 import { startPolling } from '../core/polling';
+import { SKIP_GLOBAL_LOADING } from '../core/loading.service';
 
 import { ClientAvatarComponent } from '../shared/client-avatar/client-avatar.component';
 
@@ -39,18 +40,28 @@ interface ApprovalWorkflowDto {
   id: number;
   requestId: number;
   clientName?: string;
-  requestedBy?: number;
+
+  requestedBy?: string;
   requestedByEmail?: string;
-  assignedAdmin?: number;
-  assignedAdminEmail?: string;
+
+  assignedAdmin?: string | null;
+  assignedAdminEmail?: string | null;
+
+  assignedViewer?: string | null;
+  assignedViewerEmail?: string | null;
+
   approvalStatus: string;
+
   adminRecommendation?: 'APPROVED' | 'REJECTED' | null;
   adminRecommendationComments?: string | null;
   adminRecommendedAt?: string | null;
+
   requestedAt?: string | null;
   decidedAt?: string | null;
   comments?: string | null;
-  decidedBy?: number | null;
+
+  decidedBy?: string | null;
+  decidedByRole?: string | null;
 }
 
 @Component({
@@ -73,7 +84,6 @@ export class Quotationrequest {
   private router = inject(Router);
   private location = inject(Location);
 
-  // Reminder after 5 minutes; automatic closure after 10 minutes.
   private readonly responseDeadlineMinutes = 10;
   private readonly reminderAfterMinutes = 5;
 
@@ -100,10 +110,16 @@ export class Quotationrequest {
   ];
 
   requests: RequestDto[] = [];
+  allRequests: RequestDto[] = [];
+
   summary: RequestSummary | null = null;
 
-  // Approval records used to display the workflow status.
+  globalPendingApprovalCount = 0;
+
   approvals: ApprovalWorkflowDto[] = [];
+  workflowApprovals: ApprovalWorkflowDto[] = [];
+
+  workflowApprovalsLoaded = false;
 
   statusOptions = new Map<string, string>();
 
@@ -117,30 +133,30 @@ export class Quotationrequest {
   group = '';
   status = '';
 
+  // SEARCH AUTOCOMPLETE
+  showSearchSuggestions = false;
+
   responseFilter = '';
   approvalFilter = '';
 
   selectedId: number | null = null;
 
-  // Automatically scroll to the selected request details.
   private shouldScrollToDetails = false;
 
   loading = true;
   errorMessage = '';
   lastUpdated: Date | null = null;
 
-  // Admin recommendation action state.
   approvalActionRequestId: number | null = null;
   approvalMessage = '';
   approvalError = '';
 
-  // Admin confirmation popup state.
   showApprovalConfirm = false;
   pendingApprovalRequestId: number | null = null;
   pendingDecision: 'APPROVED' | 'REJECTED' | null = null;
 
   // =========================================================
-  // USER ROLE AND USER ID
+  // USER ROLE
   // =========================================================
 
   get loggedInRole(): string {
@@ -155,43 +171,72 @@ export class Quotationrequest {
     return this.loggedInRole === 'VIEWER';
   }
 
-  get loggedInUserId(): number | null {
+  // =========================================================
+  // SEARCH AUTOCOMPLETE SUGGESTIONS
+  // =========================================================
 
-    const storedId = localStorage.getItem('userId');
+  get searchSuggestions(): string[] {
+    const query = this.searchText.trim().toLowerCase();
 
-    if (!storedId) {
-      return null;
+    if (!query) {
+      return [];
     }
 
-    const id = Number(storedId);
+    const values = this.requests.flatMap(request => [
+      request.reference ?? '',
+      request.clientName ?? '',
+      request.clientCode ?? '',
+      request.destination ?? '',
+      request.insuranceType ?? '',
+      request.clientEmail ?? ''
+    ]);
 
-    return Number.isFinite(id) && id > 0
-      ? id
-      : null;
+    return [...new Set(
+      values
+        .filter(value =>
+          value.toLowerCase().startsWith(query)
+        )
+    )].slice(0, 10);
+  }
+
+  onSearchInput(): void {
+    this.currentPage = 0;
+    this.showSearchSuggestions = true;
+  }
+
+  selectSearchSuggestion(value: string): void {
+    this.searchText = value;
+    this.showSearchSuggestions = false;
+    this.currentPage = 0;
+  }
+
+  hideSearchSuggestions(): void {
+    this.showSearchSuggestions = false;
+  }
+
+  clearSearch(): void {
+    this.searchText = '';
+    this.showSearchSuggestions = false;
+    this.currentPage = 0;
   }
 
   // =========================================================
   // APPROVAL RECORD HELPERS
   // =========================================================
 
-  getApprovalForRequest(
-    requestId: number
-  ): ApprovalWorkflowDto | undefined {
-
+  getApprovalForRequest(requestId: number): ApprovalWorkflowDto | undefined {
     return this.approvals.find(
       approval => Number(approval.requestId) === Number(requestId)
     );
   }
 
-  /**
-   * Checks whether a Viewer is assigned to this request.
-   * This page only displays "Waiting for Viewer".
-   * The actual submission action is available in User Management.
-   */
-  hasAssignedViewer(
-    request: RequestDto | null | undefined
-  ): boolean {
+  getWorkflowApprovalForRequest(requestId: number): ApprovalWorkflowDto | undefined {
+    return this.workflowApprovals.find(
+      approval => Number(approval.requestId) === Number(requestId)
+    );
+  }
 
+  hasAssignedViewer(request: RequestDto | null | undefined): boolean {
     if (!request) {
       return false;
     }
@@ -209,10 +254,7 @@ export class Quotationrequest {
     );
   }
 
-  getAdminRecommendationLabel(
-    approval: ApprovalWorkflowDto
-  ): string {
-
+  getAdminRecommendationLabel(approval: ApprovalWorkflowDto): string {
     if (approval.adminRecommendation === 'APPROVED') {
       return 'Admin recommends approval';
     }
@@ -225,20 +267,158 @@ export class Quotationrequest {
   }
 
   // =========================================================
+  // INTERNAL WORKFLOW STATUS DISPLAY
+  // =========================================================
+
+  getWorkflowStatusLabel(request: RequestDto): string {
+    const approval = this.getWorkflowApprovalForRequest(request.id);
+
+    if (approval) {
+      const approvalStatus =
+        (approval.approvalStatus ?? '').trim().toUpperCase();
+
+      if (approvalStatus === 'APPROVED') {
+        return this.getFinalDecisionLabel(approval, 'APPROVED');
+      }
+
+      if (approvalStatus === 'REJECTED') {
+        return this.getFinalDecisionLabel(approval, 'REJECTED');
+      }
+
+      if (approval.adminRecommendation) {
+        const recommendation =
+          approval.adminRecommendation.toUpperCase();
+
+        return recommendation === 'APPROVED'
+          ? '◗ ADMIN RECOMMENDED APPROVAL · WAITING FOR VIEWER FINAL APPROVAL'
+          : '◗ ADMIN RECOMMENDED REJECTION · WAITING FOR VIEWER FINAL APPROVAL';
+      }
+
+      if (approvalStatus === 'PENDING') {
+        return '◗ WAITING FOR ADMIN REVIEW';
+      }
+
+      return '';
+    }
+
+    const requestApprovalStatus =
+      this.getInternalApprovalStatus(request);
+
+    if (requestApprovalStatus === 'APPROVED') {
+      return '✓ ACCEPTED';
+    }
+
+    if (requestApprovalStatus === 'REJECTED') {
+      return '✕ REJECTED';
+    }
+
+    if (requestApprovalStatus === 'PENDING') {
+      return '◗ WAITING FOR ADMIN REVIEW';
+    }
+
+    if (!this.workflowApprovalsLoaded) {
+      return '';
+    }
+
+    if (
+      this.hasClientAccepted(request) &&
+      this.hasAssignedViewer(request)
+    ) {
+      return '◗ WAITING FOR VIEWER';
+    }
+
+    return '';
+  }
+
+  private getFinalDecisionLabel(
+    approval: ApprovalWorkflowDto,
+    decision: 'APPROVED' | 'REJECTED'
+  ): string {
+    const role =
+      (approval.decidedByRole ?? '').trim().toUpperCase();
+
+    const name =
+      (approval.decidedBy ?? '').trim();
+
+    const isApproved = decision === 'APPROVED';
+    const symbol = isApproved ? '✓' : '✕';
+    const decisionText = isApproved ? 'ACCEPTED' : 'REJECTED';
+
+    let decisionMaker = '';
+
+    if (role === 'ADMIN') {
+      if (!name || name.toUpperCase() === 'ADMIN') {
+        decisionMaker = 'ADMIN';
+      } else {
+        decisionMaker = `ADMIN ${name.toUpperCase()}`;
+      }
+    } else if (role === 'VIEWER') {
+      if (!name) {
+        decisionMaker = 'USER';
+      } else if (name.toUpperCase().startsWith('USER ')) {
+        decisionMaker = name.toUpperCase();
+      } else {
+        decisionMaker = `USER ${name.toUpperCase()}`;
+      }
+    } else {
+      decisionMaker = name
+        ? name.toUpperCase()
+        : 'USER';
+    }
+
+    return `${symbol} ${decisionMaker} ${decisionText}`;
+  }
+
+  getWorkflowStatusClass(request: RequestDto): string {
+    const approval = this.getWorkflowApprovalForRequest(request.id);
+
+    if (approval) {
+      const status =
+        (approval.approvalStatus ?? '').trim().toUpperCase();
+
+      if (status === 'APPROVED') {
+        return 'approval-approved';
+      }
+
+      if (status === 'REJECTED') {
+        return 'approval-rejected';
+      }
+
+      return 'approval-pending';
+    }
+
+    const requestStatus =
+      this.getInternalApprovalStatus(request);
+
+    if (requestStatus === 'APPROVED') {
+      return 'approval-approved';
+    }
+
+    if (requestStatus === 'REJECTED') {
+      return 'approval-rejected';
+    }
+
+    return 'approval-pending';
+  }
+
+  // =========================================================
   // LOAD APPROVALS FOR CURRENT USER
   // =========================================================
 
-  private getApprovalsForCurrentUser() {
+  private getApprovalsForCurrentUser(context?: HttpContext) {
+    const options = context ? { context } : {};
 
     if (this.isAdmin) {
       return this.http.get<ApprovalWorkflowDto[]>(
-        '/api/request-approvals/pending'
+        '/api/request-approvals/pending',
+        options
       );
     }
 
     if (this.isViewer) {
       return this.http.get<ApprovalWorkflowDto[]>(
-        '/api/request-approvals/my-approvals'
+        '/api/request-approvals/my-approvals',
+        options
       );
     }
 
@@ -247,21 +427,68 @@ export class Quotationrequest {
 
   // =========================================================
   // AUTOMATIC POLLING
-  // LOAD REQUEST LIST, SUMMARY AND APPROVALS
   // =========================================================
 
   private poller = startPolling(
-    () => forkJoin({
-      list: this.api.requests(this.status, this.group),
-      summary: this.api.requestSummary(),
-      approvals: this.getApprovalsForCurrentUser()
-    }),
+    (background) => {
+      const context = new HttpContext().set(
+        SKIP_GLOBAL_LOADING,
+        background
+      );
 
-    ({ list, summary, approvals }) => {
+      return forkJoin({
+        list: this.api.requests(
+          this.status,
+          this.group,
+          context
+        ),
 
+        allRequests: this.api.requests(
+          undefined,
+          undefined,
+          context
+        ),
+
+        summary: this.api.requestSummary(context),
+
+        approvals: this.getApprovalsForCurrentUser(context),
+
+        workflowApprovals: this.http.get<ApprovalWorkflowDto[]>(
+          '/api/request-approvals/all-workflows',
+          { context }
+        ).pipe(
+          catchError(() => of(null))
+        ),
+
+        pendingCount: this.http.get<number>(
+          '/api/request-approvals/pending-count',
+          { context }
+        )
+      });
+    },
+
+    ({
+      list,
+      allRequests,
+      summary,
+      approvals,
+      workflowApprovals,
+      pendingCount
+    }) => {
       this.requests = list;
+      this.allRequests = allRequests;
       this.summary = summary;
+
       this.approvals = approvals ?? [];
+
+      this.workflowApprovalsLoaded =
+        workflowApprovals !== null;
+
+      this.workflowApprovals =
+        workflowApprovals ?? [];
+
+      this.globalPendingApprovalCount =
+        Number(pendingCount) || 0;
 
       list.forEach(r => {
         this.statusOptions.set(r.status, r.statusLabel);
@@ -288,7 +515,6 @@ export class Quotationrequest {
   // =========================================================
 
   private loadRequestDetail(requestId: number): void {
-
     const sequence = ++this.detailLoadSequence;
 
     this.detail = null;
@@ -298,9 +524,7 @@ export class Quotationrequest {
     this.cdr.markForCheck();
 
     this.api.request(requestId).subscribe({
-
       next: response => {
-
         if (
           sequence !== this.detailLoadSequence ||
           this.selectedId !== requestId
@@ -315,7 +539,6 @@ export class Quotationrequest {
         this.cdr.detectChanges();
 
         if (this.shouldScrollToDetails) {
-
           this.shouldScrollToDetails = false;
 
           setTimeout(() => {
@@ -331,7 +554,6 @@ export class Quotationrequest {
       },
 
       error: err => {
-
         if (
           sequence !== this.detailLoadSequence ||
           this.selectedId !== requestId
@@ -358,11 +580,9 @@ export class Quotationrequest {
   // =========================================================
 
   constructor() {
-
     this.route.queryParamMap
       .pipe(takeUntilDestroyed())
       .subscribe(params => {
-
         const g = params.get('group') ?? '';
         const s = params.get('status') ?? '';
         const response = params.get('response') ?? '';
@@ -394,16 +614,12 @@ export class Quotationrequest {
         this.approvalFilter = approval;
 
         if (idChanged) {
-
           this.selectedId = id;
 
           if (id !== null) {
-
             this.shouldScrollToDetails = true;
             this.loadRequestDetail(id);
-
           } else {
-
             this.detailLoadSequence++;
 
             this.detail = null;
@@ -426,7 +642,6 @@ export class Quotationrequest {
   // =========================================================
 
   getResponseStatus(request: RequestDto): string {
-
     const responseStatus =
       (request.responseStatus ?? '').trim().toUpperCase();
 
@@ -469,32 +684,18 @@ export class Quotationrequest {
     return 'PENDING';
   }
 
-  // =========================================================
-  // CHECK WHETHER THE CLIENT HAS RESPONDED
-  // =========================================================
-
   hasClientResponded(request: RequestDto): boolean {
-
     const responseStatus = this.getResponseStatus(request);
 
     return responseStatus === 'ACCEPTED'
       || responseStatus === 'REJECTED';
   }
 
-  // =========================================================
-  // CHECK WHETHER THE CLIENT HAS ACCEPTED
-  // =========================================================
-
   hasClientAccepted(request: RequestDto): boolean {
     return this.getResponseStatus(request) === 'ACCEPTED';
   }
 
-  // =========================================================
-  // INTERNAL APPROVAL STATUS
-  // =========================================================
-
   getInternalApprovalStatus(request: RequestDto): string {
-
     return (request.approvalStatus ?? '').trim().toUpperCase();
   }
 
@@ -506,12 +707,15 @@ export class Quotationrequest {
     return this.getInternalApprovalStatus(request) === 'REJECTED';
   }
 
+  isInternalApprovalPending(request: RequestDto): boolean {
+    return this.getInternalApprovalStatus(request) === 'PENDING';
+  }
+
   // =========================================================
   // RESPONSE DISPLAY STATUS
   // =========================================================
 
   getResponseDisplayStatus(request: RequestDto): string {
-
     const status = this.getResponseStatus(request);
 
     if (status !== 'ACCEPTED') {
@@ -544,25 +748,19 @@ export class Quotationrequest {
   }
 
   getResponseDisplayLabel(request: RequestDto): string {
-
     const status = this.getResponseDisplayStatus(request);
 
     switch (status) {
       case 'ACCEPTED_BEFORE_DEADLINE':
         return 'Accepted Before Deadline';
-
       case 'ACCEPTED':
         return 'Accepted';
-
       case 'REJECTED':
         return 'Rejected';
-
       case 'CLOSED':
         return 'Closed - No Response';
-
       case 'NOT_SENT':
         return 'Not sent';
-
       default:
         return 'Pending';
     }
@@ -570,15 +768,12 @@ export class Quotationrequest {
 
   // =========================================================
   // ADMIN BUTTON VISIBILITY
-  // ONLY ASSIGNED ADMIN CAN RECOMMEND
   // =========================================================
 
   canDecideRequest(request: RequestDto): boolean {
-
     if (
       !this.isAdmin ||
-      !this.hasClientAccepted(request) ||
-      this.loggedInUserId === null
+      !this.hasClientAccepted(request)
     ) {
       return false;
     }
@@ -586,9 +781,8 @@ export class Quotationrequest {
     const approval = this.getApprovalForRequest(request.id);
 
     return !!approval
-      && approval.approvalStatus?.toUpperCase() === 'PENDING'
-      && !approval.adminRecommendation
-      && Number(approval.assignedAdmin) === this.loggedInUserId;
+      && approval.approvalStatus?.trim().toUpperCase() === 'PENDING'
+      && !approval.adminRecommendation;
   }
 
   // =========================================================
@@ -596,26 +790,19 @@ export class Quotationrequest {
   // =========================================================
 
   getApprovalWaitingMessage(request: RequestDto): string {
-
     switch (this.getResponseStatus(request)) {
-
       case 'NOT_SENT':
         return 'Quotation Not Sent';
-
       case 'PENDING':
         return 'Waiting for Client Response';
-
       case 'REJECTED':
         return 'Client Rejected - Internal Approval Not Allowed';
-
       case 'CLOSED':
         return (request.closureReason ?? '').toUpperCase() === 'NO_RESPONSE'
           ? 'Closed – No Response'
           : 'Closed';
-
       case 'ACCEPTED':
         return '';
-
       default:
         return 'Waiting for Client Response';
     }
@@ -629,7 +816,6 @@ export class Quotationrequest {
     requestId: number,
     decision: 'APPROVED' | 'REJECTED'
   ): void {
-
     if (!this.isAdmin) {
       return;
     }
@@ -673,7 +859,6 @@ export class Quotationrequest {
   // =========================================================
 
   cancelApprovalDecision(): void {
-
     this.showApprovalConfirm = false;
     this.pendingApprovalRequestId = null;
     this.pendingDecision = null;
@@ -686,7 +871,6 @@ export class Quotationrequest {
   // =========================================================
 
   confirmApprovalDecision(): void {
-
     const requestId = this.pendingApprovalRequestId;
     const decision = this.pendingDecision;
 
@@ -703,14 +887,12 @@ export class Quotationrequest {
 
   // =========================================================
   // ADMIN: SUBMIT RECOMMENDATION
-  // APPROVAL STATUS REMAINS PENDING
   // =========================================================
 
   private executeDecision(
     requestId: number,
     decision: 'APPROVED' | 'REJECTED'
   ): void {
-
     if (
       !this.isAdmin ||
       this.approvalActionRequestId !== null
@@ -744,28 +926,26 @@ export class Quotationrequest {
         comments: null
       }
     ).subscribe({
-
       next: response => {
-
         this.approvals = this.approvals.map(a =>
-          a.id === approval.id
-            ? response
-            : a
+          a.id === approval.id ? response : a
         );
 
-        // The Admin only recommends.
-        // The final approval status remains PENDING.
+        this.workflowApprovals = this.workflowApprovals.map(a =>
+          a.id === approval.id ? response : a
+        );
+
         this.approvalMessage =
           `Your recommendation for Request #${requestId} has been sent to the assigned Viewer.`;
 
         this.approvalActionRequestId = null;
 
         this.cdr.markForCheck();
+
         this.poller.refresh();
       },
 
       error: err => {
-
         this.approvalError = errorMessage(
           err,
           'Could not submit the Admin recommendation.'
@@ -782,7 +962,6 @@ export class Quotationrequest {
   // =========================================================
 
   getRequestSentAt(request: RequestDto): string | null {
-
     const quotation = request as RequestDto & {
       quotationSentAt?: string | null;
     };
@@ -795,7 +974,6 @@ export class Quotationrequest {
   // =========================================================
 
   getRequestEndAt(request: RequestDto): string | null {
-
     if (request.responseAt) {
       return request.responseAt;
     }
@@ -815,7 +993,6 @@ export class Quotationrequest {
     startAt: string | null,
     endAt: string | Date | null = null
   ): string {
-
     if (!startAt) {
       return '-';
     }
@@ -862,7 +1039,6 @@ export class Quotationrequest {
   // =========================================================
 
   getRequestTat(request: RequestDto): string {
-
     const sentAt = this.getRequestSentAt(request);
 
     if (!sentAt) {
@@ -884,7 +1060,6 @@ export class Quotationrequest {
     responseAt: string | null;
     closedAt: string | null;
   }): string {
-
     if (!quotation.sentAt) {
       return '-';
     }
@@ -907,13 +1082,11 @@ export class Quotationrequest {
   getTrackingQuotation(
     detail: RequestDetailDto
   ): RequestDetailDto['quotations'][number] | null {
-
     const quotations = detail?.quotations ?? [];
 
     const sentQuotations = quotations
       .filter(q => !!q.sentAt)
       .sort((a, b) => {
-
         if (b.versionNo !== a.versionNo) {
           return b.versionNo - a.versionNo;
         }
@@ -928,7 +1101,6 @@ export class Quotationrequest {
   getTrackingReminderDueAt(
     quotation: RequestDetailDto['quotations'][number]
   ): Date | null {
-
     if (!quotation.sentAt) {
       return null;
     }
@@ -947,7 +1119,6 @@ export class Quotationrequest {
   getTrackingDeadlineAt(
     quotation: RequestDetailDto['quotations'][number]
   ): Date | null {
-
     if (!quotation.sentAt) {
       return null;
     }
@@ -970,7 +1141,6 @@ export class Quotationrequest {
   wasReminderSentBeforeResponse(
     quotation: RequestDetailDto['quotations'][number]
   ): boolean {
-
     if (!quotation.reminderSentAt) {
       return false;
     }
@@ -1003,7 +1173,6 @@ export class Quotationrequest {
   getClientResponseStageIndex(
     quotation: RequestDetailDto['quotations'][number]
   ): number {
-
     const responseStatus =
       (quotation.responseStatus ?? '').trim().toUpperCase();
 
@@ -1030,7 +1199,6 @@ export class Quotationrequest {
   getTrackingStageIndex(
     quotation: RequestDetailDto['quotations'][number]
   ): number {
-
     const responseStatus =
       (quotation.responseStatus ?? '').trim().toUpperCase();
 
@@ -1087,7 +1255,6 @@ export class Quotationrequest {
     quotation: RequestDetailDto['quotations'][number],
     stageIndex: number
   ): boolean {
-
     const responseStatus =
       (quotation.responseStatus ?? '').trim().toUpperCase();
 
@@ -1113,7 +1280,6 @@ export class Quotationrequest {
   getTrackingOutcome(
     quotation: RequestDetailDto['quotations'][number]
   ): string {
-
     const responseStatus =
       (quotation.responseStatus ?? '').trim().toUpperCase();
 
@@ -1151,7 +1317,6 @@ export class Quotationrequest {
   getTrackingNextAction(
     quotation: RequestDetailDto['quotations'][number]
   ): string {
-
     const outcome = this.getTrackingOutcome(quotation);
 
     if (outcome === 'ACCEPTED') {
@@ -1189,7 +1354,6 @@ export class Quotationrequest {
 
   // =========================================================
   // SUMMARY CARD COUNTS
-  // CLIENT EMAIL RESPONSE COUNTS
   // =========================================================
 
   get acceptedCount(): number {
@@ -1201,7 +1365,7 @@ export class Quotationrequest {
   }
 
   get pendingCount(): number {
-    return this.summary?.pending ?? 0;
+    return this.globalPendingApprovalCount;
   }
 
   get closedCount(): number {
@@ -1209,17 +1373,16 @@ export class Quotationrequest {
   }
 
   get totalRequestCount(): number {
-    return this.summary?.total ?? this.requests.length;
+    return this.summary?.total ?? this.allRequests.length;
   }
 
   // =========================================================
-  // INTERNAL USER APPROVAL COUNTS
+  // FINAL INTERNAL USER APPROVAL COUNTS
   // =========================================================
 
   get userAcceptedCount(): number {
-
-    return this.requests.filter(
-      r => this.getInternalApprovalStatus(r) === 'APPROVED'
+    return this.allRequests.filter(
+      request => this.isInternallyApproved(request)
     ).length;
   }
 
@@ -1228,9 +1391,8 @@ export class Quotationrequest {
   }
 
   get userRejectedCount(): number {
-
-    return this.requests.filter(
-      r => this.getInternalApprovalStatus(r) === 'REJECTED'
+    return this.allRequests.filter(
+      request => this.isInternallyRejected(request)
     ).length;
   }
 
@@ -1239,37 +1401,28 @@ export class Quotationrequest {
   // =========================================================
 
   get responseLabel(): string {
-
     switch (this.responseFilter.trim().toUpperCase()) {
       case 'ACCEPTED':
         return 'Client Accepted';
-
       case 'REJECTED':
         return 'Client Rejected';
-
       case 'PENDING':
-        return 'Pending';
-
+        return 'Pending Internal Approval';
       case 'CLOSED':
         return 'Closed';
-
       case 'NOT_SENT':
         return 'Not sent';
-
       default:
         return 'All responses';
     }
   }
 
   get approvalLabel(): string {
-
     switch (this.approvalFilter.trim().toUpperCase()) {
       case 'APPROVED':
         return 'User Accepted';
-
       case 'REJECTED':
         return 'User Rejected';
-
       default:
         return '';
     }
@@ -1280,7 +1433,6 @@ export class Quotationrequest {
   // =========================================================
 
   get statusList(): { value: string; label: string }[] {
-
     return [...this.statusOptions.entries()]
       .map(([value, label]) => ({ value, label }));
   }
@@ -1290,11 +1442,9 @@ export class Quotationrequest {
   // =========================================================
 
   get filteredRequests(): RequestDto[] {
-
     const search = this.searchText.trim().toLowerCase();
 
     return this.requests.filter(r => {
-
       const matchesSearch =
         !search ||
         (r.reference ?? '').toLowerCase().includes(search) ||
@@ -1308,10 +1458,16 @@ export class Quotationrequest {
         return false;
       }
 
+      const selectedResponse =
+        this.responseFilter.trim().toUpperCase();
+
       const matchesResponse =
-        !this.responseFilter ||
-        this.getResponseStatus(r) ===
-          this.responseFilter.trim().toUpperCase();
+        !selectedResponse ||
+        (
+          selectedResponse === 'PENDING'
+            ? this.isInternalApprovalPending(r)
+            : this.getResponseStatus(r) === selectedResponse
+        );
 
       const matchesApproval =
         !this.approvalFilter ||
@@ -1327,7 +1483,6 @@ export class Quotationrequest {
   // =========================================================
 
   get paginatedRequests(): RequestDto[] {
-
     const start = this.currentPage * this.pageSize;
 
     return this.filteredRequests.slice(
@@ -1360,7 +1515,6 @@ export class Quotationrequest {
   // =========================================================
 
   private normalizeFieldKey(key: string): string {
-
     return key
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
       .replace(/[_-]/g, ' ')
@@ -1370,92 +1524,29 @@ export class Quotationrequest {
   }
 
   private getFieldPriority(key: string): number {
-
     const normalized = this.normalizeFieldKey(key);
 
-    if (
-      /^(name|full name|client name|first name|last name|given name|surname)$/.test(normalized)
-    ) return 10;
-
-    if (
-      /^(email|email id|email address|client email)$/.test(normalized)
-    ) return 20;
-
-    if (
-      /^(phone|phone number|mobile|mobile number|contact number|telephone|contact phone)$/.test(normalized)
-    ) return 30;
-
-    if (
-      /^(date of birth|dob|birth date)$/.test(normalized)
-    ) return 40;
-
-    if (
-      /^(gender|sex)$/.test(normalized)
-    ) return 50;
-
-    if (
-      /^(nationality|citizenship)$/.test(normalized)
-    ) return 60;
-
-    if (
-      /^(country of residence|residence country|residential country)$/.test(normalized)
-    ) return 70;
-
-    if (
-      /^(state|province|city|district|postal code|zip code|pincode|pin code)$/.test(normalized)
-    ) return 80;
-
-    if (
-      /^(address|residential address|permanent address|street address)$/.test(normalized)
-    ) return 90;
-
-    if (
-      /^(insurance type|insurance|insurance category)$/.test(normalized)
-    ) return 100;
-
-    if (
-      /^(policy type|policy|plan type|plan)$/.test(normalized)
-    ) return 110;
-
-    if (
-      /^(origin|departure|departure country)$/.test(normalized)
-    ) return 120;
-
-    if (
-      /^(destination|destination country|travel destination)$/.test(normalized)
-    ) return 130;
-
-    if (
-      /^(travel start date|start date|departure date|from date)$/.test(normalized)
-    ) return 140;
-
-    if (
-      /^(travel end date|end date|return date|to date)$/.test(normalized)
-    ) return 150;
-
-    if (
-      /^(travel dates|date of travel)$/.test(normalized)
-    ) return 160;
-
-    if (
-      /^(purpose|purpose of travel|travel purpose)$/.test(normalized)
-    ) return 170;
-
-    if (
-      /^(travellers|travelers|number of travellers|number of travelers|number of persons)$/.test(normalized)
-    ) return 180;
-
-    if (
-      /^(identity type|identity document type|document type|id type)$/.test(normalized)
-    ) return 190;
-
-    if (
-      /^(identity number|identity document number|document number|id number|passport number)$/.test(normalized)
-    ) return 200;
-
-    if (
-      /^(document expiry date|expiry date|expiration date)$/.test(normalized)
-    ) return 210;
+    if (/^(name|full name|client name|first name|last name|given name|surname)$/.test(normalized)) return 10;
+    if (/^(email|email id|email address|client email)$/.test(normalized)) return 20;
+    if (/^(phone|phone number|mobile|mobile number|contact number|telephone|contact phone)$/.test(normalized)) return 30;
+    if (/^(date of birth|dob|birth date)$/.test(normalized)) return 40;
+    if (/^(gender|sex)$/.test(normalized)) return 50;
+    if (/^(nationality|citizenship)$/.test(normalized)) return 60;
+    if (/^(country of residence|residence country|residential country)$/.test(normalized)) return 70;
+    if (/^(state|province|city|district|postal code|zip code|pincode|pin code)$/.test(normalized)) return 80;
+    if (/^(address|residential address|permanent address|street address)$/.test(normalized)) return 90;
+    if (/^(insurance type|insurance|insurance category)$/.test(normalized)) return 100;
+    if (/^(policy type|policy|plan type|plan)$/.test(normalized)) return 110;
+    if (/^(origin|departure|departure country)$/.test(normalized)) return 120;
+    if (/^(destination|destination country|travel destination)$/.test(normalized)) return 130;
+    if (/^(travel start date|start date|departure date|from date)$/.test(normalized)) return 140;
+    if (/^(travel end date|end date|return date|to date)$/.test(normalized)) return 150;
+    if (/^(travel dates|date of travel)$/.test(normalized)) return 160;
+    if (/^(purpose|purpose of travel|travel purpose)$/.test(normalized)) return 170;
+    if (/^(travellers|travelers|number of travellers|number of travelers|number of persons)$/.test(normalized)) return 180;
+    if (/^(identity type|identity document type|document type|id type)$/.test(normalized)) return 190;
+    if (/^(identity number|identity document number|document number|id number|passport number)$/.test(normalized)) return 200;
+    if (/^(document expiry date|expiry date|expiration date)$/.test(normalized)) return 210;
 
     return 1000;
   }
@@ -1465,7 +1556,6 @@ export class Quotationrequest {
   // =========================================================
 
   private formatFieldLabel(key: string): string {
-
     const normalized = key
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
       .replace(/[_-]/g, ' ')
@@ -1500,7 +1590,6 @@ export class Quotationrequest {
   }
 
   get fieldEntries(): { key: string; value: string }[] {
-
     const fields = this.detail?.fields ?? {};
 
     return Object.entries(fields)
@@ -1531,21 +1620,18 @@ export class Quotationrequest {
   }
 
   previousPage(): void {
-
     if (this.currentPage > 0) {
       this.currentPage--;
     }
   }
 
   nextPage(): void {
-
     if (this.currentPage + 1 < this.totalPages) {
       this.currentPage++;
     }
   }
 
   private adjustPage(): void {
-
     const pages = this.totalPages;
 
     if (pages === 0) {
@@ -1562,7 +1648,6 @@ export class Quotationrequest {
   navigateQuery(
     params: Record<string, string | null>
   ): void {
-
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: params,
@@ -1575,7 +1660,6 @@ export class Quotationrequest {
   // =========================================================
 
   applyFilters(): void {
-
     this.currentPage = 0;
 
     this.navigateQuery({
@@ -1587,7 +1671,6 @@ export class Quotationrequest {
   }
 
   filterGroup(group: string): void {
-
     this.group = group;
     this.status = '';
     this.responseFilter = '';
@@ -1604,11 +1687,10 @@ export class Quotationrequest {
   }
 
   // =========================================================
-  // CLIENT EMAIL RESPONSE CARD FILTERS
+  // CLIENT RESPONSE / INTERNAL PENDING CARD FILTERS
   // =========================================================
 
   filterResponse(response: string): void {
-
     this.responseFilter = response.trim().toUpperCase();
     this.approvalFilter = '';
     this.group = '';
@@ -1629,7 +1711,6 @@ export class Quotationrequest {
   // =========================================================
 
   filterApproval(approval: string): void {
-
     this.approvalFilter = approval.trim().toUpperCase();
     this.responseFilter = '';
     this.group = '';
@@ -1650,7 +1731,6 @@ export class Quotationrequest {
   // =========================================================
 
   select(r: RequestDto): void {
-
     this.navigateQuery({
       id: String(r.id)
     });
@@ -1661,7 +1741,6 @@ export class Quotationrequest {
   // =========================================================
 
   closeDetail(): void {
-
     this.navigateQuery({
       id: null
     });
@@ -1672,7 +1751,6 @@ export class Quotationrequest {
   // =========================================================
 
   refresh(): void {
-
     this.loading = true;
     this.poller.refresh();
 
@@ -1686,8 +1764,8 @@ export class Quotationrequest {
   // =========================================================
 
   clearFilters(): void {
-
     this.searchText = '';
+    this.showSearchSuggestions = false;
     this.currentPage = 0;
 
     this.navigateQuery({

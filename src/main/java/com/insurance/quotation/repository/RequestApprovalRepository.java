@@ -6,12 +6,29 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.insurance.quotation.entity.RequestApproval;
 import com.insurance.quotation.entity.enums.ApprovalStatus;
 
 public interface RequestApprovalRepository
         extends JpaRepository<RequestApproval, Long> {
+
+    /**
+     * Loads all approval workflows with the decision-maker details.
+     * Used by the global Quotation Requests workflow display.
+     */
+    @Override
+    @EntityGraph(attributePaths = {
+            "quotationRequest",
+            "quotationRequest.client",
+            "requestedBy",
+            "assignedAdmin",
+            "assignedViewer",
+            "decidedBy"
+    })
+    List<RequestApproval> findAll();
 
     @EntityGraph(attributePaths = {
             "quotationRequest",
@@ -162,4 +179,23 @@ public interface RequestApprovalRepository
             findByAssignedViewer_IdAndApprovalStatusAndAdminRecommendationIsNotNullOrderByAdminRecommendedAtDesc(
                     Long viewerId,
                     ApprovalStatus approvalStatus);
+
+    /**
+     * Counts distinct quotation requests that have entered the internal
+     * approval workflow and are still pending.
+     *
+     * Includes:
+     * 1. Requests waiting for Admin Recommendation.
+     * 2. Requests waiting for Final Viewer Approval.
+     *
+     * Excludes requests whose final approval status is APPROVED or REJECTED.
+     */
+    @Query("""
+        SELECT COUNT(DISTINCT ra.quotationRequest.id)
+        FROM RequestApproval ra
+        WHERE ra.approvalStatus = :approvalStatus
+        """)
+    long countDistinctPendingQuotationRequests(
+            @Param("approvalStatus") ApprovalStatus approvalStatus
+    );
 }

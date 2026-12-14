@@ -68,7 +68,7 @@
     <!-- LEFT EMAIL LIST -->
     <div class="email-list">
 
-      <!-- FIXED: LIST HEADER -->
+      <!-- LIST HEADER -->
       <div class="list-header">
         <div>
           <h2>Client Emails</h2>
@@ -79,17 +79,65 @@
           aria-label="Refresh emails" (click)="refresh()">↻</button>
       </div>
 
-      <!-- FIXED: SEARCH -->
-      <div class="search-box">
-        <span>⌕</span>
-        <input type="text"
-          [(ngModel)]="searchText"
-          (ngModelChange)="onSearchChange()"
-          placeholder="Search sender, subject or client..."
-          aria-label="Search emails" />
+      <!-- SEARCH WITH AUTOCOMPLETE -->
+      <div class="search-wrapper">
+
+        <div class="search-box">
+          <span>⌕</span>
+
+          <input
+            type="text"
+            [(ngModel)]="searchText"
+            (ngModelChange)="onSearchInput()"
+            (focus)="showSearchSuggestions = true"
+            (blur)="hideSearchSuggestions()"
+            placeholder="Search sender, subject or client..."
+            aria-label="Search emails"
+            autocomplete="off"
+          />
+
+          <button
+            *ngIf="searchText"
+            type="button"
+            class="search-clear-btn"
+            (mousedown)="$event.preventDefault()"
+            (click)="searchText = ''; onSearchChange(); showSearchSuggestions = false"
+            aria-label="Clear search">
+            ×
+          </button>
+        </div>
+
+        <!-- AUTOCOMPLETE DROPDOWN -->
+        <div
+          class="search-suggestions"
+          *ngIf="showSearchSuggestions && searchText.trim() && searchSuggestions.length > 0">
+
+          <button
+            type="button"
+            class="search-suggestion"
+            *ngFor="let suggestion of searchSuggestions"
+            (mousedown)="$event.preventDefault()"
+            (click)="selectSearchSuggestion(suggestion)">
+
+            <span class="suggestion-icon">⌕</span>
+            <span>{{ suggestion }}</span>
+
+          </button>
+
+        </div>
+
+        <!-- NO MATCHING SUGGESTIONS -->
+        <div
+          class="search-suggestions no-suggestions"
+          *ngIf="showSearchSuggestions && searchText.trim() && searchSuggestions.length === 0">
+
+          No matching suggestions
+
+        </div>
+
       </div>
 
-      <!-- FIXED: FILTERS -->
+      <!-- FILTERS -->
       <div class="filter-selects">
         <select class="x-select" [(ngModel)]="kind"
           (ngModelChange)="applyFilters()" aria-label="Filter by kind">
@@ -104,10 +152,10 @@
         <button type="button" class="x-btn x-sm" (click)="clearFilters()">Clear</button>
       </div>
 
-      <!-- SCROLLABLE: EMAIL RECORDS ONLY -->
+      <!-- SCROLLABLE EMAIL RECORDS -->
       <div class="email-records">
 
-        <!-- EMAIL ITEMS: 10 PER PAGE -->
+        <!-- EMAIL ITEMS -->
         <div class="email-item"
           *ngFor="let email of paginatedEmails"
           [class.selected]="selectedId === email.id"
@@ -156,7 +204,7 @@
 
       </div>
 
-      <!-- FIXED: PREVIOUS / NEXT -->
+      <!-- PREVIOUS / NEXT -->
       <div class="pagination" *ngIf="filteredEmails.length > 0">
         <button type="button" class="x-btn x-sm"
           (click)="previousPage()"

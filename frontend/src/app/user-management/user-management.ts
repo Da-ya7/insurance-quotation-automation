@@ -1,3 +1,4 @@
+
 import {
   ChangeDetectorRef,
   Component,
@@ -23,6 +24,15 @@ import {
 
 import { currentRole } from '../core/auth';
 import { errorMessage } from '../core/http-error';
+
+// ------------------------------------------------------------
+// USER HIERARCHY
+// ------------------------------------------------------------
+
+type HierarchicalManagedUser = ManagedUser & {
+  createdById?: number | null;
+  createdByName?: string | null;
+};
 
 // ------------------------------------------------------------
 // VIEWER: ELIGIBLE REQUEST RESPONSE
@@ -73,14 +83,16 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   // ADMIN DATA
   // ------------------------------------------------------------
 
-  users: ManagedUser[] = [];
+  users: HierarchicalManagedUser[] = [];
   pendingApprovals: RequestApprovalDto[] = [];
+
+  // Stores the IDs of expanded parent accounts.
+  expandedUserIds = new Set<number>();
 
   loading = false;
   loadingApprovals = false;
   saving = false;
 
-  // Main Admin permission
   canCreateUsers = false;
   permissionsLoading = false;
 
@@ -120,7 +132,6 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
     return this.pendingApprovals.length;
   }
 
-  // Only supported project roles
   readonly roles: UserRole[] = [
     'ADMIN',
     'VIEWER'
@@ -137,7 +148,6 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
   // ROLE AND PERMISSION CHECKS
   // ------------------------------------------------------------
 
-  // ADMIN and APPROVER can access Admin approval functions.
   get isAdmin(): boolean {
     const role = (currentRole() || '')
       .toUpperCase()
@@ -147,7 +157,6 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
     return role === 'ADMIN' || role === 'APPROVER';
   }
 
-  // Direct final decisions are restricted to the main ADMIN role.
   get isMainAdmin(): boolean {
     return (currentRole() || '')
       .toUpperCase()
@@ -162,14 +171,60 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
       .trim() === 'VIEWER';
   }
 
-  // Only the Main Admin can manage staff accounts.
   get canManageUsers(): boolean {
     return this.isAdmin && this.canCreateUsers;
   }
 
-  // Admin and Approver accounts can access assigned recommendations.
   get canManageApprovals(): boolean {
     return this.isAdmin;
+  }
+
+  // ------------------------------------------------------------
+  // USER HIERARCHY HELPERS
+  // ------------------------------------------------------------
+
+  // Return top-level users. If a parent is not present in the
+  // returned list, show that user as a top-level row as well.
+  getRootUsers(): HierarchicalManagedUser[] {
+    return this.users.filter(user => {
+      if (user.createdById == null) {
+        return true;
+      }
+
+      return !this.users.some(
+        parent => parent.id === user.createdById
+      );
+    });
+  }
+
+  // Return users created by the specified parent account.
+  getChildUsers(parentId: number): HierarchicalManagedUser[] {
+    return this.users.filter(
+      user => user.createdById === parentId
+    );
+  }
+
+  // Check whether a parent has child accounts.
+  hasChildUsers(parentId: number): boolean {
+    return this.users.some(
+      user => user.createdById === parentId
+    );
+  }
+
+  // Expand or collapse a parent account.
+  toggleUserExpansion(userId: number): void {
+    if (this.expandedUserIds.has(userId)) {
+      this.expandedUserIds.delete(userId);
+    } else {
+      this.expandedUserIds.add(userId);
+    }
+
+    this.cdr.markForCheck();
+  }
+
+  // Check whether a parent is currently expanded.
+  isUserExpanded(userId: number): boolean {
+    return this.expandedUserIds.has(userId);
   }
 
   // ------------------------------------------------------------
@@ -197,15 +252,11 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
     if (this.isAdmin) {
 
-      // Check whether this account can manage staff accounts.
       this.loadPermissions();
-
-      // ADMIN and APPROVER can access assigned recommendations.
       this.loadPendingApprovals();
 
     } else if (this.isViewer) {
 
-      // Viewer: load client-accepted requests assigned to this Viewer.
       this.loadEligibleRequests();
 
     } else {
@@ -341,11 +392,11 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
         this.permissionsLoading = false;
 
-        // Only the account with this permission can manage staff.
         if (this.canCreateUsers) {
           this.loadUsers();
         } else {
           this.users = [];
+          this.expandedUserIds.clear();
         }
 
         this.cdr.markForCheck();
@@ -355,6 +406,7 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
         this.canCreateUsers = false;
         this.users = [];
+        this.expandedUserIds.clear();
         this.permissionsLoading = false;
 
         this.error = errorMessage(
@@ -383,7 +435,7 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
 
     this.api.managedUsers().subscribe({
       next: users => {
-        this.users = users;
+        this.users = users as HierarchicalManagedUser[];
         this.loading = false;
         this.cdr.markForCheck();
       },
@@ -435,7 +487,10 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
       role: this.form.role
     }).subscribe({
       next: user => {
-        this.users = [...this.users, user];
+        this.users = [
+          ...this.users,
+          user as HierarchicalManagedUser
+        ];
 
         this.form = {
           name: '',
@@ -570,6 +625,8 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
         this.users = this.users.filter(
           item => item.id !== user.id
         );
+
+        this.expandedUserIds.delete(user.id);
 
         this.deletingUserId = null;
         this.userToDelete = null;
@@ -946,7 +1003,6 @@ export class UserManagement implements OnInit, AfterViewInit, OnDestroy {
     ).subscribe({
       next: () => {
 
-        // A direct decision is final, so remove it from pending notifications.
         this.pendingApprovals = this.pendingApprovals.filter(
           item => item.id !== approval.id
         );

@@ -8,19 +8,26 @@ function read(key: string): string | null {
 }
 
 function normalizeRole(role: string): string {
-  return role.toUpperCase().replace(/^ROLE_/, '');
+  return role
+    .toUpperCase()
+    .replace(/^ROLE_/, '')
+    .trim();
 }
 
 export function currentRole(): string {
-  return read('role') ?? '';
+  return normalizeRole(read('role') ?? '');
 }
 
 export function isAdmin(): boolean {
-  return normalizeRole(currentRole()) === 'ADMIN';
+  return currentRole() === 'ADMIN';
+}
+
+export function isApprover(): boolean {
+  return currentRole() === 'APPROVER';
 }
 
 export function isViewer(): boolean {
-  return normalizeRole(currentRole()) === 'VIEWER';
+  return currentRole() === 'VIEWER';
 }
 
 export function currentUserName(): string {
@@ -49,7 +56,11 @@ export function storeSession(response: {
     localStorage.setItem('token', response.token);
   }
 
-  localStorage.setItem('role', response.role ?? '');
+  localStorage.setItem(
+    'role',
+    normalizeRole(response.role ?? '')
+  );
+
   localStorage.setItem('userName', response.name ?? '');
 
   if (response.userId != null) {

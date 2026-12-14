@@ -1,3 +1,4 @@
+
 <div class="user-page">
 
   <!-- FIXED PAGE HEADER -->
@@ -45,9 +46,7 @@
       Checking user-management permissions...
     </div>
 
-    <!-- =====================================================
-         VIEWER: FIRST APPROVAL — SEND TO ADMIN
-         ===================================================== -->
+    <!-- VIEWER: FIRST APPROVAL — SEND TO ADMIN -->
     <div
       id="first-approval"
       class="user-container pending-approvals-section"
@@ -86,7 +85,6 @@
           </thead>
 
           <tbody>
-
             <tr *ngFor="let request of eligibleRequests">
               <td>
                 <strong>#{{ request.id }}</strong>
@@ -98,17 +96,9 @@
                 </strong>
               </td>
 
-              <td>
-                {{ request.clientEmail || '-' }}
-              </td>
-
-              <td>
-                {{ request.policyType || '-' }}
-              </td>
-
-              <td>
-                {{ request.purpose || '-' }}
-              </td>
+              <td>{{ request.clientEmail || '-' }}</td>
+              <td>{{ request.policyType || '-' }}</td>
+              <td>{{ request.purpose || '-' }}</td>
 
               <td>
                 <span class="approval-status pending">
@@ -122,13 +112,11 @@
                   class="primary-btn"
                   (click)="submitForAdminReview(request.id)"
                   [disabled]="submittingRequestId === request.id">
-
                   {{
                     submittingRequestId === request.id
                       ? 'Submitting...'
                       : 'Submit for Admin Review'
                   }}
-
                 </button>
               </td>
             </tr>
@@ -148,7 +136,6 @@
                 No client-accepted quotation requests are waiting for your submission.
               </td>
             </tr>
-
           </tbody>
         </table>
       </div>
@@ -157,12 +144,9 @@
         Requests waiting for your submission:
         <strong>{{ eligibleRequests.length }}</strong>
       </div>
-
     </div>
 
-    <!-- =====================================================
-         MAIN ADMIN: CREATE USER
-         ===================================================== -->
+    <!-- MAIN ADMIN: CREATE USER -->
     <div
       class="user-container"
       *ngIf="canManageUsers && !permissionsLoading">
@@ -232,9 +216,7 @@
       </form>
     </div>
 
-    <!-- =====================================================
-         MAIN ADMIN: EXISTING USERS
-         ===================================================== -->
+    <!-- MAIN ADMIN: EXISTING USERS -->
     <div
       class="user-container users-container"
       *ngIf="canManageUsers && !permissionsLoading">
@@ -242,7 +224,10 @@
       <div class="section-header">
         <div>
           <h2>Existing Users</h2>
-          <p>View staff accounts, update their roles or delete accounts</p>
+          <p>
+            Expand an account to view the users created under it.
+            Update roles or delete accounts using the actions.
+          </p>
         </div>
 
         <button
@@ -268,48 +253,161 @@
 
           <tbody>
 
-            <tr *ngFor="let user of users">
-              <td>{{ user.id }}</td>
+            <!-- PARENT ACCOUNTS -->
+            <ng-container *ngFor="let user of getRootUsers()">
 
-              <td>
-                <strong>{{ user.name }}</strong>
-              </td>
+              <tr class="parent-user-row">
+                <td>{{ user.id }}</td>
 
-              <td>{{ user.email }}</td>
+                <td>
+                  <div class="user-hierarchy-name">
 
-              <td>
-                <select
-                  class="role-select"
-                  [name]="'role-' + user.id"
-                  [(ngModel)]="user.role">
-                  <option *ngFor="let role of roles" [ngValue]="role">
-                    {{ roleLabel(role) }}
-                  </option>
-                </select>
-              </td>
+                    <button
+                      *ngIf="hasChildUsers(user.id)"
+                      type="button"
+                      class="hierarchy-toggle"
+                      (click)="toggleUserExpansion(user.id)"
+                      [attr.aria-expanded]="isUserExpanded(user.id)"
+                      [attr.aria-label]="
+                        isUserExpanded(user.id)
+                          ? 'Collapse ' + user.name
+                          : 'Expand ' + user.name
+                      ">
+                      {{ isUserExpanded(user.id) ? '−' : '+' }}
+                    </button>
 
-              <td>
-                <div class="user-action-buttons">
+                    <span
+                      *ngIf="!hasChildUsers(user.id)"
+                      class="hierarchy-toggle-placeholder">
+                    </span>
 
-                  <button
-                    type="button"
-                    class="update-btn"
-                    (click)="updateRole(user)"
-                    [disabled]="updatingUserId === user.id || deletingUserId === user.id">
-                    {{ updatingUserId === user.id ? 'Updating...' : 'Update Role' }}
-                  </button>
+                    <strong>{{ user.name }}</strong>
 
-                  <button
-                    type="button"
-                    class="delete-btn"
-                    (click)="openDeleteConfirmation(user)"
-                    [disabled]="deletingUserId === user.id || updatingUserId === user.id">
-                    Delete
-                  </button>
+                    <span
+                      *ngIf="hasChildUsers(user.id)"
+                      class="user-count-label">
+                      {{ getChildUsers(user.id).length }}
+                      {{
+                        getChildUsers(user.id).length === 1
+                          ? 'user'
+                          : 'users'
+                      }}
+                    </span>
 
-                </div>
-              </td>
-            </tr>
+                  </div>
+                </td>
+
+                <td>{{ user.email }}</td>
+
+                <td>
+                  <select
+                    class="role-select"
+                    [name]="'role-' + user.id"
+                    [(ngModel)]="user.role">
+                    <option *ngFor="let role of roles" [ngValue]="role">
+                      {{ roleLabel(role) }}
+                    </option>
+                  </select>
+                </td>
+
+                <td>
+                  <div class="user-action-buttons">
+
+                    <button
+                      type="button"
+                      class="update-btn"
+                      (click)="updateRole(user)"
+                      [disabled]="
+                        updatingUserId === user.id ||
+                        deletingUserId === user.id
+                      ">
+                      {{
+                        updatingUserId === user.id
+                          ? 'Updating...'
+                          : 'Update Role'
+                      }}
+                    </button>
+
+                    <button
+                      type="button"
+                      class="delete-btn"
+                      (click)="openDeleteConfirmation(user)"
+                      [disabled]="
+                        deletingUserId === user.id ||
+                        updatingUserId === user.id
+                      ">
+                      Delete
+                    </button>
+
+                  </div>
+                </td>
+              </tr>
+
+              <!-- CHILD ACCOUNTS -->
+              <ng-container *ngIf="isUserExpanded(user.id)">
+
+                <tr
+                  *ngFor="let child of getChildUsers(user.id)"
+                  class="child-user-row">
+
+                  <td>{{ child.id }}</td>
+
+                  <td>
+                    <div class="user-hierarchy-name child-user-name">
+                      <span class="hierarchy-child-line">↳</span>
+                      <strong>{{ child.name }}</strong>
+                    </div>
+                  </td>
+
+                  <td>{{ child.email }}</td>
+
+                  <td>
+                    <select
+                      class="role-select"
+                      [name]="'role-' + child.id"
+                      [(ngModel)]="child.role">
+                      <option *ngFor="let role of roles" [ngValue]="role">
+                        {{ roleLabel(role) }}
+                      </option>
+                    </select>
+                  </td>
+
+                  <td>
+                    <div class="user-action-buttons">
+
+                      <button
+                        type="button"
+                        class="update-btn"
+                        (click)="updateRole(child)"
+                        [disabled]="
+                          updatingUserId === child.id ||
+                          deletingUserId === child.id
+                        ">
+                        {{
+                          updatingUserId === child.id
+                            ? 'Updating...'
+                            : 'Update Role'
+                        }}
+                      </button>
+
+                      <button
+                        type="button"
+                        class="delete-btn"
+                        (click)="openDeleteConfirmation(child)"
+                        [disabled]="
+                          deletingUserId === child.id ||
+                          updatingUserId === child.id
+                        ">
+                        Delete
+                      </button>
+
+                    </div>
+                  </td>
+                </tr>
+
+              </ng-container>
+
+            </ng-container>
 
             <tr *ngIf="loading">
               <td colspan="5" class="empty-row">
@@ -333,9 +431,7 @@
 
     </div>
 
-    <!-- =====================================================
-         ADMIN: PENDING APPROVAL NOTIFICATIONS
-         ===================================================== -->
+    <!-- ADMIN: PENDING APPROVAL NOTIFICATIONS -->
     <div
       id="pending-approvals"
       class="user-container pending-approvals-section"
@@ -405,7 +501,11 @@
                     class="primary-btn approval-approve-btn"
                     (click)="openApprovalConfirmation(approval, 'APPROVED')"
                     [disabled]="decidingApprovalId === approval.id">
-                    {{ decidingApprovalId === approval.id ? 'Processing...' : 'Recommend Approve' }}
+                    {{
+                      decidingApprovalId === approval.id
+                        ? 'Processing...'
+                        : 'Recommend Approve'
+                    }}
                   </button>
 
                   <button
@@ -416,7 +516,6 @@
                     Recommend Reject
                   </button>
 
-                  <!-- DIRECT DECISIONS: MAIN ADMIN ONLY -->
                   <button
                     *ngIf="isMainAdmin"
                     type="button"
@@ -465,9 +564,7 @@
 
   </div>
 
-  <!-- =====================================================
-       DELETE CONFIRMATION POPUP
-       ===================================================== -->
+  <!-- DELETE CONFIRMATION POPUP -->
   <div
     class="logout-confirm-overlay"
     *ngIf="userToDelete"
@@ -513,7 +610,11 @@
           class="logout-confirm-btn delete-action-confirm-btn"
           (click)="confirmDelete()"
           [disabled]="deletingUserId !== null">
-          {{ deletingUserId !== null ? 'Deleting...' : 'Confirm Delete' }}
+          {{
+            deletingUserId !== null
+              ? 'Deleting...'
+              : 'Confirm Delete'
+          }}
         </button>
 
       </div>
@@ -521,9 +622,7 @@
     </div>
   </div>
 
-  <!-- =====================================================
-       ADMIN APPROVE / REJECT CONFIRMATION POPUP
-       ===================================================== -->
+  <!-- ADMIN APPROVE / REJECT CONFIRMATION POPUP -->
   <div
     class="logout-confirm-overlay"
     *ngIf="approvalToDecide && approvalDecision"
@@ -544,7 +643,7 @@
       </div>
 
       <h2 id="approval-modal-title">
-        Confirm {{ approvalDecision === 'APPROVED' ? 'Recommendation' : 'Recommendation' }}
+        Confirm Recommendation
       </h2>
 
       <p>
@@ -574,9 +673,11 @@
           [class.reject-action-confirm-btn]="approvalDecision === 'REJECTED'"
           (click)="confirmApprovalDecision()"
           [disabled]="decidingApprovalId !== null">
-          {{ decidingApprovalId !== null
-            ? 'Processing...'
-            : 'Confirm ' + (approvalDecision === 'APPROVED' ? 'Recommendation' : 'Recommendation') }}
+          {{
+            decidingApprovalId !== null
+              ? 'Processing...'
+              : 'Confirm Recommendation'
+          }}
         </button>
 
       </div>
@@ -584,9 +685,7 @@
     </div>
   </div>
 
-  <!-- =====================================================
-       ADMIN DIRECT FINAL APPROVE / REJECT CONFIRMATION POPUP
-       ===================================================== -->
+  <!-- ADMIN DIRECT FINAL APPROVE / REJECT CONFIRMATION POPUP -->
   <div
     class="logout-confirm-overlay"
     *ngIf="directApprovalToDecide && directApprovalDecision"
@@ -607,13 +706,15 @@
       </div>
 
       <h2 id="direct-approval-modal-title">
-        Confirm Direct {{ directApprovalDecision === 'APPROVED' ? 'Approval' : 'Rejection' }}
+        Confirm Direct
+        {{ directApprovalDecision === 'APPROVED' ? 'Approval' : 'Rejection' }}
       </h2>
 
       <p>
         Are you sure you want to make a
         <strong>
-          final {{ directApprovalDecision === 'APPROVED' ? 'approval' : 'rejection' }}
+          final
+          {{ directApprovalDecision === 'APPROVED' ? 'approval' : 'rejection' }}
         </strong>
         decision for
         <strong>{{ directApprovalToDecide.clientName || 'this client' }}</strong>
@@ -641,9 +742,12 @@
           [class.reject-action-confirm-btn]="directApprovalDecision === 'REJECTED'"
           (click)="confirmDirectApprovalDecision()"
           [disabled]="decidingApprovalId !== null">
-          {{ decidingApprovalId !== null
-            ? 'Processing...'
-            : 'Confirm Direct ' + (directApprovalDecision === 'APPROVED' ? 'Approve' : 'Reject') }}
+          {{
+            decidingApprovalId !== null
+              ? 'Processing...'
+              : 'Confirm Direct ' +
+                (directApprovalDecision === 'APPROVED' ? 'Approve' : 'Reject')
+          }}
         </button>
 
       </div>

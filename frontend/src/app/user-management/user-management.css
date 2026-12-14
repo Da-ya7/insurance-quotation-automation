@@ -678,3 +678,70 @@ tbody tr:last-child td {
     padding: 11px 12px;
   }
 }
+
+
+
+/* USER ACCOUNT HIERARCHY */
+
+.user-hierarchy-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.hierarchy-toggle {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.hierarchy-toggle:hover {
+  background: #f1f5f9;
+}
+
+.hierarchy-toggle-placeholder {
+  width: 24px;
+  min-width: 24px;
+}
+
+.parent-user-row {
+  background: #ffffff;
+}
+
+.child-user-row {
+  background: #f8fafc;
+}
+
+.child-user-name {
+  padding-left: 32px;
+}
+
+.hierarchy-child-line {
+  color: #64748b;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.user-count-label {
+  margin-left: 4px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
