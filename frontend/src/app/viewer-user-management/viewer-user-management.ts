@@ -57,6 +57,13 @@ export class ViewerUserManagement implements OnInit {
 
   userToDelete: ManagedUser | null = null;
 
+  // SEND TO ADMIN CONFIRMATION
+  requestToSubmit: RequestDto | null = null;
+
+  // FINAL APPROVAL / REJECTION CONFIRMATION
+  approvalToDecide: RequestApprovalDto | null = null;
+  pendingDecision: 'APPROVED' | 'REJECTED' | null = null;
+
   canCreateUsers = false;
   permissionsLoading = false;
 
@@ -173,17 +180,37 @@ export class ViewerUserManagement implements OnInit {
     });
   }
 
+  // Open Send to Admin confirmation popup
   submitToAdmin(request: RequestDto): void {
     if (
       !this.isViewer ||
       this.submittingRequestId !== null
     ) return;
 
-    if (!window.confirm(
-      `Are you sure you want to send quotation request #${request.id} to Admin for approval?`
-    )) {
-      return;
-    }
+    this.error = '';
+    this.success = '';
+
+    this.requestToSubmit = request;
+    this.cdr.markForCheck();
+  }
+
+  // Cancel Send to Admin confirmation
+  cancelSubmitConfirmation(): void {
+    if (this.submittingRequestId !== null) return;
+
+    this.requestToSubmit = null;
+    this.cdr.markForCheck();
+  }
+
+  // Execute Send to Admin after confirmation
+  confirmSubmitToAdmin(): void {
+    if (
+      !this.isViewer ||
+      !this.requestToSubmit ||
+      this.submittingRequestId !== null
+    ) return;
+
+    const request = this.requestToSubmit;
 
     this.error = '';
     this.success = '';
@@ -197,6 +224,7 @@ export class ViewerUserManagement implements OnInit {
           );
 
         this.submittingRequestId = null;
+        this.requestToSubmit = null;
 
         this.success =
           `Quotation request #${request.id} submitted to Admin successfully.`;
@@ -206,6 +234,8 @@ export class ViewerUserManagement implements OnInit {
       },
       error: (err: unknown) => {
         this.submittingRequestId = null;
+        this.requestToSubmit = null;
+
         this.error = errorMessage(
           err,
           'Could not submit the request to Admin.'
@@ -249,6 +279,7 @@ export class ViewerUserManagement implements OnInit {
       );
   }
 
+  // Open Approve / Reject confirmation popup
   makeFinalDecision(
     approval: RequestApprovalDto,
     decision: 'APPROVED' | 'REJECTED'
@@ -259,11 +290,43 @@ export class ViewerUserManagement implements OnInit {
       !this.canMakeFinalDecision(approval)
     ) return;
 
-    const action = decision === 'APPROVED' ? 'approve' : 'reject';
+    this.error = '';
+    this.success = '';
 
-    if (!window.confirm(
-      `Are you sure you want to ${action} quotation request #${approval.requestId}?`
-    )) {
+    this.approvalToDecide = approval;
+    this.pendingDecision = decision;
+
+    this.cdr.markForCheck();
+  }
+
+  // Cancel final decision confirmation
+  cancelFinalDecisionConfirmation(): void {
+    if (this.decidingApprovalId !== null) return;
+
+    this.approvalToDecide = null;
+    this.pendingDecision = null;
+
+    this.cdr.markForCheck();
+  }
+
+  // Execute final decision after confirmation
+  confirmFinalDecision(): void {
+    if (
+      !this.isViewer ||
+      !this.approvalToDecide ||
+      !this.pendingDecision ||
+      this.decidingApprovalId !== null
+    ) return;
+
+    const approval = this.approvalToDecide;
+    const decision = this.pendingDecision;
+
+    if (!this.canMakeFinalDecision(approval)) {
+      this.approvalToDecide = null;
+      this.pendingDecision = null;
+
+      this.error = 'This request is no longer available for a final decision.';
+      this.cdr.markForCheck();
       return;
     }
 
@@ -283,6 +346,8 @@ export class ViewerUserManagement implements OnInit {
         );
 
         this.decidingApprovalId = null;
+        this.approvalToDecide = null;
+        this.pendingDecision = null;
 
         this.success = decision === 'APPROVED'
           ? `Quotation request #${approval.requestId} approved successfully.`
@@ -292,6 +357,9 @@ export class ViewerUserManagement implements OnInit {
       },
       error: (err: unknown) => {
         this.decidingApprovalId = null;
+        this.approvalToDecide = null;
+        this.pendingDecision = null;
+
         this.error = errorMessage(
           err,
           'Could not submit your final approval decision.'

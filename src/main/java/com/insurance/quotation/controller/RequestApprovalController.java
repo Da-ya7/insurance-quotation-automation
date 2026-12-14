@@ -25,6 +25,53 @@ public class RequestApprovalController {
         this.approvalService = approvalService;
     }
 
+    /**
+     * Returns the combined pending count across all three approval stages.
+     *
+     * 1. First Approval.
+     * 2. Admin Recommendation.
+     * 3. Final Viewer Approval.
+     *
+     * The count decreases only after a final APPROVED or REJECTED decision.
+     */
+    @GetMapping("/pending-count")
+    public ResponseEntity<Long> getGlobalPendingApprovalCount() {
+
+        long pendingCount =
+                approvalService.getGlobalPendingApprovalCount();
+
+        return ResponseEntity.ok(pendingCount);
+    }
+
+    /**
+     * Returns all internal approval workflow records.
+     *
+     * Used by the staff Quotation Requests page to display
+     * the current approval stage and final decision-maker.
+     */
+    @GetMapping("/all-workflows")
+    public ResponseEntity<?> getAllApprovalWorkflows(
+            Authentication authentication) {
+
+        try {
+            List<Map<String, Object>> results =
+                    approvalService
+                            .getAllApprovalWorkflows(
+                                    authentication.getName())
+                            .stream()
+                            .map(this::toResponse)
+                            .toList();
+
+            return ResponseEntity.ok(results);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
+        }
+    }
+
     // VIEWER: VIEW ACCEPTED QUOTATION REQUESTS
     // ASSIGNED TO THE LOGGED-IN VIEWER AND NOT YET SUBMITTED TO ADMIN
     @GetMapping("/eligible-requests")
@@ -298,7 +345,7 @@ public class RequestApprovalController {
         return response;
     }
 
-    // RESPONSE FOR ADMIN AND FINAL VIEWER APPROVAL BOXES
+    // RESPONSE FOR ADMIN, FINAL VIEWER AND ALL-WORKFLOW RECORDS
     private Map<String, Object> toResponse(RequestApproval approval) {
 
         Map<String, Object> response = new HashMap<>();
@@ -367,10 +414,19 @@ public class RequestApprovalController {
         response.put("decidedAt", approval.getDecidedAt());
         response.put("comments", approval.getComments());
 
+        // Final decision-maker name
         response.put(
                 "decidedBy",
                 approval.getDecidedBy() != null
                         ? approval.getDecidedBy().getName()
+                        : null);
+
+        // Final decision-maker role: ADMIN or VIEWER
+        response.put(
+                "decidedByRole",
+                approval.getDecidedBy() != null
+                        && approval.getDecidedBy().getRole() != null
+                        ? approval.getDecidedBy().getRole().name()
                         : null);
 
         return response;

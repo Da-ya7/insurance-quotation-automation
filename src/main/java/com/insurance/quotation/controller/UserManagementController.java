@@ -2,6 +2,7 @@
 package com.insurance.quotation.controller;
 
 import java.security.Principal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -434,17 +435,40 @@ public class UserManagementController {
 
     // ------------------------------------------------------------
     // SAFE RESPONSE
-    // NEVER RETURN PASSWORD HASH OR CREATED BY ENTITY
+    // RETURNS PARENT ACCOUNT DETAILS
+    // NEVER RETURNS PASSWORD HASH OR CREATED BY ENTITY
     // ------------------------------------------------------------
 
     private Map<String, Object> toResponse(User user) {
 
-        return Map.of(
-                "id", user.getId(),
-                "name", user.getName(),
-                "email", user.getEmail(),
-                "role", user.getRole().name()
-        );
+        Map<String, Object> response = new LinkedHashMap<>();
+
+        response.put("id", user.getId());
+        response.put("name", user.getName());
+        response.put("email", user.getEmail());
+        response.put("role", user.getRole().name());
+
+        // Return only scalar parent details.
+        // Do not expose the complete User entity.
+        if (user.getCreatedBy() != null) {
+
+            response.put(
+                    "createdById",
+                    user.getCreatedBy().getId()
+            );
+
+            response.put(
+                    "createdByName",
+                    user.getCreatedBy().getName()
+            );
+
+        } else {
+
+            response.put("createdById", null);
+            response.put("createdByName", null);
+        }
+
+        return response;
     }
 
     public record CreateUserRequest(

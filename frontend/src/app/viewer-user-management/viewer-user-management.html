@@ -396,6 +396,7 @@
 
 </div>
 
+
 <!-- DELETE CONFIRMATION POPUP -->
 
 <div
@@ -439,6 +440,123 @@
         (click)="confirmDelete()"
         [disabled]="deletingUserId !== null">
         {{ deletingUserId !== null ? 'Deleting...' : 'Delete Account' }}
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+<!-- SEND TO ADMIN CONFIRMATION POPUP -->
+
+<div
+  class="modal-overlay"
+  *ngIf="requestToSubmit"
+  role="presentation">
+
+  <div
+    class="confirmation-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="submitRequestTitle"
+    aria-describedby="submitRequestDescription">
+
+    <div class="modal-icon">!</div>
+
+    <h2 id="submitRequestTitle">Confirm Submission</h2>
+
+    <p id="submitRequestDescription">
+      Are you sure you want to send quotation request
+      <strong>#{{ requestToSubmit.id }}</strong>
+      to Admin for approval?
+    </p>
+
+    <div class="modal-actions">
+
+      <button
+        type="button"
+        class="cancel-btn"
+        (click)="cancelSubmitConfirmation()"
+        [disabled]="submittingRequestId !== null">
+        Cancel
+      </button>
+
+      <button
+        type="button"
+        class="approve-btn"
+        (click)="confirmSubmitToAdmin()"
+        [disabled]="submittingRequestId !== null">
+        {{
+          submittingRequestId !== null
+            ? 'Submitting...'
+            : 'Confirm Send'
+        }}
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+<!-- FINAL APPROVE / REJECT CONFIRMATION POPUP -->
+
+<div
+  class="modal-overlay"
+  *ngIf="approvalToDecide && pendingDecision"
+  role="presentation">
+
+  <div
+    class="confirmation-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="finalDecisionTitle"
+    aria-describedby="finalDecisionDescription">
+
+    <div
+      class="modal-icon"
+      [class.approve-modal-icon]="pendingDecision === 'APPROVED'"
+      [class.reject-modal-icon]="pendingDecision === 'REJECTED'">
+      !
+    </div>
+
+    <h2 id="finalDecisionTitle">
+      Confirm {{ pendingDecision === 'APPROVED' ? 'Approval' : 'Rejection' }}
+    </h2>
+
+    <p id="finalDecisionDescription">
+      Are you sure you want to
+      <strong>
+        {{ pendingDecision === 'APPROVED' ? 'approve' : 'reject' }}
+      </strong>
+      quotation request
+      <strong>#{{ approvalToDecide.requestId }}</strong>?
+    </p>
+
+    <div class="modal-actions">
+
+      <button
+        type="button"
+        class="cancel-btn"
+        (click)="cancelFinalDecisionConfirmation()"
+        [disabled]="decidingApprovalId !== null">
+        Cancel
+      </button>
+
+      <button
+        type="button"
+        [class.approve-btn]="pendingDecision === 'APPROVED'"
+        [class.reject-btn]="pendingDecision === 'REJECTED'"
+        (click)="confirmFinalDecision()"
+        [disabled]="decidingApprovalId !== null">
+        {{
+          decidingApprovalId !== null
+            ? 'Processing...'
+            : 'Confirm ' + (pendingDecision === 'APPROVED' ? 'Approve' : 'Reject')
+        }}
       </button>
 
     </div>

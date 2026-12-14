@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.insurance.quotation.entity.QuotationRequest;
 import com.insurance.quotation.entity.enums.RequestStatus;
+import com.insurance.quotation.entity.enums.UserRole;
 
 public interface QuotationRequestRepository
         extends JpaRepository<QuotationRequest, Long> {
@@ -64,18 +65,7 @@ public interface QuotationRequestRepository
 
     /**
      * Counts requests still waiting for the initial Viewer submission
-     * to Admin.
-     *
-     * Includes requests assigned to the Viewer that have not entered
-     * the internal approval workflow.
-     *
-     * Excludes requests that:
-     * 1. Have already been submitted for internal approval.
-     * 2. Have a latest quotation that was rejected by the client.
-     * 3. Have a latest quotation that has been closed.
-     *
-     * Once a Viewer submits a request to Admin, it no longer counts
-     * toward the initial Viewer workload.
+     * to Admin for a particular Viewer.
      */
     @Query("""
         SELECT COUNT(q)
@@ -103,5 +93,40 @@ public interface QuotationRequestRepository
         """)
     long countPendingApprovalClientsForViewer(
             @Param("viewerId") Long viewerId
+    );
+
+    /**
+     * Counts all requests waiting for First Approval across all Viewers.
+     *
+     * A request is counted only when:
+     * 1. It is assigned to a Viewer.
+     * 2. It has no RequestApproval record yet.
+     * 3. Its latest quotation response status is ACCEPTED.
+     *
+     * Requests already submitted to Admin are excluded.
+     */
+    @Query("""
+        SELECT COUNT(DISTINCT q.id)
+        FROM QuotationRequest q
+        WHERE q.assignedTo.role = :viewerRole
+          AND NOT EXISTS (
+              SELECT ra.id
+              FROM RequestApproval ra
+              WHERE ra.quotationRequest = q
+          )
+          AND EXISTS (
+              SELECT qt.id
+              FROM Quotation qt
+              WHERE qt.quotationRequest = q
+                AND qt.versionNo = (
+                    SELECT MAX(qt2.versionNo)
+                    FROM Quotation qt2
+                    WHERE qt2.quotationRequest = q
+                )
+                AND UPPER(qt.responseStatus) = 'ACCEPTED'
+          )
+        """)
+    long countEligibleInitialViewerSubmissions(
+            @Param("viewerRole") UserRole viewerRole
     );
 }

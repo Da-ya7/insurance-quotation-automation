@@ -72,7 +72,7 @@
       </div>
     </div>
 
-    <!-- FINAL VIEWER APPROVAL -->
+    <!-- FINAL INTERNAL APPROVAL -->
     <div class="summary-card clickable"
       [class.active]="approvalFilter === 'APPROVED' && !responseFilter"
       (click)="filterApproval('APPROVED')">
@@ -80,11 +80,11 @@
       <div class="card-info">
         <span>User Accepted</span>
         <strong>{{ userAcceptedCount }}</strong>
-        <small>Finally approved by Viewer</small>
+        <small>Finally approved by Admin or Viewer</small>
       </div>
     </div>
 
-    <!-- FINAL VIEWER REJECTION -->
+    <!-- FINAL INTERNAL REJECTION -->
     <div class="summary-card clickable"
       [class.active]="approvalFilter === 'REJECTED' && !responseFilter"
       (click)="filterApproval('REJECTED')">
@@ -92,10 +92,11 @@
       <div class="card-info">
         <span>User Rejected</span>
         <strong>{{ userRejectedCount }}</strong>
-        <small>Finally rejected by Viewer</small>
+        <small>Finally rejected by Admin or Viewer</small>
       </div>
     </div>
 
+    <!-- PENDING INTERNAL APPROVAL -->
     <div class="summary-card clickable"
       [class.active]="responseFilter === 'PENDING' && !approvalFilter"
       (click)="filterResponse('PENDING')">
@@ -103,7 +104,7 @@
       <div class="card-info">
         <span>Pending</span>
         <strong>{{ pendingCount }}</strong>
-        <small>Awaiting client response</small>
+        <small>Awaiting internal approval</small>
       </div>
     </div>
 
@@ -207,9 +208,9 @@
           <ng-container *ngFor="let request of paginatedRequests">
 
             <tr
-  [class.x-row-selected]="request.id === selectedId"
-  [class.response-closed-row]="getResponseStatus(request) === 'CLOSED'"
-  [class.response-rejected-row]="getResponseStatus(request) === 'REJECTED' || request.approvalStatus === 'REJECTED'">
+              [class.x-row-selected]="request.id === selectedId"
+              [class.response-closed-row]="getResponseStatus(request) === 'CLOSED'"
+              [class.response-rejected-row]="getResponseStatus(request) === 'REJECTED' || request.approvalStatus === 'REJECTED'">
 
               <!-- REQUEST ID -->
               <td>
@@ -245,109 +246,28 @@
 
                   <span>{{ request.clientEmail }}</span>
 
-                  <!-- CLIENT ACCEPTED -->
+                  <!-- CLIENT RESPONSE STATUS -->
                   <div *ngIf="getResponseStatus(request) === 'ACCEPTED'">
                     <span class="approval-status approved">
                       &#10003; CLIENT ACCEPTED
                     </span>
                   </div>
 
-                  <!-- CLIENT REJECTED -->
                   <div *ngIf="getResponseStatus(request) === 'REJECTED'">
                     <span class="approval-status rejected">
                       &#10005; CLIENT REJECTED
                     </span>
                   </div>
 
-                  <!-- WAITING FOR VIEWER -->
-                  <!-- WAITING FOR VIEWER -->
-<!--
-  Show this label when:
-  1. The client has accepted the quotation.
-  2. A Viewer is assigned to the request.
-  3. The request has not yet entered the approval workflow.
-  No Submit for Admin Review button belongs on this page.
--->
-<div
-  *ngIf="
-    getResponseStatus(request) === 'ACCEPTED'
-    && hasAssignedViewer(request)
-    && !getApprovalForRequest(request.id)
-    && !request.approvalStatus
-  ">
+                  <!-- INTERNAL APPROVAL WORKFLOW STATUS -->
+                  <div class="approval-actions"
+                    *ngIf="getWorkflowStatusLabel(request) as workflowStatus">
 
-  <span class="approval-status pending">
-    &#9687; WAITING FOR VIEWER
-  </span>
-
-</div>
-
-                  <!-- APPROVAL WORKFLOW STATUS -->
-                  <ng-container
-                    *ngIf="getApprovalForRequest(request.id) as approval">
-
-                    <!-- WAITING FOR ADMIN REVIEW -->
-                    <div class="approval-actions"
-                      *ngIf="
-                        approval.approvalStatus === 'PENDING'
-                        && !approval.adminRecommendation
-                      ">
-
-                      <span class="approval-status pending">
-                        &#9687; WAITING FOR ADMIN REVIEW
-                      </span>
-
-                    </div>
-
-                    <!-- ADMIN RECOMMENDATION -->
-                    <div class="approval-actions"
-                      *ngIf="approval.adminRecommendation">
-
-                      <span class="approval-status"
-                        [ngClass]="
-                          approval.adminRecommendation === 'APPROVED'
-                            ? 'approved'
-                            : 'rejected'
-                        ">
-
-                        ADMIN RECOMMENDATION:
-                        {{ getAdminRecommendationLabel(approval) }}
-
-                      </span>
-
-                      <small class="sub"
-                        *ngIf="approval.adminRecommendedAt">
-                        Recommended:
-                        {{ approval.adminRecommendedAt | date:'medium' }}
-                      </small>
-
-                      <!-- WAITING FOR FINAL VIEWER DECISION -->
-                      <span class="approval-status pending"
-                        *ngIf="
-                          !request.approvalStatus
-                          && approval.approvalStatus === 'PENDING'
-                        ">
-
-                        &#9687; WAITING FOR VIEWER FINAL DECISION
-
-                      </span>
-
-                    </div>
-
-                  </ng-container>
-
-                  <!-- FINAL USER ACCEPTED -->
-                  <div *ngIf="request.approvalStatus === 'APPROVED'">
-                    <span class="approval-status approved">
-                      &#10003; USER ACCEPTED
+                    <span class="approval-status"
+                      [ngClass]="getWorkflowStatusClass(request)">
+                      {{ workflowStatus }}
                     </span>
-                  </div>
 
-                  <!-- FINAL USER REJECTED -->
-                  <div *ngIf="request.approvalStatus === 'REJECTED'">
-                    <span class="approval-status rejected">
-                      &#10005; USER REJECTED
-                    </span>
                   </div>
 
                   <!-- ADMIN WAITING STATUS -->
@@ -375,33 +295,7 @@
 
                   </div>
 
-                  <!-- ADMIN RECOMMENDATION ACTIONS -->
-                  <div class="approval-actions"
-                    *ngIf="canDecideRequest(request)">
-
-                    <button type="button"
-                      class="approval-approve-btn"
-                      [disabled]="approvalActionRequestId === request.id"
-                      (click)="decideRequest(request.id, 'APPROVED')">
-
-                      {{
-                        approvalActionRequestId === request.id
-                          ? 'Processing...'
-                          : 'Recommend Approve'
-                      }}
-
-                    </button>
-
-                    <button type="button"
-                      class="approval-reject-btn"
-                      [disabled]="approvalActionRequestId === request.id"
-                      (click)="decideRequest(request.id, 'REJECTED')">
-
-                      Recommend Reject
-
-                    </button>
-
-                  </div>
+                  <!-- RECOMMENDATION BUTTONS REMOVED FROM THIS PAGE -->
 
                 </div>
               </td>
@@ -1047,62 +941,4 @@
 
   </div>
 
-  <!-- ADMIN RECOMMENDATION CONFIRMATION POPUP -->
-  <div class="approval-modal-overlay"
-    *ngIf="showApprovalConfirm"
-    (click)="cancelApprovalDecision()">
-
-    <div class="approval-modal-box"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="approval-modal-title"
-      (click)="$event.stopPropagation()">
-
-      <div class="approval-modal-icon"
-        [class.reject-modal-icon]="pendingDecision === 'REJECTED'">
-
-        {{ pendingDecision === 'APPROVED' ? '&#10003;' : '!' }}
-
-      </div>
-
-      <h3 id="approval-modal-title">
-        Confirm Admin Recommendation
-      </h3>
-
-      <p>
-        You are recommending
-        {{ pendingDecision === 'APPROVED' ? 'approval' : 'rejection' }}
-        for Request #{{ pendingApprovalRequestId }}.
-        The assigned Viewer will make the final decision.
-      </p>
-
-      <div class="approval-modal-actions">
-
-        <button type="button"
-          class="approval-cancel-btn"
-          (click)="cancelApprovalDecision()">
-          Cancel
-        </button>
-
-        <button type="button"
-          class="approval-confirm-btn"
-          [class.reject-confirm-btn]="pendingDecision === 'REJECTED'"
-          (click)="confirmApprovalDecision()">
-
-          {{ pendingDecision === 'APPROVED'
-              ? 'Send Approval Recommendation'
-              : 'Send Rejection Recommendation' }}
-
-        </button>
-
-      </div>
-
-    </div>
-  </div>
-
 </div>
-
-
-
-
-

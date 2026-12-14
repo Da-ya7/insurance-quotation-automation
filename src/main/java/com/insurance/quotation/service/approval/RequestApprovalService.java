@@ -45,6 +45,59 @@ public class RequestApprovalService {
     }
 
     /**
+     * Returns the total pending count across all three internal
+     * approval stages.
+     */
+    @Transactional(readOnly = true)
+    public long getGlobalPendingApprovalCount() {
+
+        // Stage 1: Client accepted, but Viewer has not submitted to Admin.
+        long waitingForFirstApproval =
+                requestRepository.countEligibleInitialViewerSubmissions(
+                        UserRole.VIEWER);
+
+        // Stages 2 and 3: Already submitted and still PENDING.
+        long waitingForAdminOrFinalApproval =
+                approvalRepository.countDistinctPendingQuotationRequests(
+                        ApprovalStatus.PENDING);
+
+        long totalPending =
+                waitingForFirstApproval + waitingForAdminOrFinalApproval;
+
+        // Diagnostic log to identify which stage contributes to the count.
+        log.info(
+                "GLOBAL PENDING COUNT | First Approval: {} | Admin/Final Approval: {} | Total: {}",
+                waitingForFirstApproval,
+                waitingForAdminOrFinalApproval,
+                totalPending
+        );
+
+        return totalPending;
+    }
+
+    /**
+     * Returns all approval workflow records for the staff
+     * Quotation Requests page.
+     *
+     * The repository findAll() method uses an EntityGraph to load
+     * decidedBy and the other required relationships.
+     */
+    @Transactional(readOnly = true)
+    public List<RequestApproval> getAllApprovalWorkflows(
+            String loggedInEmail) {
+
+        // Validate that the logged-in user exists.
+        findUser(loggedInEmail);
+
+        return approvalRepository.findAll().stream()
+                .sorted(Comparator.comparing(
+                        RequestApproval::getRequestedAt,
+                        Comparator.nullsLast(
+                                Comparator.reverseOrder())))
+                .toList();
+    }
+
+    /**
      * Returns requests eligible for the initial Viewer Approval stage.
      */
     @Transactional(readOnly = true)
@@ -205,9 +258,6 @@ public class RequestApprovalService {
     /**
      * Admin makes an immediate final decision without sending the request
      * to the Viewer for final review.
-     *
-     * Main Admin can decide any pending approval request.
-     * Admin subaccounts can decide only requests assigned to them.
      */
     @Transactional
     public RequestApproval directDecideApproval(
@@ -236,9 +286,6 @@ public class RequestApprovalService {
                     "This approval request has already been decided");
         }
 
-        // Main Admin is identified by having no creator.
-        // Main Admin can directly decide any pending request.
-        // Admin subaccounts can decide only their assigned requests.
         boolean isMainAdmin = admin.getCreatedBy() == null;
 
         if (!isMainAdmin
@@ -407,7 +454,6 @@ public class RequestApprovalService {
         validateClientAcceptedLatestQuotation(
                 approval.getQuotationRequest().getId());
 
-        // Assign the final-review task independently of the original Viewer.
         assignUnassignedFinalReviewTasks();
 
         User finalViewer = getLeastLoadedViewer();
@@ -429,9 +475,6 @@ public class RequestApprovalService {
     /**
      * Selects the active Admin subaccount with the fewest requests
      * still waiting for an Admin recommendation.
-     *
-     * Completed Admin recommendations are not counted.
-     * Ties are resolved using the lower user ID.
      */
     private User getLeastLoadedAdmin() {
 
@@ -480,9 +523,6 @@ public class RequestApprovalService {
     /**
      * Selects the active Viewer subaccount with the fewest pending
      * final-review tasks.
-     *
-     * The final Viewer can be different from the original Viewer.
-     * Ties are resolved using the lower user ID.
      */
     private User getLeastLoadedViewer() {
 

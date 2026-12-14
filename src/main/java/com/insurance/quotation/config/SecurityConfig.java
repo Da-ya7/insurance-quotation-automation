@@ -3,6 +3,7 @@ package com.insurance.quotation.config;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -25,8 +26,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    @org.springframework.beans.factory.annotation.Value(
-            "${app.cors-origin:http://localhost:4200}")
+    @Value("${app.cors-origin:http://localhost:4200}")
     private String corsOrigin;
 
     public SecurityConfig(
@@ -42,7 +42,6 @@ public class SecurityConfig {
     @Bean
     public AuthenticationManager authenticationManager(
             AuthenticationConfiguration configuration) throws Exception {
-
         return configuration.getAuthenticationManager();
     }
 
@@ -51,163 +50,175 @@ public class SecurityConfig {
             HttpSecurity http) throws Exception {
 
         http
-                .csrf(csrf -> csrf.disable())
+            .csrf(csrf -> csrf.disable())
 
-                .cors(cors ->
-                        cors.configurationSource(corsConfigurationSource()))
+            .cors(cors ->
+                cors.configurationSource(corsConfigurationSource()))
 
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(
-                                SessionCreationPolicy.STATELESS
-                        )
+            .sessionManagement(session ->
+                session.sessionCreationPolicy(
+                    SessionCreationPolicy.STATELESS
                 )
+            )
 
-                .authorizeHttpRequests(auth -> auth
+            .authorizeHttpRequests(auth -> auth
 
-                        // OPTIONS requests
-                        .requestMatchers(
-                                HttpMethod.OPTIONS,
-                                "/**"
-                        ).permitAll()
+                // OPTIONS requests
+                .requestMatchers(
+                    HttpMethod.OPTIONS,
+                    "/**"
+                ).permitAll()
 
-                        // Public endpoints
-                        .requestMatchers(
-                                "/",
-                                "/error",
-                                "/api/auth/**",
-                                "/actuator/health",
-                                "/api/public/**"
-                        ).permitAll()
+                // Public endpoints
+                .requestMatchers(
+                    "/",
+                    "/error",
+                    "/api/auth/**",
+                    "/actuator/health",
+                    "/api/public/**"
+                ).permitAll()
 
-                        // Chatbot integration
-                        .requestMatchers(
-                                "/api/integration/chatbot/**"
-                        ).permitAll()
+                // Chatbot integration
+                .requestMatchers(
+                    "/api/integration/chatbot/**"
+                ).permitAll()
 
-                        // Public mobile-number search
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/clients/search-by-mobile"
-                        ).permitAll()
+                // Public mobile-number search
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/clients/search-by-mobile"
+                ).permitAll()
 
-                        // USER MANAGEMENT
-                        .requestMatchers(
-                                "/api/admin/users",
-                                "/api/admin/users/"
-                        ).hasAnyRole("ADMIN", "VIEWER")
+                // USER MANAGEMENT
+                .requestMatchers(
+                    "/api/admin/users",
+                    "/api/admin/users/"
+                ).hasAnyRole("ADMIN", "VIEWER")
 
-                        .requestMatchers(
-                                "/api/admin/users/**"
-                        ).hasAnyRole("ADMIN", "VIEWER")
+                .requestMatchers(
+                    "/api/admin/users/**"
+                ).hasAnyRole("ADMIN", "VIEWER")
 
-                        // MASTER DATA - ADMIN ONLY
-                        .requestMatchers(
-                                "/api/master/**"
-                        ).hasRole("ADMIN")
+                // MASTER DATA - ADMIN ONLY
+                .requestMatchers(
+                    "/api/master/**"
+                ).hasRole("ADMIN")
 
-                        // APPROVAL WORKFLOW
+                // APPROVAL WORKFLOW
 
-                        // Viewer: eligible requests
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/request-approvals/eligible-requests"
-                        ).hasRole("VIEWER")
+                // Combined pending count - all workflow roles
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/request-approvals/pending-count"
+                ).hasAnyRole("ADMIN", "APPROVER", "VIEWER")
 
-                        // Viewer: submit request to Admin
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/request-approvals/requests/*/submit"
-                        ).hasAnyRole("VIEWER", "ADMIN")
+                // All workflow roles: view approval workflow details
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/request-approvals/all-workflows"
+                ).hasAnyRole("ADMIN", "APPROVER", "VIEWER")
 
-                        // Viewer: final approvals
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/request-approvals/my-approvals"
-                        ).hasRole("VIEWER")
+                // Viewer: eligible requests
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/request-approvals/eligible-requests"
+                ).hasRole("VIEWER")
 
-                        .requestMatchers(
-                                HttpMethod.PUT,
-                                "/api/request-approvals/*/final-decision"
-                        ).hasRole("VIEWER")
+                // Viewer/Admin/Approver: submit request to Admin
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/request-approvals/requests/*/submit"
+                ).hasAnyRole("VIEWER", "APPROVER", "ADMIN")
 
-                        // Admin: pending approvals
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/request-approvals/pending"
-                        ).hasRole("ADMIN")
+                // Viewer: final approvals
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/request-approvals/my-approvals"
+                ).hasRole("VIEWER")
 
-                        // Admin: recommendation
-                        .requestMatchers(
-                                HttpMethod.PUT,
-                                "/api/request-approvals/*/decision"
-                        ).hasRole("ADMIN")
+                .requestMatchers(
+                    HttpMethod.PUT,
+                    "/api/request-approvals/*/final-decision"
+                ).hasRole("VIEWER")
 
-                        // Admin: direct final approval or rejection
-                        .requestMatchers(
-                                HttpMethod.PUT,
-                                "/api/request-approvals/*/direct-decision"
-                        ).hasRole("ADMIN")
+                // Admin/Approver: pending approvals
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/request-approvals/pending"
+                ).hasAnyRole("ADMIN", "APPROVER")
 
-                        // Deny all other approval endpoints
-                        .requestMatchers(
-                                "/api/request-approvals/**"
-                        ).denyAll()
+                // Admin/Approver: recommendation
+                .requestMatchers(
+                    HttpMethod.PUT,
+                    "/api/request-approvals/*/decision"
+                ).hasAnyRole("ADMIN", "APPROVER")
 
-                        // DASHBOARD
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/dashboard/**"
-                        ).hasAnyRole("ADMIN", "VIEWER")
+                // Admin/Approver: direct final approval or rejection
+                .requestMatchers(
+                    HttpMethod.PUT,
+                    "/api/request-approvals/*/direct-decision"
+                ).hasAnyRole("ADMIN", "APPROVER")
 
-                        // REQUESTS
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/requests/**"
-                        ).hasAnyRole("ADMIN", "VIEWER")
+                // Deny all other approval endpoints
+                .requestMatchers(
+                    "/api/request-approvals/**"
+                ).denyAll()
 
-                        // CLIENTS
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/clients/**"
-                        ).hasAnyRole("ADMIN", "VIEWER")
+                // DASHBOARD
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/dashboard/**"
+                ).hasAnyRole("ADMIN", "APPROVER", "VIEWER")
 
-                        // QUOTATIONS
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/quotations/**"
-                        ).hasAnyRole("ADMIN", "VIEWER")
+                // REQUESTS
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/requests/**"
+                ).hasAnyRole("ADMIN", "APPROVER", "VIEWER")
 
-                        // INCOMING EMAILS - ADMIN ONLY
-                        .requestMatchers(
-                                "/api/emails/**"
-                        ).hasRole("ADMIN")
+                // CLIENTS
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/clients/**"
+                ).hasAnyRole("ADMIN", "APPROVER", "VIEWER")
 
-                        // MISSING INFORMATION - ADMIN ONLY
-                        .requestMatchers(
-                                "/api/missing-information/**"
-                        ).hasRole("ADMIN")
+                // QUOTATIONS
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/quotations/**"
+                ).hasAnyRole("ADMIN", "APPROVER", "VIEWER")
 
-                        // REPORTS - ADMIN ONLY
-                        .requestMatchers(
-                                "/api/reports/**"
-                        ).hasRole("ADMIN")
+                // INCOMING EMAILS - ADMIN ONLY
+                .requestMatchers(
+                    "/api/emails/**"
+                ).hasRole("ADMIN")
 
-                        // ACTUATOR - ADMIN ONLY
-                        .requestMatchers(
-                                "/actuator/**"
-                        ).hasRole("ADMIN")
+                // MISSING INFORMATION - ADMIN ONLY
+                .requestMatchers(
+                    "/api/missing-information/**"
+                ).hasRole("ADMIN")
 
-                        // Remaining authenticated API endpoints
-                        .requestMatchers("/api/**")
-                        .hasAnyRole("ADMIN", "VIEWER")
+                // REPORTS - ADMIN ONLY
+                .requestMatchers(
+                    "/api/reports/**"
+                ).hasRole("ADMIN")
 
-                        .anyRequest().permitAll()
-                )
+                // ACTUATOR - ADMIN ONLY
+                .requestMatchers(
+                    "/actuator/**"
+                ).hasRole("ADMIN")
 
-                .addFilterBefore(
-                        jwtAuthenticationFilter,
-                        UsernamePasswordAuthenticationFilter.class
-                );
+                // Remaining authenticated API endpoints
+                .requestMatchers("/api/**")
+                .hasAnyRole("ADMIN", "APPROVER", "VIEWER")
+
+                .anyRequest().permitAll()
+            )
+
+            .addFilterBefore(
+                jwtAuthenticationFilter,
+                UsernamePasswordAuthenticationFilter.class
+            );
 
         return http.build();
     }
@@ -216,34 +227,34 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
 
         CorsConfiguration configuration =
-                new CorsConfiguration();
+            new CorsConfiguration();
 
         configuration.setAllowedOrigins(
-                List.of(corsOrigin)
+            List.of(corsOrigin)
         );
 
         configuration.setAllowedMethods(
-                List.of(
-                        "GET",
-                        "POST",
-                        "PUT",
-                        "DELETE",
-                        "OPTIONS"
-                )
+            List.of(
+                "GET",
+                "POST",
+                "PUT",
+                "DELETE",
+                "OPTIONS"
+            )
         );
 
         configuration.setAllowedHeaders(
-                List.of("*")
+            List.of("*")
         );
 
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source =
-                new UrlBasedCorsConfigurationSource();
+            new UrlBasedCorsConfigurationSource();
 
         source.registerCorsConfiguration(
-                "/**",
-                configuration
+            "/**",
+            configuration
         );
 
         return source;

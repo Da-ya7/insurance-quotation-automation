@@ -1,5 +1,5 @@
 
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -13,7 +13,7 @@ export interface LoginResponse {
   role: 'ADMIN' | 'VIEWER';
   name: string;
   userId: number;
-}
+} 
 
 // ------------------------------------------------------------------ user management
 
@@ -797,20 +797,24 @@ export class ApiService {
   // ---- requests
 
   requests(
-    status?: string | null,
-    group?: string | null
-  ): Observable<RequestDto[]> {
-    return this.http.get<RequestDto[]>('/api/requests', {
-      params: params({ status, group })
-    });
-  }
+  status?: string | null,
+  group?: string | null,
+  context?: HttpContext
+): Observable<RequestDto[]> {
+  return this.http.get<RequestDto[]>('/api/requests', {
+    params: params({ status, group }),
+    ...(context ? { context } : {})
+  });
+}
 
-  requestSummary(): Observable<RequestSummary> {
-    return this.http.get<RequestSummary>(
-      '/api/requests/summary'
-    );
-  }
-
+  requestSummary(
+  context?: HttpContext
+): Observable<RequestSummary> {
+  return this.http.get<RequestSummary>(
+    '/api/requests/summary',
+    context ? { context } : {}
+  );
+}
   request(id: number): Observable<RequestDetailDto> {
     return this.http.get<RequestDetailDto>(
       `/api/requests/${id}`
