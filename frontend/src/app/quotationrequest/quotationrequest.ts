@@ -331,44 +331,44 @@ export class Quotationrequest {
   }
 
   private getFinalDecisionLabel(
-    approval: ApprovalWorkflowDto,
-    decision: 'APPROVED' | 'REJECTED'
-  ): string {
-    const role =
-      (approval.decidedByRole ?? '').trim().toUpperCase();
+  approval: ApprovalWorkflowDto,
+  decision: 'APPROVED' | 'REJECTED'
+): string {
+  const role =
+    (approval.decidedByRole ?? '').trim().toUpperCase();
 
-    const name =
-      (approval.decidedBy ?? '').trim();
+  const name =
+    (approval.decidedBy ?? '').trim().toUpperCase();
 
-    const isApproved = decision === 'APPROVED';
-    const symbol = isApproved ? '✓' : '✕';
-    const decisionText = isApproved ? 'ACCEPTED' : 'REJECTED';
+  const isApproved = decision === 'APPROVED';
+  const symbol = isApproved ? '✓' : '✕';
+  const decisionText = isApproved ? 'ACCEPTED' : 'REJECTED';
 
-    let decisionMaker = '';
+  let decisionMaker = '';
 
-    if (role === 'ADMIN') {
-      if (!name || name.toUpperCase() === 'ADMIN') {
-        decisionMaker = 'ADMIN';
-      } else {
-        decisionMaker = `ADMIN ${name.toUpperCase()}`;
-      }
-    } else if (role === 'VIEWER') {
-      if (!name) {
-        decisionMaker = 'USER';
-      } else if (name.toUpperCase().startsWith('USER ')) {
-        decisionMaker = name.toUpperCase();
-      } else {
-        decisionMaker = `USER ${name.toUpperCase()}`;
-      }
+  if (role === 'ADMIN') {
+    // Remove only a duplicate leading ADMIN prefix.
+    const cleanName = name.replace(/^ADMIN\s+/, '').trim();
+
+    decisionMaker = cleanName
+      ? `ADMIN ${cleanName}`
+      : 'ADMIN';
+
+  } else if (role === 'VIEWER') {
+    if (!name) {
+      decisionMaker = 'USER';
+    } else if (name.startsWith('USER ')) {
+      decisionMaker = name;
     } else {
-      decisionMaker = name
-        ? name.toUpperCase()
-        : 'USER';
+      decisionMaker = `USER ${name}`;
     }
 
-    return `${symbol} ${decisionMaker} ${decisionText}`;
+  } else {
+    decisionMaker = name || 'USER';
   }
 
+  return `${symbol} ${decisionMaker} ${decisionText}`;
+}
   getWorkflowStatusClass(request: RequestDto): string {
     const approval = this.getWorkflowApprovalForRequest(request.id);
 

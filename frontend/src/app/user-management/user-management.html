@@ -509,14 +509,6 @@
                   </button>
 
                   <button
-                    type="button"
-                    class="secondary-btn approval-reject-btn"
-                    (click)="openApprovalConfirmation(approval, 'REJECTED')"
-                    [disabled]="decidingApprovalId === approval.id">
-                    Recommend Reject
-                  </button>
-
-                  <button
                     *ngIf="isMainAdmin"
                     type="button"
                     class="primary-btn approval-approve-btn"
