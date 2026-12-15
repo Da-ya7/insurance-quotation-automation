@@ -37,6 +37,7 @@ import com.insurance.quotation.service.extraction.ValueNormalizer;
 import com.insurance.quotation.service.master.FormLinkService;
 import com.insurance.quotation.service.otp.OtpService;
 import com.insurance.quotation.service.quotation.QuotationWorkflowService;
+import com.insurance.quotation.service.security.ChatbotPdfAccessService;
 import com.insurance.quotation.service.stats.RequestStatusInfo;
 import com.insurance.quotation.service.usermanagement.ViewerAssignmentService;
 import com.insurance.quotation.service.validation.ValidationService;
@@ -52,7 +53,10 @@ public class FormSubmissionService {
             String status,
             String quotationNumber,
             String message,
-            List<String> blockedFields) {
+            List<String> blockedFields,
+            Long quotationId,
+            String pdfAccessToken,
+            LocalDateTime pdfAccessExpiresAt) {
 
         public SubmissionResult(
                 Long requestId,
@@ -60,13 +64,22 @@ public class FormSubmissionService {
                 String quotationNumber,
                 String message) {
 
-            this(requestId, status, quotationNumber, message, List.of());
+            this(requestId, status, quotationNumber, message,
+                    List.of(), null, null, null);
+        }
+
+        public SubmissionResult(
+                Long requestId,
+                String status,
+                String quotationNumber,
+                String message,
+                List<String> blockedFields) {
+
+            this(requestId, status, quotationNumber, message,
+                    blockedFields, null, null, null);
         }
     }
 
-    /**
-     * Generated PDF information for chatbot delivery.
-     */
     public record ChatbotPdf(
             byte[] bytes,
             String fileName) {
@@ -82,6 +95,7 @@ public class FormSubmissionService {
     private final OtpService otp;
     private final ValidationService validationService;
     private final ViewerAssignmentService viewerAssignmentService;
+    private final ChatbotPdfAccessService chatbotPdfAccessService;
 
     public FormSubmissionService(
             ClientMasterService clientMasterService,
@@ -93,7 +107,8 @@ public class FormSubmissionService {
             FormLinkService formLinks,
             OtpService otp,
             ValidationService validationService,
-            ViewerAssignmentService viewerAssignmentService) {
+            ViewerAssignmentService viewerAssignmentService,
+            ChatbotPdfAccessService chatbotPdfAccessService) {
 
         this.clientMasterService = clientMasterService;
         this.clientRepository = clientRepository;
@@ -105,26 +120,19 @@ public class FormSubmissionService {
         this.otp = otp;
         this.validationService = validationService;
         this.viewerAssignmentService = viewerAssignmentService;
+        this.chatbotPdfAccessService = chatbotPdfAccessService;
     }
 
     public SubmissionResult submit(QuotationFormRequest form) {
         return submit(form, null);
     }
 
-    /**
-     * Chatbot submission.
-     * Customer OTP is not required for this integration.
-     */
     public SubmissionResult submitFromChatbot(
             QuotationFormRequest form) {
 
         return submitInternal(form, null, true);
     }
 
-    /**
-     * Existing public form and form-link submissions.
-     * Their OTP requirements remain unchanged.
-     */
     public SubmissionResult submit(
             QuotationFormRequest form,
             String token) {
@@ -133,21 +141,21 @@ public class FormSubmissionService {
     }
 
     /**
-     * Retrieves the already-generated quotation PDF for chatbot delivery.
-     * Does not generate another PDF.
+     * Retrieves a PDF only when its exact quotation ID and token match.
      */
-    public ChatbotPdf getChatbotQuotationPdf(Long requestId) {
+    public ChatbotPdf getChatbotQuotationPdf(
+            Long quotationId,
+            String accessToken) {
 
-        if (requestId == null) {
-            throw new IllegalArgumentException(
-                    "Quotation request ID is required.");
-        }
+        Long authorizedQuotationId =
+                chatbotPdfAccessService.validateAccess(
+                        accessToken,
+                        quotationId);
 
         Quotation quotation = quotationRepository
-                .findFirstByQuotationRequestIdOrderByVersionNoDesc(
-                        requestId)
+                .findById(authorizedQuotationId)
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "No quotation was found for this request."));
+                        "Quotation was not found."));
 
         String pdfPath = quotation.getPdfPath();
 
@@ -157,7 +165,6 @@ public class FormSubmissionService {
         }
 
         try {
-
             Path path = Path.of(pdfPath).normalize();
 
             if (!Files.isRegularFile(path)
@@ -179,15 +186,12 @@ public class FormSubmissionService {
 
             byte[] pdfBytes = Files.readAllBytes(path);
 
-            return new ChatbotPdf(
-                    pdfBytes,
-                    fileName);
+            return new ChatbotPdf(pdfBytes, fileName);
 
         } catch (IOException e) {
-
             log.error(
-                    "Could not read quotation PDF for request {}",
-                    requestId,
+                    "Could not read quotation PDF for quotation {}",
+                    quotationId,
                     e);
 
             throw new IllegalStateException(
@@ -195,8 +199,7 @@ public class FormSubmissionService {
         }
     }
 
-    // Deliberately NOT @Transactional as a whole, so that a failure
-    // status can still be saved after something goes wrong.
+    // Deliberately NOT @Transactional as a whole.
     private SubmissionResult submitInternal(
             QuotationFormRequest form,
             String token,
@@ -207,7 +210,6 @@ public class FormSubmissionService {
                     "Applicant details are required.");
         }
 
-        // Validate dates only when both are supplied.
         if (form.getTravelStartDate() != null
                 && form.getTravelEndDate() != null
                 && form.getTravelEndDate().isBefore(
@@ -227,7 +229,6 @@ public class FormSubmissionService {
         FormLinkService.FormLink link = null;
 
         if (token != null && !token.isBlank()) {
-
             link = formLinks.find(token)
                     .orElseThrow(() -> new IllegalArgumentException(
                             "This link is not valid."));
@@ -239,10 +240,6 @@ public class FormSubmissionService {
         }
 
         TravellerForm applicant = form.getApplicant();
-
-        // ============================================================
-        // 1. PHONE AND OTP SECURITY CHECK
-        // ============================================================
 
         String submittedPhone = applicant.getPhone();
 
@@ -256,8 +253,6 @@ public class FormSubmissionService {
         if (link != null) {
             otpOk = otp.isVerified(link.token());
         } else if (chatbotRequest) {
-            // Chatbot server authentication is handled separately
-            // by the integration controller API key.
             otpOk = false;
         } else {
             otpOk = otp.isPhoneVerified(
@@ -284,19 +279,6 @@ public class FormSubmissionService {
 
         String phone = digitsOnly(submittedPhone);
 
-        // ============================================================
-        // 2. CLIENT MASTER
-        // ============================================================
-
-        /*
-         * Government identity and passport details are different.
-         *
-         * ClientMasterService stores the Government ID:
-         * identityCountry, identityType, identityNumber.
-         *
-         * Passport details are kept separately for the quotation request.
-         */
-
         ClientMasterService.ClientDetails details =
                 new ClientMasterService.ClientDetails(
                         applicant.getName(),
@@ -308,24 +290,14 @@ public class FormSubmissionService {
                         applicant.getCountryOfResidence(),
                         applicant.getIdentityCountry(),
                         applicant.getIdentityType(),
-                        applicant.getIdentityNumber()
-                );
+                        applicant.getIdentityNumber());
 
-        /*
-         * Normal IQAS form:
-         * Personal-detail changes require verified OTP.
-         *
-         * Chatbot:
-         * Personal-detail changes are allowed because the chatbot
-         * integration is authenticated by the backend API key.
-         */
         boolean allowPersonalDetailChanges =
                 otpOk || chatbotRequest;
 
         ClientMasterService.ApplyResult applied;
 
         if (link != null && link.clientId() != null) {
-
             Client linked = clientRepository.findById(link.clientId())
                     .orElseThrow(() -> new IllegalArgumentException(
                             "This link is not valid."));
@@ -336,9 +308,7 @@ public class FormSubmissionService {
                     "FORM",
                     "CUSTOMER_FORM",
                     allowPersonalDetailChanges);
-
         } else {
-
             applied = clientMasterService.findOrCreateAndApply(
                     details,
                     chatbotRequest ? "CHATBOT" : "FORM",
@@ -348,9 +318,7 @@ public class FormSubmissionService {
 
         Client client = applied.client();
 
-        // Retain the existing blocked-change protection for normal IQAS.
         if (applied.hasBlockedChanges()) {
-
             return new SubmissionResult(
                     null,
                     "OTP_REQUIRED",
@@ -361,10 +329,6 @@ public class FormSubmissionService {
                     applied.blocked());
         }
 
-        // ============================================================
-        // 3. QUOTATION REQUEST AND VIEWER ASSIGNMENT
-        // ============================================================
-
         QuotationRequest request =
                 link != null && link.requestId() != null
                         ? requestRepository.findById(link.requestId()).orElse(null)
@@ -373,21 +337,15 @@ public class FormSubmissionService {
         boolean reused = request != null;
 
         if (request == null) {
-
             request = new QuotationRequest();
             request.setClient(client);
             request.setCreatedAt(LocalDateTime.now());
-
-            // Assign only newly created requests to the least-loaded Viewer.
             viewerAssignmentService.assignViewer(request);
         }
 
-        // Existing requests retain their original Viewer assignment.
         request.setPolicyType("TRAVEL");
-
         request.setPurposeOfTravel(
                 trimToNull(form.getPurposeOfTravel()));
-
         request.setStatus(RequestStatus.EMAIL_RECEIVED);
         request.setUpdatedAt(LocalDateTime.now());
 
@@ -401,10 +359,6 @@ public class FormSubmissionService {
                 .findFirstByQuotationRequestIdOrderByVersionNoDesc(
                         request.getId())
                 .isPresent();
-
-        // ============================================================
-        // 4. TRAVELLERS
-        // ============================================================
 
         if (reused) {
             travellerRepository.deleteByQuotationRequestId(
@@ -421,7 +375,6 @@ public class FormSubmissionService {
         int number = 1;
 
         for (TravellerForm t : all) {
-
             if (t == null) {
                 throw new IllegalArgumentException(
                         "Traveller details cannot be empty.");
@@ -441,7 +394,6 @@ public class FormSubmissionService {
             }
 
             row.setName(travellerName);
-
             row.setDateOfBirth(t.getDateOfBirth());
             row.setAgeAtSubmission(null);
 
@@ -454,13 +406,8 @@ public class FormSubmissionService {
 
             row.setPassportNumber(
                     trimToNull(t.getPassportNumber()));
-
-            row.setGender(
-                    trimToNull(t.getGender()));
-
-            row.setNationality(
-                    trimToNull(t.getNationality()));
-
+            row.setGender(trimToNull(t.getGender()));
+            row.setNationality(trimToNull(t.getNationality()));
             row.setCountryOfResidence(
                     trimToNull(t.getCountryOfResidence()));
 
@@ -498,10 +445,6 @@ public class FormSubmissionService {
             travellerRepository.save(row);
         }
 
-        // ============================================================
-        // 5. DYNAMIC MASTER DATA FIELD MAPPING
-        // ============================================================
-
         List<RequiredField> configuredFields =
                 validationService.getApplicableFields("TRAVEL");
 
@@ -513,7 +456,6 @@ public class FormSubmissionService {
         List<ExtractedFieldData> fields = new ArrayList<>();
 
         for (RequiredField requiredField : configuredFields) {
-
             String fieldName = requiredField.getFieldName();
 
             String value = getConfiguredFieldValue(
@@ -538,21 +480,7 @@ public class FormSubmissionService {
                     isBlank(value)));
         }
 
-        // ============================================================
-        // 6. WORKFLOW
-        // ============================================================
-
         try {
-
-            /*
-             * Normal IQAS submission:
-             * sendQuotationEmail = true.
-             *
-             * Chatbot submission:
-             * sendQuotationEmail = false.
-             *
-             * Both use the same quotation and PDF generation logic.
-             */
             QuotationWorkflowService.Outcome outcome =
                     workflow.process(
                             request,
@@ -572,13 +500,8 @@ public class FormSubmissionService {
             if (link != null
                     && outcome.result()
                     == QuotationWorkflowService.Result.QUOTATION_SENT) {
-
                 formLinks.markUsed(link.id());
             }
-
-            // --------------------------------------------------------
-            // HANDLE WORKFLOW RESULTS WITHOUT AN ENUM SWITCH
-            // --------------------------------------------------------
 
             QuotationWorkflowService.Result workflowResult =
                     outcome.result();
@@ -603,10 +526,33 @@ public class FormSubmissionService {
             } else if (workflowResult
                     == QuotationWorkflowService.Result.QUOTATION_GENERATED) {
 
+                Quotation quotation = outcome.quotation();
+
+                if (quotation == null || quotation.getId() == null) {
+                    throw new IllegalStateException(
+                            "Generated quotation ID is not available.");
+                }
+
                 String quotationNumber =
-                        outcome.quotation() == null
-                                ? null
-                                : outcome.quotation().getQuotationNumber();
+                        quotation.getQuotationNumber();
+
+                if (chatbotRequest) {
+                    // Generate exactly one token and return that same token.
+                    ChatbotPdfAccessService.IssuedPdfAccess issued =
+                            chatbotPdfAccessService.issueAccess(quotation);
+
+                    return new SubmissionResult(
+                            id,
+                            "QUOTATION_GENERATED",
+                            quotationNumber,
+                            "Your quotation "
+                                    + quotationNumber
+                                    + " has been generated and is available through the chatbot API.",
+                            List.of(),
+                            quotation.getId(),
+                            issued.token(),
+                            issued.expiresAt());
+                }
 
                 return new SubmissionResult(
                         id,
@@ -614,7 +560,7 @@ public class FormSubmissionService {
                         quotationNumber,
                         "Your quotation "
                                 + quotationNumber
-                                + " has been generated and is available through the chatbot API.");
+                                + " has been generated.");
 
             } else if (workflowResult
                     == QuotationWorkflowService.Result.MISSING_INFORMATION) {
@@ -655,13 +601,11 @@ public class FormSubmissionService {
                         "We received your request but could not create the quotation yet. Our team will contact you.");
             }
 
-            // Handles any future or unexpected workflow result.
             throw new IllegalStateException(
                     "Unexpected quotation workflow result: "
                             + workflowResult);
 
         } catch (Exception e) {
-
             log.error(
                     "Quotation processing failed for request {}",
                     request.getId(),
@@ -686,10 +630,6 @@ public class FormSubmissionService {
         }
     }
 
-    // ================================================================
-    // GET VALUE FOR A CONFIGURED MASTER DATA FIELD
-    // ================================================================
-
     private String getConfiguredFieldValue(
             String fieldName,
             QuotationFormRequest form,
@@ -698,21 +638,13 @@ public class FormSubmissionService {
             Map<String, String> submittedFields) {
 
         String standardValue = switch (fieldName) {
-
-            case "name" ->
-                    client.getName();
-
-            case "email" ->
-                    client.getEmail();
-
-            case "phone" ->
-                    client.getPhone();
-
+            case "name" -> client.getName();
+            case "email" -> client.getEmail();
+            case "phone" -> client.getPhone();
             case "dateOfBirth" ->
                     applicant.getDateOfBirth() == null
                             ? null
                             : applicant.getDateOfBirth().toString();
-
             case "age" ->
                     applicant.getDateOfBirth() == null
                             ? null
@@ -720,60 +652,34 @@ public class FormSubmissionService {
                                     Period.between(
                                             applicant.getDateOfBirth(),
                                             LocalDate.now()).getYears());
-
-            case "gender" ->
-                    applicant.getGender();
-
-            case "nationality" ->
-                    applicant.getNationality();
-
+            case "gender" -> applicant.getGender();
+            case "nationality" -> applicant.getNationality();
             case "countryOfResidence" ->
                     applicant.getCountryOfResidence();
-
-            case "identityCountry" ->
-                    applicant.getIdentityCountry();
-
-            case "identityType" ->
-                    applicant.getIdentityType();
-
-            case "identityNumber" ->
-                    applicant.getIdentityNumber();
-
-            case "passportCountry" ->
-                    applicant.getPassportCountry();
-
-            case "passportNumber" ->
-                    applicant.getPassportNumber();
-
+            case "identityCountry" -> applicant.getIdentityCountry();
+            case "identityType" -> applicant.getIdentityType();
+            case "identityNumber" -> applicant.getIdentityNumber();
+            case "passportCountry" -> applicant.getPassportCountry();
+            case "passportNumber" -> applicant.getPassportNumber();
             case "originCountry", "departureCountry" ->
                     form.getDepartureCountry();
-
             case "destinationCountry" ->
                     form.getDestinationCountry();
-
             case "travelStartDate" ->
                     form.getTravelStartDate() == null
                             ? null
                             : form.getTravelStartDate().toString();
-
             case "travelEndDate" ->
                     form.getTravelEndDate() == null
                             ? null
                             : form.getTravelEndDate().toString();
-
             case "travellers" ->
                     form.getTravellers() == null
                             ? null
                             : String.valueOf(form.getTravellers());
-
-            case "purposeOfTravel" ->
-                    form.getPurposeOfTravel();
-
-            case "policyType" ->
-                    "TRAVEL";
-
-            default ->
-                    null;
+            case "purposeOfTravel" -> form.getPurposeOfTravel();
+            case "policyType" -> "TRAVEL";
+            default -> null;
         };
 
         if ("identityNumber".equals(fieldName)) {
@@ -808,18 +714,15 @@ public class FormSubmissionService {
     }
 
     private String digitsOnly(String value) {
-
         return value == null
                 ? ""
                 : value.replaceAll("[^0-9]", "");
     }
 
     private String trimToNull(String value) {
-
         if (value == null || value.isBlank()) {
             return null;
         }
-
         return value.trim();
     }
 
@@ -828,13 +731,11 @@ public class FormSubmissionService {
     }
 
     private String firstNonBlank(String... values) {
-
         for (String value : values) {
             if (value != null && !value.isBlank()) {
                 return value.trim();
             }
         }
-
         return null;
     }
 }

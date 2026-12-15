@@ -3,6 +3,7 @@ package com.insurance.quotation.controller;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.LocalDateTime;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
@@ -38,7 +39,6 @@ public class ChatbotIntegrationController {
 
     public ChatbotIntegrationController(
             FormSubmissionService submissionService) {
-
         this.submissionService = submissionService;
     }
 
@@ -46,28 +46,26 @@ public class ChatbotIntegrationController {
             String status,
             String quotationNumber,
             String pdfUrl,
+            String pdfAccessToken,
+            LocalDateTime pdfAccessExpiresAt,
             String message) {
     }
 
     /**
      * Submit a quotation from the chatbot.
      *
-     * responseType=PDF -> returns the actual PDF bytes.
-     * responseType=URL -> returns JSON containing a download URL.
-     *
-     * Default responseType is PDF.
+     * PDF -> Returns PDF bytes directly.
+     * URL -> Returns a secure download URL and access token.
      */
     @PostMapping("/quotation")
     public ResponseEntity<?> submitQuotation(
             @RequestHeader(
                     value = "X-API-Key",
-                    required = false
-            ) String suppliedApiKey,
+                    required = false) String suppliedApiKey,
 
             @RequestParam(
                     name = "responseType",
-                    defaultValue = "PDF"
-            ) String responseType,
+                    defaultValue = "PDF") String responseType,
 
             @Valid @RequestBody QuotationFormRequest form) {
 
@@ -79,7 +77,6 @@ public class ChatbotIntegrationController {
 
         if (!"PDF".equalsIgnoreCase(responseType)
                 && !"URL".equalsIgnoreCase(responseType)) {
-
             return ResponseEntity
                     .badRequest()
                     .body("Invalid responseType. Use PDF or URL.");
@@ -88,49 +85,41 @@ public class ChatbotIntegrationController {
         FormSubmissionService.SubmissionResult result =
                 submissionService.submitFromChatbot(form);
 
-        // Return normal business validation/error results as JSON.
         if (!"QUOTATION_GENERATED".equals(result.status())) {
             return ResponseEntity.ok(result);
         }
 
-        // -------------------------------------------------
-        // OPTION 1: RETURN ACTUAL PDF BYTES
-        // -------------------------------------------------
-
-        if ("PDF".equalsIgnoreCase(responseType)) {
-
-            ChatbotPdf pdf =
-                    submissionService.getChatbotQuotationPdf(
-                            result.requestId());
-
-            HttpHeaders headers = new HttpHeaders();
-
-            headers.setContentType(MediaType.APPLICATION_PDF);
-
-            headers.setContentDisposition(
-                    ContentDisposition.inline()
-                            .filename(pdf.fileName())
-                            .build());
-
-            headers.setCacheControl(CacheControl.noStore());
-
-            headers.setContentLength(pdf.bytes().length);
-
-            return new ResponseEntity<>(
-                    pdf.bytes(),
-                    headers,
-                    HttpStatus.OK);
+        if (result.quotationId() == null
+                || result.pdfAccessToken() == null) {
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Secure PDF access could not be generated.");
         }
 
-        // -------------------------------------------------
-        // OPTION 2: RETURN DOWNLOAD URL AS JSON
-        // -------------------------------------------------
+        // OPTION 1: Return the PDF directly.
+        if ("PDF".equalsIgnoreCase(responseType)) {
 
+            try {
+                ChatbotPdf pdf =
+                        submissionService.getChatbotQuotationPdf(
+                                result.quotationId(),
+                                result.pdfAccessToken());
+
+                return createPdfResponse(pdf, true);
+
+            } catch (SecurityException ex) {
+                return ResponseEntity
+                        .status(HttpStatus.FORBIDDEN)
+                        .body("PDF access is invalid or expired.");
+            }
+        }
+
+        // OPTION 2: Return a secure PDF URL and separate access token.
         String pdfUrl =
                 ServletUriComponentsBuilder
                         .fromCurrentContextPath()
                         .path("/api/integration/chatbot/quotation/")
-                        .path(String.valueOf(result.requestId()))
+                        .path(String.valueOf(result.quotationId()))
                         .path("/pdf")
                         .toUriString();
 
@@ -139,24 +128,33 @@ public class ChatbotIntegrationController {
                         "QUOTATION_GENERATED",
                         result.quotationNumber(),
                         pdfUrl,
-                        "Quotation PDF generated successfully.");
+                        result.pdfAccessToken(),
+                        result.pdfAccessExpiresAt(),
+                        "Quotation PDF generated successfully. "
+                                + "Send the PDF access token in the "
+                                + "X-PDF-Access-Token header when downloading.");
 
         return ResponseEntity.ok(response);
     }
 
     /**
-     * Authenticated PDF download endpoint.
+     * Download PDF using:
+     * 1. X-API-Key
+     * 2. X-PDF-Access-Token
      *
-     * The chatbot must send X-API-Key again when downloading.
+     * The token is never placed in the URL.
      */
-    @GetMapping("/quotation/{requestId}/pdf")
+    @GetMapping("/quotation/{quotationId}/pdf")
     public ResponseEntity<?> downloadQuotationPdf(
             @RequestHeader(
                     value = "X-API-Key",
-                    required = false
-            ) String suppliedApiKey,
+                    required = false) String suppliedApiKey,
 
-            @PathVariable Long requestId) {
+            @RequestHeader(
+                    value = "X-PDF-Access-Token",
+                    required = false) String pdfAccessToken,
+
+            @PathVariable Long quotationId) {
 
         if (!isValidApiKey(suppliedApiKey)) {
             return ResponseEntity
@@ -164,20 +162,48 @@ public class ChatbotIntegrationController {
                     .body("Invalid chatbot API key.");
         }
 
-        ChatbotPdf pdf =
-                submissionService.getChatbotQuotationPdf(requestId);
+        if (pdfAccessToken == null || pdfAccessToken.isBlank()) {
+            return ResponseEntity
+                    .status(HttpStatus.UNAUTHORIZED)
+                    .body("PDF access token is required.");
+        }
+
+        try {
+            ChatbotPdf pdf =
+                    submissionService.getChatbotQuotationPdf(
+                            quotationId,
+                            pdfAccessToken);
+
+            return createPdfResponse(pdf, false);
+
+        } catch (SecurityException ex) {
+            return ResponseEntity
+                    .status(HttpStatus.FORBIDDEN)
+                    .body("PDF access is invalid, expired, or revoked.");
+        }
+    }
+
+    /**
+     * Build a PDF response without caching.
+     */
+    private ResponseEntity<byte[]> createPdfResponse(
+            ChatbotPdf pdf,
+            boolean inline) {
 
         HttpHeaders headers = new HttpHeaders();
 
         headers.setContentType(MediaType.APPLICATION_PDF);
 
-        headers.setContentDisposition(
-                ContentDisposition.attachment()
+        ContentDisposition disposition = inline
+                ? ContentDisposition.inline()
                         .filename(pdf.fileName())
-                        .build());
+                        .build()
+                : ContentDisposition.attachment()
+                        .filename(pdf.fileName())
+                        .build();
 
+        headers.setContentDisposition(disposition);
         headers.setCacheControl(CacheControl.noStore());
-
         headers.setContentLength(pdf.bytes().length);
 
         return new ResponseEntity<>(
@@ -195,7 +221,6 @@ public class ChatbotIntegrationController {
                 || configuredApiKey.isBlank()
                 || suppliedApiKey == null
                 || suppliedApiKey.isBlank()) {
-
             return false;
         }
 
