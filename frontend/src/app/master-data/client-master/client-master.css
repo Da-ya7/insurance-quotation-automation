@@ -2951,3 +2951,38 @@ border-radius: 8px;
 .search-suggestions::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+
+
+/* =========================================
+   CLIENT MASTER - ALIGN TOTAL CLIENTS WITH LOGOUT
+========================================= */
+
+.client-master-page .page-header .total-clients {
+  position: fixed;
+  top: 12px;
+  right: 132px;
+  z-index: 1002;
+  margin: 0;
+}
+
+/* MOBILE ALIGNMENT */
+
+@media (max-width: 650px) {
+  .client-master-page .page-header .total-clients {
+    top: 12px;
+    right: 112px;
+    padding: 9px 12px;
+    gap: 8px;
+  }
+
+  .client-master-page .total-clients .total-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 17px;
+  }
+
+  .client-master-page .total-clients h3 {
+    font-size: 18px;
+  }
+}
