@@ -273,6 +273,10 @@ public class FormSubmissionService {
                     "Email address is required.");
         }
 
+        // Validate every traveller before performing database changes.
+        List<TravellerForm> validatedTravellers =
+                validateTravellers(form, applicant);
+
         String email = applicant.getEmail()
                 .trim()
                 .toLowerCase(Locale.ROOT);
@@ -292,12 +296,20 @@ public class FormSubmissionService {
                         applicant.getIdentityType(),
                         applicant.getIdentityNumber());
 
+        // Public phone OTP and identity verification do not authorize
+        // changes to saved personal details.
+        //
+        // Personal-link OTP and chatbot behavior remain separate.
         boolean allowPersonalDetailChanges =
-                otpOk || chatbotRequest;
+                (link != null && otpOk) || chatbotRequest;
 
         ClientMasterService.ApplyResult applied;
 
+        boolean publicOtpConsumed = false;
+
         if (link != null && link.clientId() != null) {
+
+            // Preserve the existing personal-link workflow.
             Client linked = clientRepository.findById(link.clientId())
                     .orElseThrow(() -> new IllegalArgumentException(
                             "This link is not valid."));
@@ -308,7 +320,102 @@ public class FormSubmissionService {
                     "FORM",
                     "CUSTOMER_FORM",
                     allowPersonalDetailChanges);
+
+        } else if (link == null && !chatbotRequest) {
+
+            // Public customer submission.
+            // Find every customer record associated with the
+            // phone number verified through OTP.
+            List<Client> phoneMatches =
+                    clientMasterService.findClientsByMobile(
+                            submittedPhone);
+
+            // Retrieve the exact customer ID authorized only after
+            // successful DOB and identity-last-four verification.
+            Long authorizedClientId =
+                    otp.getIdentityVerifiedClientId(
+                            form.getVerificationToken());
+
+            if (!phoneMatches.isEmpty()) {
+
+                // An existing customer cannot submit using phone OTP
+                // alone. Identity verification is mandatory.
+                if (authorizedClientId == null) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Unable to verify customer details. Please complete identity verification.");
+                }
+
+                Client authorizedClient =
+                        clientRepository.findById(authorizedClientId)
+                                .orElseThrow(() ->
+                                        new ResponseStatusException(
+                                                HttpStatus.FORBIDDEN,
+                                                "Unable to verify customer details."));
+
+                // Confirm that the authorized customer record belongs
+                // to the phone number verified by OTP.
+                boolean belongsToVerifiedPhone =
+                        phoneMatches.stream()
+                                .anyMatch(client ->
+                                        client.getId() != null
+                                                && client.getId().equals(
+                                                        authorizedClient.getId()));
+
+                if (!belongsToVerifiedPhone) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Unable to verify customer details.");
+                }
+
+                // Use only the exact identity-verified customer record.
+                // Do not permit personal-detail modifications here.
+                applied = clientMasterService.apply(
+                        authorizedClient,
+                        details,
+                        "FORM",
+                        "CUSTOMER_FORM",
+                        false);
+
+            } else {
+
+                // A previously authorized customer must not silently
+                // enter the new-customer registration path.
+                if (authorizedClientId != null) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Unable to verify customer details.");
+                }
+
+                // Prevent an existing customer from bypassing phone
+                // matching through an existing email or identity hash.
+                if (clientMasterService.find(details).isPresent()) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Unable to verify customer details. Please contact support.");
+                }
+
+                // Consume the public phone OTP before creating a new customer.
+                if (!otp.consumePhoneVerification(
+                        form.getVerificationToken(),
+                        submittedPhone)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Please verify your phone number before submitting the form.");
+                }
+                publicOtpConsumed = true;
+
+                // Only a genuinely new customer can enter this path.
+                applied = clientMasterService.findOrCreateAndApply(
+                        details,
+                        "FORM",
+                        "CUSTOMER_FORM",
+                        false);
+            }
+
         } else {
+
+            // Preserve chatbot and unlinked personal-form behavior.
             applied = clientMasterService.findOrCreateAndApply(
                     details,
                     chatbotRequest ? "CHATBOT" : "FORM",
@@ -327,6 +434,19 @@ public class FormSubmissionService {
                             ? "Your details are already saved. Use the personal link from our email to change them."
                             : "To change saved personal details please verify the code sent to your registered phone.",
                     applied.blocked());
+        }
+
+        // Existing-customer apply(..., false) is non-mutating.
+        // Consume the OTP only after confirming no profile changes are blocked.
+        if (link == null && !chatbotRequest && !publicOtpConsumed) {
+            if (!otp.consumePhoneVerification(
+                    form.getVerificationToken(),
+                    submittedPhone)) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Please verify your phone number before submitting the form.");
+            }
+            publicOtpConsumed = true;
         }
 
         QuotationRequest request =
@@ -365,12 +485,7 @@ public class FormSubmissionService {
                     request.getId());
         }
 
-        List<TravellerForm> all = new ArrayList<>();
-        all.add(applicant);
-
-        if (form.getAdditionalTravellers() != null) {
-            all.addAll(form.getAdditionalTravellers());
-        }
+        List<TravellerForm> all = validatedTravellers;
 
         int number = 1;
 
@@ -489,11 +604,6 @@ public class FormSubmissionService {
                             hadQuotation,
                             !chatbotRequest);
 
-            consumeNewCustomerOtpIfRequired(
-                    link,
-                    form,
-                    applicant,
-                    chatbotRequest);
 
             Long id = request.getId();
 
@@ -615,11 +725,6 @@ public class FormSubmissionService {
             request.setUpdatedAt(LocalDateTime.now());
             requestRepository.save(request);
 
-            consumeNewCustomerOtpIfRequired(
-                    link,
-                    form,
-                    applicant,
-                    chatbotRequest);
 
             return new SubmissionResult(
                     request.getId(),
@@ -691,27 +796,44 @@ public class FormSubmissionService {
                 submittedFields.get(fieldName));
     }
 
-    private void consumeNewCustomerOtpIfRequired(
-            FormLinkService.FormLink link,
+    private List<TravellerForm> validateTravellers(
             QuotationFormRequest form,
-            TravellerForm applicant,
-            boolean chatbotRequest) {
+            TravellerForm applicant) {
 
-        if (link != null || chatbotRequest
-                || form.getVerificationToken() == null
-                || form.getVerificationToken().isBlank()) {
-            return;
+        List<TravellerForm> travellers = new ArrayList<>();
+        travellers.add(applicant);
+
+        if (form.getAdditionalTravellers() != null) {
+            travellers.addAll(form.getAdditionalTravellers());
         }
 
-        boolean consumed = otp.consumePhoneVerification(
-                form.getVerificationToken(),
-                applicant.getPhone());
+        for (TravellerForm traveller : travellers) {
+            if (traveller == null) {
+                throw new IllegalArgumentException(
+                        "Traveller details cannot be empty.");
+            }
 
-        if (!consumed) {
-            log.warn(
-                    "Could not consume phone verification token after accepting travel form submission.");
+            if (trimToNull(traveller.getName()) == null) {
+                throw new IllegalArgumentException(
+                        "Traveller name is required.");
+            }
+
+            if (trimToNull(traveller.getEmail()) == null) {
+                throw new IllegalArgumentException(
+                        "Traveller email is required.");
+            }
+
+            String phone = trimToNull(traveller.getPhone());
+
+            if (phone == null || digitsOnly(phone).isBlank()) {
+                throw new IllegalArgumentException(
+                        "A valid traveller phone number is required.");
+            }
         }
+
+        return travellers;
     }
+
 
     private String digitsOnly(String value) {
         return value == null

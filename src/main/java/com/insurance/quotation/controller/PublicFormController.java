@@ -1,12 +1,14 @@
 
 package com.insurance.quotation.controller;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +47,9 @@ public class PublicFormController {
 
     private static final Logger log =
             LoggerFactory.getLogger(PublicFormController.class);
+
+    private static final String IDENTITY_FAILURE_MESSAGE =
+            "We could not verify your details. Please check them and try again.";
 
     private final MasterDataService masterData;
     private final FormLinkService formLinks;
@@ -92,14 +97,10 @@ public class PublicFormController {
     public record NewCustomerOtpVerifyRequest(String challengeId, String code) {
     }
 
-    /** Customer name and Client ID displayed after OTP verification. */
-    public record ClientChoice(String clientCode, String name) {
-    }
-
-    /** Request sent when the customer selects their name. */
-    public record SelectExistingClientRequest(
+    public record ExistingCustomerIdentityVerifyRequest(
             String verificationToken,
-            String clientCode) {
+            LocalDate dateOfBirth,
+            String identityLast4) {
     }
 
     public record FormField(
@@ -179,10 +180,6 @@ public class PublicFormController {
                 })
                 .toList();
 
-        /*
-         * For TRAVEL, prefer the TRAVEL-specific field configuration
-         * over a global configuration with the same field name.
-         */
         if (isTravel) {
 
             Map<String, RequiredField> selectedFields =
@@ -247,10 +244,6 @@ public class PublicFormController {
                 fields);
     }
 
-    /**
-     * Lower priority number means a more specific configuration.
-     * Exact TRAVEL configuration takes priority over broader scopes.
-     */
     private int travelScopePriority(String policyType) {
 
         if (policyType == null || policyType.isBlank()) {
@@ -306,7 +299,12 @@ public class PublicFormController {
         }
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Verifies the phone OTP.
+     *
+     * This endpoint deliberately does not return customer details,
+     * customer names, or client codes.
+     */
     @PostMapping("/phone-otp/verify")
     public ResponseEntity<?> verifyNewCustomerOtp(
             @RequestBody NewCustomerOtpVerifyRequest body) {
@@ -356,11 +354,6 @@ public class PublicFormController {
                         "Phone verification expired. Please verify your number again."));
             }
 
-            log.info(
-                    "[OTP] Verified phone length: {}, last four digits: {}",
-                    normalizedPhone.length(),
-                    lastFour(normalizedPhone));
-
             List<Client> matches = findClientsByPhone(normalizedPhone);
 
             Map<String, Object> response = new LinkedHashMap<>();
@@ -368,62 +361,28 @@ public class PublicFormController {
             response.put("verified", true);
             response.put("verificationToken", result.verificationToken());
 
-            // CASE 1: Exactly one customer uses this phone.
-            if (matches.size() == 1) {
+            if (matches.isEmpty()) {
 
-                Client matchedClient = matches.get(0);
-
-                response.put("existingClient", true);
-                response.put("ambiguousPhone", false);
+                response.put("existingClient", false);
                 response.put("requiresIdentityCheck", false);
-                response.put("newCustomerAllowed", false);
-                response.put("client", buildClientDetails(matchedClient));
-                response.put("clients", List.of());
-
-                response.put(
-                        "message",
-                        "Phone verified. Your existing customer details have been loaded.");
-
-                return ResponseEntity.ok(response);
-            }
-
-            // CASE 2: Multiple customers share this phone.
-            if (matches.size() >= 2) {
-
-                List<ClientChoice> choices = matches.stream()
-                        .map(client -> new ClientChoice(
-                                client.getClientCode(),
-                                client.getName()))
-                        .toList();
-
-                response.put("existingClient", true);
-                response.put("ambiguousPhone", true);
-
-                // No additional identity verification is required.
-                response.put("requiresIdentityCheck", false);
-
-                response.put("newCustomerAllowed", false);
+                response.put("newCustomerAllowed", true);
                 response.put("client", null);
-                response.put("clients", choices);
 
                 response.put(
                         "message",
-                        "Phone verified. Please select your name to continue.");
+                        "Phone verified. You can continue as a new customer.");
 
                 return ResponseEntity.ok(response);
             }
 
-            // CASE 3: No customer uses this phone.
-            response.put("existingClient", false);
-            response.put("ambiguousPhone", false);
-            response.put("requiresIdentityCheck", false);
-            response.put("newCustomerAllowed", true);
+            response.put("existingClient", true);
+            response.put("requiresIdentityCheck", true);
+            response.put("newCustomerAllowed", false);
             response.put("client", null);
-            response.put("clients", List.of());
 
             response.put(
                     "message",
-                    "Phone verified. You can continue as a new customer.");
+                    "Phone verified. Please verify your identity to continue.");
 
             return ResponseEntity.ok(response);
 
@@ -435,23 +394,49 @@ public class PublicFormController {
         }
     }
 
-    // ---------------- select existing customer ----------------
+    // ---------------- existing customer identity verification ----------------
 
+    /**
+     * Identifies an existing customer using:
+     * 1. A valid phone OTP verification token.
+     * 2. The date of birth stored against that customer.
+     * 3. The last four characters of the stored identity number.
+     *
+     * The customer profile is returned only when exactly one record matches.
+     */
     @Transactional(readOnly = true)
-    @PostMapping("/phone-otp/select-client")
-    public ResponseEntity<?> selectExistingClient(
-            @RequestBody SelectExistingClientRequest body) {
+    @PostMapping("/phone-otp/identity-verify")
+    public ResponseEntity<?> verifyExistingCustomerIdentity(
+            @RequestBody ExistingCustomerIdentityVerifyRequest body) {
 
         if (body == null
                 || isBlank(body.verificationToken())
-                || isBlank(body.clientCode())) {
+                || body.dateOfBirth() == null
+                || isBlank(body.identityLast4())) {
 
             return ResponseEntity.badRequest().body(Map.of(
                     "verified", false,
-                    "message", "Verification token and Client ID are required."));
+                    "message", IDENTITY_FAILURE_MESSAGE));
         }
 
-        // Confirm that the OTP verification token is still valid.
+        // Reject future dates of birth on the server.
+        if (body.dateOfBirth().isAfter(LocalDate.now())) {
+
+            return ResponseEntity.badRequest().body(Map.of(
+                    "verified", false,
+                    "message", IDENTITY_FAILURE_MESSAGE));
+        }
+
+        String suppliedLast4 =
+                normalizeIdentityLast4(body.identityLast4());
+
+        if (suppliedLast4.length() != 4) {
+
+            return ResponseEntity.badRequest().body(Map.of(
+                    "verified", false,
+                    "message", IDENTITY_FAILURE_MESSAGE));
+        }
+
         String verifiedPhone =
                 otp.verifiedPhoneForToken(body.verificationToken());
 
@@ -473,42 +458,82 @@ public class PublicFormController {
                     "Phone verification expired. Please verify your number again."));
         }
 
-        // Find only customers associated with the verified phone.
         List<Client> phoneMatches = findClientsByPhone(normalizedPhone);
 
-        // Find the exact Client ID selected by the customer.
-        Optional<Client> selectedClient =
-                clientRepository.findByClientCode(body.clientCode().trim());
+        List<Client> identityMatches = phoneMatches.stream()
+                .filter(client -> client != null)
+                .filter(client ->
+                        body.dateOfBirth().equals(client.getDateOfBirth()))
+                .filter(client ->
+                        identityLast4Matches(
+                                suppliedLast4,
+                                client.getIdentityNumberLast4()))
+                .toList();
 
-        if (selectedClient.isEmpty()
-                || !belongsToPhoneMatches(
-                        selectedClient.get(),
-                        phoneMatches)) {
+        // Fail closed and count unsuccessful identity verification attempts.
+        if (identityMatches.size() != 1) {
+
+            int attemptsLeft =
+                    otp.recordIdentityVerificationFailure(
+                            body.verificationToken());
+
+            if (attemptsLeft == 0) {
+
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "verified", false,
+                        "message",
+                        "Too many unsuccessful identity checks. Please verify your phone number again."));
+            }
+
+            if (attemptsLeft < 0) {
+
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                        "verified", false,
+                        "message",
+                        "Phone verification expired. Please verify your number again."));
+            }
 
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "verified", false,
+                    "message", IDENTITY_FAILURE_MESSAGE,
+                    "attemptsLeft", attemptsLeft));
+        }
+
+        Client matchedClient = identityMatches.get(0);
+
+        if (matchedClient.getId() == null) {
+
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "verified", false,
+                    "message", IDENTITY_FAILURE_MESSAGE));
+        }
+
+        // Bind this OTP token to the exact customer record.
+        boolean authorized = otp.authorizeIdentityVerifiedClient(
+                body.verificationToken(),
+                matchedClient.getId());
+
+        if (!authorized) {
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "verified", false,
                     "message",
-                    "The selected customer does not belong to the verified mobile number."));
+                    "Phone verification expired. Please verify your number again."));
         }
 
         Map<String, Object> response = new LinkedHashMap<>();
 
         response.put("verified", true);
-        response.put("client", buildClientDetails(selectedClient.get()));
+        response.put("client", buildClientDetails(matchedClient));
         response.put(
                 "message",
-                "Customer details loaded successfully.");
+                "Your identity has been verified successfully.");
 
         return ResponseEntity.ok(response);
     }
 
     // ---------------- customer matching helpers ----------------
 
-    /**
-     * Uses the normalized-phone repository query.
-     * The query should remove spaces, + signs, hyphens and other
-     * non-digit characters before comparing phone numbers.
-     */
     private List<Client> findClientsByPhone(String normalizedPhone) {
 
         if (isBlank(normalizedPhone)) {
@@ -521,17 +546,46 @@ public class PublicFormController {
             return List.of();
         }
 
-        List<Client> matches =
-                clientRepository.findAllByNormalizedPhone(phone);
-
-        log.info("[OTP] Matching customer records: {}", matches.size());
-
-        return matches;
+        // Do not log the number of matching customer records.
+        return clientRepository.findAllByNormalizedPhone(phone);
     }
 
     /**
-     * Confirms that the selected Client Master record belongs
-     * to the phone number verified by OTP.
+     * Compares normalized identity suffixes without decrypting the
+     * complete stored identity number.
+     */
+    private static boolean identityLast4Matches(
+            String suppliedLast4,
+            String storedLast4) {
+
+        if (isBlank(suppliedLast4) || isBlank(storedLast4)) {
+            return false;
+        }
+
+        String normalizedStored =
+                normalizeIdentityLast4(storedLast4);
+
+        if (normalizedStored.length() != 4) {
+            return false;
+        }
+
+        return MessageDigest.isEqual(
+                suppliedLast4.getBytes(StandardCharsets.UTF_8),
+                normalizedStored.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String normalizeIdentityLast4(String value) {
+
+        if (value == null) {
+            return "";
+        }
+
+        return value.replaceAll("[^A-Za-z0-9]", "")
+                .toUpperCase(Locale.ROOT);
+    }
+
+    /**
+     * Confirms that a customer record belongs to the OTP-verified phone.
      */
     private boolean belongsToPhoneMatches(
             Client client,
@@ -549,7 +603,7 @@ public class PublicFormController {
     }
 
     /**
-     * Returns safe customer details.
+     * Returns customer details only after the required authorization.
      * The complete identity number is never returned.
      */
     private Map<String, Object> buildClientDetails(Client client) {
@@ -603,15 +657,6 @@ public class PublicFormController {
         }
 
         return digits;
-    }
-
-    private static String lastFour(String value) {
-
-        if (value == null || value.isBlank()) {
-            return "";
-        }
-
-        return value.substring(Math.max(0, value.length() - 4));
     }
 
     // ---------------- personal form links ----------------

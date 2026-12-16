@@ -1,3 +1,4 @@
+
 package com.insurance.quotation.service.client;
 
 import java.time.LocalDate;
@@ -24,14 +25,14 @@ import com.insurance.quotation.service.master.MasterDataService;
  * Rules:
  * - A person is identified by identity document first, then email + name.
  * - A shared email or mobile number never merges different people.
- * - Empty existing details are filled automatically.
- * - Sensitive existing details require OTP verification when changed.
+ * - Every existing-client profile update requires OTP verification.
+ * - New customer creation remains independent of profile-edit OTP.
  * - Every applied change writes a new client_versions snapshot.
  */
 @Service
 public class ClientMasterService {
 
-    /** Fields that require OTP verification when changing existing values. */
+    /** Sensitive fields that require OTP verification when changed. */
     public static final Set<String> SENSITIVE_FIELDS = Set.of(
             "name",
             "phone",
@@ -307,6 +308,13 @@ public class ClientMasterService {
 
     /**
      * Applies submitted details to an existing client.
+     *
+     * Every profile field requires OTP verification before
+     * an empty value can be filled or an existing value changed.
+     *
+     * Identity ownership is checked before any profile mutation,
+     * preventing partial updates when another client owns the
+     * submitted identity document.
      */
     @Transactional
     public ApplyResult apply(
@@ -321,7 +329,38 @@ public class ClientMasterService {
         List<String> blocked = new ArrayList<>();
 
         // --------------------------------------------------
-        // Personal details
+        // PRE-CHECK: IDENTITY OWNERSHIP
+        // --------------------------------------------------
+
+        if (d.hasIdentity()) {
+
+            String newHash = hashOf(d);
+
+            boolean identityIsChanging =
+                    !newHash.equals(client.getIdentityNumberHash());
+
+            if (identityIsChanging) {
+
+                Optional<Client> owner =
+                        clientRepository.findByIdentityNumberHash(newHash);
+
+                if (owner.isPresent()
+                        && !owner.get().getId().equals(client.getId())) {
+
+                    // Return before modifying any profile field.
+                    // No client save or version-history write occurs.
+                    return new ApplyResult(
+                            client,
+                            List.of(),
+                            List.of(),
+                            List.of("identityNumber")
+                    );
+                }
+            }
+        }
+
+        // --------------------------------------------------
+        // PERSONAL DETAILS
         // --------------------------------------------------
 
         merge(
@@ -391,7 +430,7 @@ public class ClientMasterService {
         );
 
         // --------------------------------------------------
-        // Date of birth
+        // DATE OF BIRTH
         // --------------------------------------------------
 
         if (d.dateOfBirth() != null) {
@@ -400,8 +439,15 @@ public class ClientMasterService {
 
             if (current == null) {
 
-                client.setDateOfBirth(d.dateOfBirth());
-                filled.add("dateOfBirth");
+                if (otpVerified) {
+
+                    client.setDateOfBirth(d.dateOfBirth());
+                    filled.add("dateOfBirth");
+
+                } else {
+
+                    blocked.add("dateOfBirth");
+                }
 
             } else if (!current.equals(d.dateOfBirth())) {
 
@@ -418,7 +464,7 @@ public class ClientMasterService {
         }
 
         // --------------------------------------------------
-        // Identity document details
+        // IDENTITY DOCUMENT DETAILS
         // --------------------------------------------------
 
         if (d.hasIdentity()) {
@@ -427,7 +473,6 @@ public class ClientMasterService {
 
             if (client.getIdentityNumberHash() == null) {
 
-                // Check whether another client owns this document.
                 Optional<Client> owner =
                         clientRepository.findByIdentityNumberHash(newHash);
 
@@ -436,10 +481,14 @@ public class ClientMasterService {
 
                     blocked.add("identityNumber");
 
-                } else {
+                } else if (otpVerified) {
 
                     setIdentity(client, d);
                     filled.add("identityNumber");
+
+                } else {
+
+                    blocked.add("identityNumber");
                 }
 
             } else if (!newHash.equals(client.getIdentityNumberHash())) {
@@ -465,7 +514,7 @@ public class ClientMasterService {
         }
 
         // --------------------------------------------------
-        // Save changes and create version history
+        // SAVE CHANGES AND CREATE VERSION HISTORY
         // --------------------------------------------------
 
         if (!filled.isEmpty() || !changed.isEmpty()) {
@@ -511,7 +560,7 @@ public class ClientMasterService {
     }
 
     // --------------------------------------------------
-    // Client matching
+    // CLIENT MATCHING
     // --------------------------------------------------
 
     private boolean isSamePerson(
@@ -539,13 +588,19 @@ public class ClientMasterService {
     }
 
     // --------------------------------------------------
-    // Field merging
+    // FIELD MERGING
     // --------------------------------------------------
 
     private interface Setter {
         void set(String value);
     }
 
+    /**
+     * Merges one profile field.
+     *
+     * OTP is required for every actual change, including filling
+     * a previously empty field on an existing customer.
+     */
     private void merge(
             String field,
             String current,
@@ -560,33 +615,31 @@ public class ClientMasterService {
             return;
         }
 
-        // Fill empty fields without overwriting existing information.
+        // No update is necessary if the value is unchanged.
+        if (current != null && current.equalsIgnoreCase(incoming)) {
+            return;
+        }
+
+        // Every existing-client profile update requires OTP.
+        if (!otpVerified) {
+            blocked.add(field);
+            return;
+        }
+
         if (current == null || current.isBlank()) {
 
             setter.set(incoming);
             filled.add(field);
-            return;
-        }
-
-        if (current.equalsIgnoreCase(incoming)) {
-            return;
-        }
-
-        boolean sensitive = SENSITIVE_FIELDS.contains(field);
-
-        if (!sensitive || otpVerified) {
-
-            setter.set(incoming);
-            changed.add(field);
 
         } else {
 
-            blocked.add(field);
+            setter.set(incoming);
+            changed.add(field);
         }
     }
 
     // --------------------------------------------------
-    // Identity encryption
+    // IDENTITY ENCRYPTION
     // --------------------------------------------------
 
     private void setIdentity(Client c, ClientDetails d) {
@@ -613,7 +666,7 @@ public class ClientMasterService {
     }
 
     // --------------------------------------------------
-    // Client version history
+    // CLIENT VERSION HISTORY
     // --------------------------------------------------
 
     private void writeVersion(
@@ -656,7 +709,7 @@ public class ClientMasterService {
     }
 
     // --------------------------------------------------
-    // Utility methods
+    // UTILITY METHODS
     // --------------------------------------------------
 
     private static String clean(String email) {

@@ -13,13 +13,11 @@ export interface LoginResponse {
   role: 'ADMIN' | 'VIEWER';
   name: string;
   userId: number;
-} 
+}
 
 // ------------------------------------------------------------------ user management
 
-export type UserRole =
-  | 'ADMIN'
-  | 'VIEWER';
+export type UserRole = 'ADMIN' | 'VIEWER';
 
 export interface ManagedUser {
   id: number;
@@ -41,10 +39,7 @@ export interface ViewerUserManagementPermissions {
 
 // ------------------------------------------------------------------ approval status
 
-export type ApprovalStatus =
-  | 'PENDING'
-  | 'APPROVED'
-  | 'REJECTED';
+export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 // ------------------------------------------------------------------ internal approval notifications
 
@@ -52,25 +47,16 @@ export interface RequestApprovalDto {
   id: number;
   requestId: number;
   clientName: string;
-
-  // Original Viewer who submitted the request
   requestedBy: string;
   requestedByEmail: string;
-
-  // Admin assigned for recommendation
   assignedAdmin?: string | null;
   assignedAdminEmail?: string | null;
-
-  // Viewer assigned for final review
   assignedViewer?: string | null;
   assignedViewerEmail?: string | null;
-
   approvalStatus: ApprovalStatus;
-
   adminRecommendation?: ApprovalStatus | null;
   adminRecommendationComments?: string | null;
   adminRecommendedAt?: string | null;
-
   requestedAt: string;
   decidedAt: string | null;
   comments: string | null;
@@ -523,7 +509,6 @@ export interface OtpSendResult {
   expiresInSeconds: number;
 }
 
-// Form-link OTP verification
 export interface OtpVerifyResult {
   verified: boolean;
   attemptsLeft?: number;
@@ -538,7 +523,6 @@ export interface NewCustomerOtpSendResult {
 }
 
 export interface ExistingCustomerProfile {
-  clientId: number;
   clientCode: string;
   name: string | null;
   email: string | null;
@@ -552,29 +536,17 @@ export interface ExistingCustomerProfile {
   identityNumberMasked: string | null;
 }
 
-export interface ClientChoice {
-  clientId: number;
-  clientCode: string;
-  name: string | null;
-  email: string | null;
-  phoneMasked: string | null;
-}
-
 export interface NewCustomerOtpVerifyResult {
   verified: boolean;
   verificationToken?: string;
-  attemptsLeft?: number;
   message?: string;
-  customerType?: 'NEW' | 'EXISTING' | 'AMBIGUOUS';
-  ambiguousPhone?: boolean;
+  existingClient?: boolean;
+  requiresIdentityCheck?: boolean;
   newCustomerAllowed?: boolean;
-  client?: ExistingCustomerProfile | null;
-  clients?: ClientChoice[] | null;
 }
 
-export interface SelectExistingClientResult {
+export interface ExistingCustomerIdentityVerifyResult {
   verified: boolean;
-  verificationToken?: string;
   message?: string;
   client?: ExistingCustomerProfile | null;
 }
@@ -634,15 +606,11 @@ function params(
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
-
   private http = inject(HttpClient);
 
   // ---- auth
 
-  login(
-    email: string,
-    password: string
-  ): Observable<LoginResponse> {
+  login(email: string, password: string): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(
       '/api/auth/login',
       { email, password }
@@ -662,13 +630,8 @@ export class ApiService {
     );
   }
 
-  createManagedUser(
-    request: CreateManagedUser
-  ): Observable<ManagedUser> {
-    return this.http.post<ManagedUser>(
-      '/api/admin/users',
-      request
-    );
+  createManagedUser(request: CreateManagedUser): Observable<ManagedUser> {
+    return this.http.post<ManagedUser>('/api/admin/users', request);
   }
 
   updateManagedUserRole(
@@ -682,9 +645,7 @@ export class ApiService {
   }
 
   deleteManagedUser(userId: number): Observable<void> {
-    return this.http.delete<void>(
-      `/api/admin/users/${userId}`
-    );
+    return this.http.delete<void>(`/api/admin/users/${userId}`);
   }
 
   // ---- internal approval notifications (ADMIN)
@@ -706,7 +667,6 @@ export class ApiService {
     );
   }
 
-  // Admin: immediate final decision without Viewer review
   directDecideApproval(
     approvalId: number,
     decision: 'APPROVED' | 'REJECTED',
@@ -720,31 +680,25 @@ export class ApiService {
 
   // ---- Viewer approval requests
 
-  // First stage: accepted quotation requests assigned to this Viewer.
   eligibleRequests(): Observable<RequestDto[]> {
     return this.http.get<RequestDto[]>(
       '/api/request-approvals/eligible-requests'
     );
   }
 
-  // Submit a request from Viewer First Approval to the assigned Admin.
-  submitForApproval(
-    requestId: number
-  ): Observable<RequestApprovalDto> {
+  submitForApproval(requestId: number): Observable<RequestApprovalDto> {
     return this.http.post<RequestApprovalDto>(
       `/api/request-approvals/requests/${requestId}/submit`,
       {}
     );
   }
 
-  // Second stage: final-review tasks assigned to this Viewer.
   myApprovals(): Observable<RequestApprovalDto[]> {
     return this.http.get<RequestApprovalDto[]>(
       '/api/request-approvals/my-approvals'
     );
   }
 
-  // Final decision by the Viewer assigned for final review.
   finalizeApproval(
     approvalId: number,
     decision: 'APPROVED' | 'REJECTED',
@@ -759,22 +713,15 @@ export class ApiService {
   // ---- dashboard / reports
 
   dashboardStats(): Observable<DashboardStats> {
-    return this.http.get<DashboardStats>(
-      '/api/dashboard/stats'
-    );
+    return this.http.get<DashboardStats>('/api/dashboard/stats');
   }
 
   reportSummary(): Observable<ReportSummary> {
-    return this.http.get<ReportSummary>(
-      '/api/reports/summary'
-    );
+    return this.http.get<ReportSummary>('/api/reports/summary');
   }
 
   runAutomation(): Observable<unknown> {
-    return this.http.post(
-      '/api/automation/process',
-      {}
-    );
+    return this.http.post('/api/automation/process', {});
   }
 
   // ---- emails
@@ -789,49 +736,39 @@ export class ApiService {
   }
 
   emailSummary(): Observable<EmailSummary> {
-    return this.http.get<EmailSummary>(
-      '/api/emails/summary'
-    );
+    return this.http.get<EmailSummary>('/api/emails/summary');
   }
 
   // ---- requests
 
   requests(
-  status?: string | null,
-  group?: string | null,
-  context?: HttpContext
-): Observable<RequestDto[]> {
-  return this.http.get<RequestDto[]>('/api/requests', {
-    params: params({ status, group }),
-    ...(context ? { context } : {})
-  });
-}
+    status?: string | null,
+    group?: string | null,
+    context?: HttpContext
+  ): Observable<RequestDto[]> {
+    return this.http.get<RequestDto[]>('/api/requests', {
+      params: params({ status, group }),
+      ...(context ? { context } : {})
+    });
+  }
 
-  requestSummary(
-  context?: HttpContext
-): Observable<RequestSummary> {
-  return this.http.get<RequestSummary>(
-    '/api/requests/summary',
-    context ? { context } : {}
-  );
-}
-  request(id: number): Observable<RequestDetailDto> {
-    return this.http.get<RequestDetailDto>(
-      `/api/requests/${id}`
+  requestSummary(context?: HttpContext): Observable<RequestSummary> {
+    return this.http.get<RequestSummary>(
+      '/api/requests/summary',
+      context ? { context } : {}
     );
+  }
+
+  request(id: number): Observable<RequestDetailDto> {
+    return this.http.get<RequestDetailDto>(`/api/requests/${id}`);
   }
 
   // ---- missing information
 
-  missingInformation(
-    status: string = 'OPEN'
-  ): Observable<MissingDto[]> {
-    return this.http.get<MissingDto[]>(
-      '/api/missing-information',
-      {
-        params: params({ status })
-      }
-    );
+  missingInformation(status: string = 'OPEN'): Observable<MissingDto[]> {
+    return this.http.get<MissingDto[]>('/api/missing-information', {
+      params: params({ status })
+    });
   }
 
   missingSummary(): Observable<MissingSummary> {
@@ -842,15 +779,10 @@ export class ApiService {
 
   // ---- quotations
 
-  quotations(
-    status?: string | null
-  ): Observable<QuotationDto[]> {
-    return this.http.get<QuotationDto[]>(
-      '/api/quotations',
-      {
-        params: params({ status })
-      }
-    );
+  quotations(status?: string | null): Observable<QuotationDto[]> {
+    return this.http.get<QuotationDto[]>('/api/quotations', {
+      params: params({ status })
+    });
   }
 
   quotationSummary(): Observable<QuotationSummary> {
@@ -860,26 +792,19 @@ export class ApiService {
   }
 
   quotation(id: number): Observable<QuotationDetailDto> {
-    return this.http.get<QuotationDetailDto>(
-      `/api/quotations/${id}`
-    );
+    return this.http.get<QuotationDetailDto>(`/api/quotations/${id}`);
   }
 
-  quotationHistory(
-    id: number
-  ): Observable<QuotationHistoryDto[]> {
+  quotationHistory(id: number): Observable<QuotationHistoryDto[]> {
     return this.http.get<QuotationHistoryDto[]>(
       `/api/quotations/${id}/history`
     );
   }
 
   quotationPdf(id: number): Observable<Blob> {
-    return this.http.get(
-      `/api/quotations/${id}/pdf`,
-      {
-        responseType: 'blob'
-      }
-    );
+    return this.http.get(`/api/quotations/${id}/pdf`, {
+      responseType: 'blob'
+    });
   }
 
   // ---- clients
@@ -889,27 +814,17 @@ export class ApiService {
   }
 
   client(id: number): Observable<ClientDto> {
-    return this.http.get<ClientDto>(
-      `/api/clients/${id}`
-    );
+    return this.http.get<ClientDto>(`/api/clients/${id}`);
   }
 
-  clientVersions(
-    id: number
-  ): Observable<ClientVersionDto[]> {
+  clientVersions(id: number): Observable<ClientVersionDto[]> {
     return this.http.get<ClientVersionDto[]>(
       `/api/clients/${id}/versions`
     );
   }
 
-  updateClient(
-    id: number,
-    body: ClientUpdate
-  ): Observable<ClientDto> {
-    return this.http.put<ClientDto>(
-      `/api/clients/${id}`,
-      body
-    );
+  updateClient(id: number, body: ClientUpdate): Observable<ClientDto> {
+    return this.http.put<ClientDto>(`/api/clients/${id}`, body);
   }
 
   // ---- master data (staff)
@@ -940,9 +855,7 @@ export class ApiService {
   }
 
   countries(): Observable<CountryDto[]> {
-    return this.http.get<CountryDto[]>(
-      '/api/master/countries'
-    );
+    return this.http.get<CountryDto[]>('/api/master/countries');
   }
 
   updateCountry(
@@ -958,12 +871,9 @@ export class ApiService {
   identityTypes(
     country?: string | null
   ): Observable<IdentityTypeDto[]> {
-    return this.http.get<IdentityTypeDto[]>(
-      '/api/master/identity-types',
-      {
-        params: params({ country })
-      }
-    );
+    return this.http.get<IdentityTypeDto[]>('/api/master/identity-types', {
+      params: params({ country })
+    });
   }
 
   createIdentityType(
@@ -990,9 +900,7 @@ export class ApiService {
   ): Observable<RequiredFieldDto[]> {
     return this.http.get<RequiredFieldDto[]>(
       '/api/master/required-fields',
-      {
-        params: params({ insuranceType })
-      }
+      { params: params({ insuranceType }) }
     );
   }
 
@@ -1016,14 +924,10 @@ export class ApiService {
   }
 
   emailKeywords(): Observable<EmailKeywordDto[]> {
-    return this.http.get<EmailKeywordDto[]>(
-      '/api/master/email-keywords'
-    );
+    return this.http.get<EmailKeywordDto[]>('/api/master/email-keywords');
   }
 
-  createEmailKeyword(
-    keyword: string
-  ): Observable<EmailKeywordDto> {
+  createEmailKeyword(keyword: string): Observable<EmailKeywordDto> {
     return this.http.post<EmailKeywordDto>(
       '/api/master/email-keywords',
       { keyword }
@@ -1041,9 +945,7 @@ export class ApiService {
   }
 
   deleteEmailKeyword(id: number): Observable<unknown> {
-    return this.http.delete(
-      `/api/master/email-keywords/${id}`
-    );
+    return this.http.delete('/api/master/email-keywords/' + id);
   }
 
   // ---- public (no login)
@@ -1073,11 +975,7 @@ export class ApiService {
   ): Observable<ProfileEditOtpVerifyResult> {
     return this.http.post<ProfileEditOtpVerifyResult>(
       '/api/public/profile-edit-otp/verify',
-      {
-        verificationToken,
-        challengeId,
-        code
-      }
+      { verificationToken, challengeId, code }
     );
   }
 
@@ -1091,15 +989,17 @@ export class ApiService {
     );
   }
 
-  selectExistingClient(
+  verifyExistingCustomerIdentity(
     verificationToken: string,
-    clientCode: string
-  ): Observable<SelectExistingClientResult> {
-    return this.http.post<SelectExistingClientResult>(
-      '/api/public/phone-otp/select-client',
+    dateOfBirth: string,
+    identityLast4: string
+  ): Observable<ExistingCustomerIdentityVerifyResult> {
+    return this.http.post<ExistingCustomerIdentityVerifyResult>(
+      '/api/public/phone-otp/identity-verify',
       {
         verificationToken,
-        clientCode
+        dateOfBirth,
+        identityLast4
       }
     );
   }
@@ -1116,14 +1016,10 @@ export class ApiService {
     );
   }
 
-  publicIdentityTypes(
-    country: string
-  ): Observable<PublicIdentityType[]> {
+  publicIdentityTypes(country: string): Observable<PublicIdentityType[]> {
     return this.http.get<PublicIdentityType[]>(
       '/api/public/master/identity-types',
-      {
-        params: params({ country })
-      }
+      { params: params({ country }) }
     );
   }
 
@@ -1146,10 +1042,7 @@ export class ApiService {
     );
   }
 
-  verifyOtp(
-    token: string,
-    code: string
-  ): Observable<OtpVerifyResult> {
+  verifyOtp(token: string, code: string): Observable<OtpVerifyResult> {
     return this.http.post<OtpVerifyResult>(
       `/api/public/form-links/${encodeURIComponent(token)}/otp/verify`,
       { code }
@@ -1165,10 +1058,7 @@ export class ApiService {
       ? `/api/public/form-links/${encodeURIComponent(token)}/submit`
       : `/api/public/forms/${encodeURIComponent(type)}/submit`;
 
-    return this.http.post<SubmissionResult>(
-      url,
-      payload
-    );
+    return this.http.post<SubmissionResult>(url, payload);
   }
 
   submitQuotationForm(
@@ -1178,9 +1068,7 @@ export class ApiService {
     return this.http.post<SubmissionResult>(
       '/api/public/quotation-requests',
       payload,
-      {
-        params: params({ token })
-      }
+      { params: params({ token }) }
     );
   }
 
@@ -1193,9 +1081,7 @@ export class ApiService {
     return this.http.post(
       `/api/public/quotation-response/${encodeURIComponent(token)}`,
       { decision },
-      {
-        responseType: 'text'
-      }
+      { responseType: 'text' }
     );
   }
 }

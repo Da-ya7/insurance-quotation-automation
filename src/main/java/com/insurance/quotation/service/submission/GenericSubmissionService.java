@@ -165,10 +165,10 @@ public class GenericSubmissionService {
 
         /*
          * Existing customer:
-         * Preserve saved PERSONAL details when the submitted fields are blank.
+         * Preserve saved PERSONAL details when submitted fields are blank.
          *
          * Identity document details are deliberately NOT copied here.
-         * They must remain separate from personal-details autofill.
+         * They remain separate from personal-details autofill.
          */
         if (link != null && link.clientId() != null) {
 
@@ -193,7 +193,6 @@ public class GenericSubmissionService {
                                 a.countryOfResidence(),
                                 known.getCountryOfResidence()),
 
-                        // Do not autofill identity details.
                         a.identityCountry(),
                         a.identityType(),
                         a.identityNumber()
@@ -226,6 +225,13 @@ public class GenericSubmissionService {
                     "Travel insurance uses the travel quotation form.");
         }
 
+        /*
+         * Public submission:
+         * Retrieve the phone associated with the verified OTP token.
+         *
+         * Personal form-link submission:
+         * Continue using the existing form-link verification workflow.
+         */
         String originalVerifiedPhone = link == null
                 ? otp.getVerifiedPhone(body.verificationToken())
                 : null;
@@ -251,6 +257,11 @@ public class GenericSubmissionService {
             }
         }
 
+        /*
+         * Profile-edit OTP is separate from customer identity verification.
+         * Identity verification does not grant permission to modify saved
+         * personal details.
+         */
         boolean profileEditOtpOk;
 
         if (link != null) {
@@ -284,6 +295,7 @@ public class GenericSubmissionService {
 
         if (link != null && link.clientId() != null) {
 
+            // Preserve the existing personal form-link workflow.
             Client linked = clientRepository.findById(link.clientId())
                     .orElseThrow(() -> new IllegalArgumentException(
                             "This link is not valid."));
@@ -298,27 +310,135 @@ public class GenericSubmissionService {
 
         } else if (link == null) {
 
+            /*
+             * Public submission:
+             * Match the verified phone against existing customer records.
+             */
             List<Client> phoneMatches =
                     findClientsByPhone(originalVerifiedPhone);
 
-            if (phoneMatches.size() > 1) {
+            Long authorizedClientId =
+                    otp.getIdentityVerifiedClientId(
+                            body.verificationToken());
 
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "Multiple customer records use this verified phone number. Please contact our team.");
-            }
+            if (!phoneMatches.isEmpty()) {
 
-            if (phoneMatches.size() == 1) {
+                boolean authorizedRecordBelongsToPhone =
+                        authorizedClientId != null
+                        && phoneMatches.stream()
+                                .anyMatch(c -> authorizedClientId.equals(
+                                        c.getId()));
 
-                applied = clientMaster.apply(
-                        phoneMatches.get(0),
-                        details,
-                        "FORM",
-                        "CUSTOMER_FORM",
-                        profileEditOtpOk
-                );
+                if (!authorizedRecordBelongsToPhone) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Please complete customer identity verification before submitting this form.");
+                }
+
+                Client authorizedClient = clientRepository
+                        .findById(authorizedClientId)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.FORBIDDEN,
+                                "Customer verification is no longer valid. Please verify again."));
+
+                /*
+                 * First perform a non-mutating check.
+                 * No existing profile changes are allowed at this stage.
+                 */
+                ClientMasterService.ApplyResult preview =
+                        clientMaster.apply(
+                                authorizedClient,
+                                details,
+                                "FORM",
+                                "CUSTOMER_FORM",
+                                false
+                        );
+
+                if (preview.hasBlockedChanges()) {
+
+                    if (!profileEditOtpOk) {
+                        applied = preview;
+
+                    } else {
+
+                        /*
+                         * Both tokens must be consumed successfully
+                         * before applying any existing profile changes.
+                         */
+                        if (!otp.consumePhoneVerification(
+                                body.profileEditVerificationToken(),
+                                originalVerifiedPhone)) {
+                            throw new ResponseStatusException(
+                                    HttpStatus.FORBIDDEN,
+                                    "Profile verification has expired or was already used. Please verify again.");
+                        }
+
+                        if (!otp.consumePhoneVerification(
+                                body.verificationToken(),
+                                originalVerifiedPhone)) {
+                            throw new ResponseStatusException(
+                                    HttpStatus.FORBIDDEN,
+                                    "Phone verification has expired or was already used. Please verify again.");
+                        }
+
+                        applied = clientMaster.apply(
+                                authorizedClient,
+                                details,
+                                "FORM",
+                                "CUSTOMER_FORM",
+                                true
+                        );
+                    }
+
+                } else {
+
+                    /*
+                     * No profile changes are required.
+                     * Consume the public phone token before continuing.
+                     */
+                    if (!otp.consumePhoneVerification(
+                            body.verificationToken(),
+                            originalVerifiedPhone)) {
+                        throw new ResponseStatusException(
+                                HttpStatus.FORBIDDEN,
+                                "Phone verification has expired or was already used. Please verify again.");
+                    }
+
+                    applied = preview;
+                }
 
             } else {
+
+                /*
+                 * Existing-customer authorization cannot be reused
+                 * for a new-customer submission.
+                 */
+                if (authorizedClientId != null) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Customer verification is no longer valid. Please verify again.");
+                }
+
+                /*
+                 * Prevent an existing customer from bypassing
+                 * phone-based identity verification.
+                 */
+                if (clientMaster.find(details).isPresent()) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "An existing customer record requires identity verification. Please verify your registered phone number.");
+                }
+
+                /*
+                 * Consume public OTP before creating a new customer.
+                 */
+                if (!otp.consumePhoneVerification(
+                        body.verificationToken(),
+                        originalVerifiedPhone)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Phone verification has expired or was already used. Please verify again.");
+                }
 
                 applied = clientMaster.findOrCreateAndApply(
                         details,
@@ -330,6 +450,8 @@ public class GenericSubmissionService {
 
         } else {
 
+            // Preserve the existing personal form-link workflow
+            // when the link does not contain a client ID.
             applied = clientMaster.findOrCreateAndApply(
                     details,
                     "FORM",
@@ -337,7 +459,6 @@ public class GenericSubmissionService {
                     profileEditOtpOk
             );
         }
-
         Client client = applied.client();
 
         if (applied.hasBlockedChanges()) {
@@ -350,17 +471,6 @@ public class GenericSubmissionService {
                     "Some saved customer details have changed. Please verify the OTP sent to your registered phone number to authorize these changes.",
                     List.of(),
                     applied.blocked()
-            );
-        }
-
-        // Consume the separate edit token only after the changes are accepted.
-        if (link == null
-                && body.profileEditVerificationToken() != null
-                && !body.profileEditVerificationToken().isBlank()) {
-
-            otp.consumePhoneVerification(
-                    body.profileEditVerificationToken(),
-                    originalVerifiedPhone
             );
         }
 
@@ -385,10 +495,6 @@ public class GenericSubmissionService {
         request.setPolicyType(def.code());
         request.setUpdatedAt(LocalDateTime.now());
         request = requestRepository.save(request);
-
-        if (isNewRequest) {
-            // The request is now saved with its Viewer assignment.
-        }
 
         if (link != null && link.requestId() == null) {
             formLinks.attachRequest(link.id(), request.getId());
@@ -471,18 +577,9 @@ public class GenericSubmissionService {
             ));
         }
 
-        // Keep the existing workflow call: generic submissions send the
-        // quotation email as they did before.
+        // Preserve the existing generic quotation workflow.
         QuotationWorkflowService.Outcome outcome =
                 workflow.process(request, client, fields, hadQuotation);
-
-        if (link == null) {
-
-            otp.consumePhoneVerification(
-                    body.verificationToken(),
-                    originalVerifiedPhone
-            );
-        }
 
         if (link != null
                 && outcome.result()
@@ -576,13 +673,8 @@ public class GenericSubmissionService {
             return List.of();
         }
 
-        String normalizedVerifiedPhone = digits(verifiedPhone);
-
-        return clientRepository.findAll().stream()
-                .filter(c -> c.getPhone() != null)
-                .filter(c ->
-                        digits(c.getPhone()).equals(normalizedVerifiedPhone))
-                .toList();
+        // Reuse ClientMasterService phone normalization and repository query.
+        return clientMaster.findClientsByMobile(verifiedPhone);
     }
 
     public Optional<Client> clientOf(FormLinkService.FormLink link) {

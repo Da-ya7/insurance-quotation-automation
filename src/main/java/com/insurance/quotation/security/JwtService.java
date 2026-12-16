@@ -1,6 +1,6 @@
 package com.insurance.quotation.security;
 
-import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Date;
 import java.util.function.Function;
 
@@ -13,6 +13,8 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 
+import jakarta.annotation.PostConstruct;
+
 @Service
 public class JwtService {
 
@@ -22,10 +24,44 @@ public class JwtService {
     @Value("${jwt.expiry-ms}")
     private long jwtExpirationMs;
 
+    private SecretKey signingKey;
+
+    @PostConstruct
+    public void initializeSigningKey() {
+
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must be configured."
+            );
+        }
+
+        try {
+            byte[] keyBytes = Base64.getDecoder().decode(secret);
+
+            if (keyBytes.length < 32) {
+                throw new IllegalStateException(
+                        "JWT signing key must contain at least 256 bits."
+                );
+            }
+
+            this.signingKey = Keys.hmacShaKeyFor(keyBytes);
+
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must be a valid Base64-encoded secret.",
+                    exception
+            );
+        }
+    }
+
     private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(
-                secret.getBytes(StandardCharsets.UTF_8)
-        );
+        if (signingKey == null) {
+            throw new IllegalStateException(
+                    "JWT signing key has not been initialized."
+            );
+        }
+
+        return signingKey;
     }
 
     public String generateToken(String email, String role) {

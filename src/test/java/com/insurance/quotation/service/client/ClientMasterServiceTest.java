@@ -1,3 +1,4 @@
+
 package com.insurance.quotation.service.client;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -6,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -99,8 +101,12 @@ class ClientMasterServiceTest {
 
     @Test
     void sharedEmailWithoutNameIsNotGuessed() {
-        service.findOrCreateAndApply(details("Asha Rao", "f@mail.com", null, null, null), "EMAIL", "t", false);
-        service.findOrCreateAndApply(details("Ravi Rao", "f@mail.com", null, "PASSPORT", "P1234567"), "EMAIL", "t", false);
+        service.findOrCreateAndApply(
+                details("Asha Rao", "f@mail.com", null, null, null),
+                "EMAIL", "t", false);
+        service.findOrCreateAndApply(
+                details("Ravi Rao", "f@mail.com", null, "PASSPORT", "P1234567"),
+                "EMAIL", "t", false);
 
         assertTrue(service.find(details(null, "f@mail.com", null, null, null)).isEmpty());
         assertTrue(service.find(details("ravi  rao", "f@mail.com", null, null, null)).isPresent());
@@ -116,6 +122,7 @@ class ClientMasterServiceTest {
         ApplyResult blocked = service.apply(asha,
                 details("Asha Rao", "a@mail.com", "9000000000", "AADHAAR", "1111 2222 3333"),
                 "FORM", "t", false);
+
         assertTrue(blocked.blocked().contains("phone"));
         assertEquals("9876543210", asha.getPhone());
         assertEquals(before, asha.getVersionNo());
@@ -123,11 +130,12 @@ class ClientMasterServiceTest {
         ApplyResult applied = service.apply(asha,
                 details("Asha Rao", "a@mail.com", "9000000000", "AADHAAR", "1111 2222 3333"),
                 "FORM", "t", true);
+
         assertTrue(applied.changed().contains("phone"));
         assertEquals("9000000000", asha.getPhone());
         assertEquals(before + 1, asha.getVersionNo());
 
-        // version 1 (created) and version 2 (phone change) are both kept
+        // Version 1 (created) and version 2 (phone change) are both kept.
         assertEquals(2, versions.size());
         assertEquals("9876543210", versions.get(0).getPhone());
         assertEquals("9000000000", versions.get(1).getPhone());
@@ -135,16 +143,70 @@ class ClientMasterServiceTest {
     }
 
     @Test
-    void missingDetailsCanBeFilledWithoutOtp() {
+    void missingDetailsRequireOtp() {
         Client bare = service.findOrCreateAndApply(
-                details(null, "new@mail.com", null, null, null), "EMAIL", "t", false).client();
+                details(null, "new@mail.com", null, null, null),
+                "EMAIL", "t", false).client();
 
-        ApplyResult filled = service.apply(bare,
+        int before = bare.getVersionNo();
+
+        ApplyResult blocked = service.apply(bare,
                 details("Neha", "new@mail.com", "9111111111", null, null),
                 "EMAIL", "t", false);
 
-        assertTrue(filled.filled().containsAll(List.of("name", "phone")));
-        assertTrue(filled.blocked().isEmpty());
+        assertTrue(blocked.filled().isEmpty());
+        assertTrue(blocked.blocked().containsAll(List.of("name", "phone")));
+        assertNull(bare.getName());
+        assertNull(bare.getPhone());
+        assertEquals(before, bare.getVersionNo());
+
+        ApplyResult applied = service.apply(bare,
+                details("Neha", "new@mail.com", "9111111111", null, null),
+                "EMAIL", "t", true);
+
+        assertTrue(applied.filled().containsAll(List.of("name", "phone")));
+        assertEquals("Neha", bare.getName());
+        assertEquals("9111111111", bare.getPhone());
+        assertEquals(before + 1, bare.getVersionNo());
+    }
+
+    @Test
+    void missingDateOfBirthAndIdentityRequireOtp() {
+        Client bare = service.findOrCreateAndApply(
+                details("Neha", "neha@mail.com", "9111111111", null, null),
+                "EMAIL", "t", false).client();
+
+        LocalDate dob = LocalDate.of(1995, 4, 12);
+
+        ClientDetails incoming = new ClientDetails(
+                "Neha",
+                "neha@mail.com",
+                "9111111111",
+                dob,
+                "Female",
+                "Indian",
+                "India",
+                "India",
+                "AADHAAR",
+                "1111 2222 3333"
+        );
+
+        ApplyResult blocked = service.apply(
+                bare, incoming, "EMAIL", "t", false);
+
+        assertTrue(blocked.blocked().contains("dateOfBirth"));
+        assertTrue(blocked.blocked().contains("identityNumber"));
+        assertNull(bare.getDateOfBirth());
+        assertNull(bare.getIdentityNumberHash());
+
+        ApplyResult applied = service.apply(
+                bare, incoming, "EMAIL", "t", true);
+
+        assertTrue(applied.filled().contains("dateOfBirth"));
+        assertTrue(applied.filled().contains("identityNumber"));
+        assertEquals(dob, bare.getDateOfBirth());
+        assertNotNull(bare.getIdentityNumberHash());
+        assertEquals("3333", bare.getIdentityNumberLast4());
     }
 
     @Test
@@ -162,5 +224,49 @@ class ClientMasterServiceTest {
 
         assertTrue(result.blocked().contains("identityNumber"));
         assertNotEquals(asha.getIdentityNumberHash(), ravi.getIdentityNumberHash());
+    }
+
+    @Test
+    void identityConflictDoesNotAllowPartialProfileUpdates() {
+
+        Client asha = service.findOrCreateAndApply(
+                details("Asha Rao", "asha@mail.com", "9876543210",
+                        "AADHAAR", "1111 2222 3333"),
+                "FORM", "t", false).client();
+
+        Client ravi = service.findOrCreateAndApply(
+                details("Ravi Rao", "ravi@mail.com", "9876500000",
+                        "AADHAAR", "4444 5555 6666"),
+                "FORM", "t", false).client();
+
+        int versionBefore = ravi.getVersionNo();
+        int historyBefore = versions.size();
+        String originalIdentityHash = ravi.getIdentityNumberHash();
+
+        ApplyResult result = service.apply(
+                ravi,
+                details("Ravi Updated", "ravi-new@mail.com", "9000000000",
+                        "AADHAAR", "111122223333"),
+                "FORM",
+                "t",
+                true
+        );
+
+        assertTrue(result.blocked().contains("identityNumber"));
+
+        // No partial profile changes.
+        assertEquals("Ravi Rao", ravi.getName());
+        assertEquals("ravi@mail.com", ravi.getEmail());
+        assertEquals("9876500000", ravi.getPhone());
+
+        // No version or history changes.
+        assertEquals(versionBefore, ravi.getVersionNo());
+        assertEquals(historyBefore, versions.size());
+
+        // Original identity remains unchanged.
+        assertEquals(originalIdentityHash, ravi.getIdentityNumberHash());
+
+        // Asha's original identity remains unchanged.
+        assertNotNull(asha.getIdentityNumberHash());
     }
 }
