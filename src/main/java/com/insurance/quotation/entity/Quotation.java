@@ -1,3 +1,4 @@
+
 package com.insurance.quotation.entity;
 
 import jakarta.persistence.*;
@@ -67,6 +68,10 @@ public class Quotation {
     // Secure token used in Accept/Reject email links
     @Column(name = "response_token", length = 64, unique = true)
     private String responseToken;
+
+    // Expiry date and time of the customer response link
+    @Column(name = "response_token_expires_at")
+    private LocalDateTime responseTokenExpiresAt;
 
     // Date and time the last reminder was sent
     @Column(name = "reminder_sent_at")
@@ -229,6 +234,15 @@ public class Quotation {
 
     public void setResponseToken(String responseToken) {
         this.responseToken = responseToken;
+    }
+
+    public LocalDateTime getResponseTokenExpiresAt() {
+        return responseTokenExpiresAt;
+    }
+
+    public void setResponseTokenExpiresAt(
+            LocalDateTime responseTokenExpiresAt) {
+        this.responseTokenExpiresAt = responseTokenExpiresAt;
     }
 
     public LocalDateTime getReminderSentAt() {

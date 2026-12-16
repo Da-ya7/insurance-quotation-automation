@@ -685,4 +685,24 @@
     min-width: 75px;
   }
 }
-  
+
+
+
+
+/* Align Refresh horizontally with Logout */
+.viewer-management-page .page-header .refresh-btn {
+  position: fixed;
+  top: 12px;
+  right: 132px;
+  z-index: 1002;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+/* Mobile alignment */
+@media (max-width: 600px) {
+  .viewer-management-page .page-header .refresh-btn {
+    top: 12px;
+    right: 112px;
+  }
+}

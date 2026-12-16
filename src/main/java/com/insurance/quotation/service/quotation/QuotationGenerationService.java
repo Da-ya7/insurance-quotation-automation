@@ -68,6 +68,7 @@ public class QuotationGenerationService {
     /**
      * Create the next quotation version after client details change.
      * The previous version is kept and marked SUPERSEDED.
+     * Its public response token is revoked.
      */
     @Transactional
     public Quotation reviseQuotation(QuotationRequest quotationRequest) {
@@ -84,10 +85,16 @@ public class QuotationGenerationService {
         }
 
         latest.setStatus("SUPERSEDED");
+
+        // Revoke the previous quotation's public response token.
+        latest.setResponseToken(null);
+        latest.setResponseTokenExpiresAt(null);
+
         quotationRepository.save(latest);
 
         log.info(
-                "Previous quotation version updated for request {}. Lookup and update took {} ms",
+                "Previous quotation version superseded and response token revoked "
+                        + "for request {}. Lookup and update took {} ms",
                 quotationRequest.getId(),
                 System.currentTimeMillis() - startTime
         );

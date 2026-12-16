@@ -8,6 +8,7 @@ import java.util.Locale;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +32,9 @@ public class QuotationResponseService {
     private final QuotationRepository quotationRepository;
     private final OutboundMailer outboundMailer;
 
+    @Value("${quotation.response.response-deadline-minutes:10}")
+    private int responseDeadlineMinutes;
+
     public QuotationResponseService(
             QuotationRepository quotationRepository,
             OutboundMailer outboundMailer) {
@@ -50,6 +54,7 @@ public class QuotationResponseService {
         ALREADY_REJECTED,
         ALREADY_RESPONDED,
         CLOSED,
+        EXPIRED,
         INVALID_TOKEN,
         INVALID_RESPONSE
     }
@@ -66,12 +71,38 @@ public class QuotationResponseService {
                     "Quotation cannot be null");
         }
 
+        // Reuse an existing token only if it has not expired.
         if (quotation.getResponseToken() != null
                 && !quotation.getResponseToken().isBlank()) {
+
+            LocalDateTime expiresAt =
+                    quotation.getResponseTokenExpiresAt();
+
+            // Backfill expiry for existing sent quotations.
+            if (expiresAt == null
+                    && quotation.getSentAt() != null) {
+
+                expiresAt = quotation.getSentAt()
+                        .plusMinutes(responseDeadlineMinutes);
+
+                quotation.setResponseTokenExpiresAt(expiresAt);
+
+                quotationRepository.save(quotation);
+            }
+
+            // Never revive an expired token.
+            if (expiresAt != null
+                    && !LocalDateTime.now().isBefore(expiresAt)) {
+
+                throw new IllegalStateException(
+                        "The quotation response link has expired. "
+                                + "A new quotation version is required.");
+            }
 
             return quotation.getResponseToken();
         }
 
+        // Generate a new secure token only when no token exists.
         byte[] randomBytes = new byte[32];
 
         SECURE_RANDOM.nextBytes(randomBytes);
@@ -88,6 +119,35 @@ public class QuotationResponseService {
         );
 
         return token;
+    }
+
+    // ==========================================
+    // SET RESPONSE TOKEN EXPIRY
+    // ==========================================
+
+    @Transactional
+    public void setResponseTokenExpiry(
+            Quotation quotation,
+            LocalDateTime sentAt) {
+
+        if (quotation == null
+                || quotation.getResponseToken() == null
+                || quotation.getResponseToken().isBlank()
+                || sentAt == null) {
+
+            throw new IllegalArgumentException(
+                    "Quotation, response token and sent time are required.");
+        }
+
+        quotation.setResponseTokenExpiresAt(
+                sentAt.plusMinutes(responseDeadlineMinutes)
+        );
+
+        log.info(
+                "Response token expiry set for quotation {} at {}",
+                quotation.getQuotationNumber(),
+                quotation.getResponseTokenExpiresAt()
+        );
     }
 
     // ==========================================
@@ -199,7 +259,31 @@ public class QuotationResponseService {
             return ResponseResult.CLOSED;
         }
 
+        // --------------------------------------
+        // CHECK TOKEN EXPIRY
+        // --------------------------------------
+
         LocalDateTime now = LocalDateTime.now();
+
+        LocalDateTime expiresAt =
+                quotation.getResponseTokenExpiresAt();
+
+        // Fail closed if expiry is missing.
+        if (expiresAt == null || !now.isBefore(expiresAt)) {
+
+            quotation.setResponseToken(null);
+            quotation.setResponseTokenExpiresAt(null);
+
+            quotationRepository.save(quotation);
+
+            log.warn(
+                    "Expired or missing response-token expiry "
+                            + "for quotation {}. Token revoked.",
+                    quotation.getQuotationNumber()
+            );
+
+            return ResponseResult.EXPIRED;
+        }
 
         // ======================================
         // ACCEPT
@@ -211,6 +295,7 @@ public class QuotationResponseService {
 
             quotation.setResponseAt(now);
 
+            // Keep token so repeated clicks return ALREADY_ACCEPTED.
             quotationRepository.save(quotation);
 
             log.info(
@@ -234,6 +319,10 @@ public class QuotationResponseService {
         quotation.setClosedAt(now);
 
         quotation.setClosureReason("REJECTED");
+
+        // Revoke token after rejection.
+        quotation.setResponseToken(null);
+        quotation.setResponseTokenExpiresAt(null);
 
         quotationRepository.save(quotation);
 

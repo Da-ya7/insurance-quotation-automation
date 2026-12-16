@@ -99,7 +99,14 @@ public class SecurityConfig {
                     "/api/admin/users/**"
                 ).hasAnyRole("ADMIN", "VIEWER")
 
-                // MASTER DATA - ADMIN ONLY
+                // MASTER DATA
+                // ADMIN and VIEWER can read master data
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/master/**"
+                ).hasAnyRole("ADMIN", "VIEWER")
+
+                // Only ADMIN can create, update or delete master data
                 .requestMatchers(
                     "/api/master/**"
                 ).hasRole("ADMIN")
@@ -206,6 +213,12 @@ public class SecurityConfig {
                 // ACTUATOR - ADMIN ONLY
                 .requestMatchers(
                     "/actuator/**"
+                ).hasRole("ADMIN")
+
+                // AUTOMATION - ADMIN ROLE REQUIRED
+                // Main Admin validation is also performed in AutomationController
+                .requestMatchers(
+                    "/api/automation/**"
                 ).hasRole("ADMIN")
 
                 // Remaining authenticated API endpoints

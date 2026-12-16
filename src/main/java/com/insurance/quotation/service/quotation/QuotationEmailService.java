@@ -38,7 +38,7 @@ public class QuotationEmailService {
             QuotationResponseService responseService,
             @Value("${app.public-base-url:http://localhost:4200}")
             String publicBaseUrl) {
-        
+
         this.mailer = mailer;
         this.quotationRepository = quotationRepository;
         this.formLinks = formLinks;
@@ -277,17 +277,28 @@ public class QuotationEmailService {
                     sendResult.messageId());
         }
 
-        // Only after the provider accepted the message.
+        // Set SENT time only after the email provider accepts the message.
         quotation.setStatus("SENT");
-        quotation.setSentAt(LocalDateTime.now());
+
+        LocalDateTime sentAt = LocalDateTime.now();
+
+        quotation.setSentAt(sentAt);
+
+        // Set response link expiry using the configured response deadline.
+        responseService.setResponseTokenExpiry(
+                quotation,
+                sentAt
+        );
 
         quotationRepository.save(quotation);
 
         log.info(
-                "Quotation {} sent to {}. Gmail thread ID: {}",
+                "Quotation {} sent to {}. Gmail thread ID: {}. "
+                        + "Response link expires at: {}",
                 quotation.getQuotationNumber(),
                 recipient,
-                quotation.getGmailThreadId());
+                quotation.getGmailThreadId(),
+                quotation.getResponseTokenExpiresAt());
     }
 
     private String buildQuotationEmailHtml(

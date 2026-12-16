@@ -2337,3 +2337,299 @@ tbody tr.response-closed-row td {
     font-size: 12px;
   }
 }
+
+
+
+
+
+
+/* =====================================
+   PROFESSIONAL REQUEST DETAILS POPUP
+===================================== */
+
+/* Popup overlay */
+.request-detail-modal-overlay {
+  background: rgba(15, 23, 42, 0.58) !important;
+  backdrop-filter: blur(5px) !important;
+  padding: 24px !important;
+}
+
+/* Main popup */
+.request-detail-modal {
+  width: 94vw !important;
+  max-width: 1450px !important;
+  height: 86vh !important;
+  height: 86dvh !important;
+  max-height: 900px !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24) !important;
+}
+
+/* Popup header */
+.request-detail-modal-header {
+  min-height: 76px !important;
+  background: #ffffff !important;
+  border-bottom: 1px solid #e5eaf1 !important;
+}
+
+.request-detail-modal-header .detail-head {
+  min-height: 76px !important;
+  padding: 16px 26px !important;
+}
+
+.request-detail-modal-header .detail-head h3 {
+  color: #172b4d !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.3px;
+}
+
+.request-detail-modal-header .detail-head p {
+  color: #718096 !important;
+  font-size: 12px !important;
+}
+
+/* Close button */
+.request-detail-modal-close {
+  width: 36px !important;
+  height: 36px !important;
+  flex-basis: 36px !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 9px !important;
+  background: #f8fafc !important;
+  color: #475569 !important;
+  font-size: 22px !important;
+}
+
+.request-detail-modal-close:hover {
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #e11d48 !important;
+}
+
+/* Popup body */
+.request-detail-modal-body {
+  padding: 24px !important;
+  background: #f8fafc !important;
+}
+
+/* Three-column layout */
+.request-detail-modal-body .request-detail-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 20px !important;
+  align-items: stretch !important;
+}
+
+/* All information panels */
+.request-detail-modal-body .request-info-panel,
+.request-detail-modal-body .submitted-fields-panel,
+.request-detail-modal-body .quotation-tracking-panel {
+  padding: 22px !important;
+  background: #ffffff !important;
+  border: 1px solid #e5eaf1 !important;
+  border-radius: 13px !important;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.035) !important;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.request-detail-modal-body .request-info-panel:hover,
+.request-detail-modal-body .submitted-fields-panel:hover,
+.request-detail-modal-body .quotation-tracking-panel:hover {
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* Panel headings */
+.request-info-panel h4,
+.submitted-fields-panel h4,
+.quotation-tracking-panel h4,
+.quotation-tracking-panel .tracking-heading h4 {
+  color: #1e293b !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.2px;
+}
+
+/* Information labels */
+.request-info-panel .x-kv dt,
+.submitted-fields-panel .x-kv dt {
+  color: #64748b !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.3px;
+}
+
+/* Information values */
+.request-info-panel .x-kv dd,
+.submitted-fields-panel .x-kv dd {
+  color: #263449 !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+}
+
+/* Tracking heading */
+.tracking-heading {
+  padding-bottom: 17px !important;
+  border-bottom: 1px solid #edf0f4 !important;
+}
+
+.tracking-heading p {
+  color: #64748b !important;
+  font-size: 12px !important;
+}
+
+/* Tracking version */
+.tracking-version {
+  background: #eff4ff !important;
+  color: #3451a3 !important;
+  border: 1px solid #dbe5ff !important;
+  font-size: 11px !important;
+}
+
+/* Current tracking status */
+.tracking-current-status {
+  padding: 17px !important;
+  border-radius: 10px !important;
+  background: #f1f6ff !important;
+  border: 1px solid #d8e5ff !important;
+}
+
+.tracking-current-status strong {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+
+.tracking-current-status p {
+  font-size: 12px !important;
+  line-height: 1.65 !important;
+}
+
+/* Timeline */
+.tracking-step {
+  gap: 13px !important;
+  min-height: 105px !important;
+}
+
+.tracking-marker {
+  width: 31px !important;
+  height: 31px !important;
+  flex-basis: 31px !important;
+  font-size: 11px !important;
+}
+
+.tracking-step-content h5 {
+  color: #263449 !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+.tracking-step-content p {
+  color: #64748b !important;
+  font-size: 11px !important;
+  line-height: 1.6 !important;
+}
+
+.tracking-step-content small {
+  color: #475569 !important;
+  font-size: 11px !important;
+}
+
+/* Tracking result */
+.tracking-result {
+  padding: 16px !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 10px !important;
+}
+
+.tracking-result h5 {
+  color: #1e293b !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+.tracking-result p {
+  color: #64748b !important;
+  font-size: 12px !important;
+  line-height: 1.65 !important;
+}
+
+/* Tracking empty state */
+.tracking-empty {
+  background: #fafbfc !important;
+  border-color: #cbd5e1 !important;
+  border-radius: 10px !important;
+}
+
+/* =====================================
+   RESPONSIVE POPUP
+===================================== */
+
+@media (max-width: 1100px) {
+  .request-detail-modal {
+    width: 96vw !important;
+    max-width: 96vw !important;
+  }
+
+  .request-detail-modal-body {
+    padding: 18px !important;
+  }
+
+  .request-detail-modal-body .request-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+
+  .request-detail-modal-body .quotation-tracking-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 768px) {
+  .request-detail-modal-overlay {
+    padding: 8px !important;
+  }
+
+  .request-detail-modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 94dvh !important;
+    max-height: 94dvh !important;
+    border-radius: 12px !important;
+  }
+
+  .request-detail-modal-header .detail-head {
+    min-height: 65px !important;
+    padding: 12px 15px !important;
+  }
+
+  .request-detail-modal-header .detail-head h3 {
+    font-size: 17px !important;
+  }
+
+  .request-detail-modal-body {
+    padding: 13px !important;
+  }
+
+  .request-detail-modal-body .request-detail-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+
+  .request-detail-modal-body .request-info-panel,
+  .request-detail-modal-body .submitted-fields-panel,
+  .request-detail-modal-body .quotation-tracking-panel {
+    grid-column: auto !important;
+    padding: 16px !important;
+  }
+}
+
+
+/* Dark colour for variable/field labels */
+.request-info-panel .x-kv dt,
+.submitted-fields-panel .x-kv dt {
+  color: #1e293b !important;
+  font-weight: 700 !important;
+}

@@ -1344,6 +1344,7 @@
   line-height: 1.6;
 }
 
+
 /* =================================
    MODAL FOOTER
 ================================= */
@@ -1352,16 +1353,27 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-shrink: 0;
   padding: 17px 26px;
   background: #ffffff;
   border-top: 1px solid #e9edf4;
 }
 
+/* Footer button container */
+.quotation-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .quotation-modal-footer .x-btn {
   min-height: 38px;
+  min-width: 100px;
   padding: 9px 17px;
+  margin: 0;
   border: 1px solid #dce2ed;
   border-radius: 7px;
   background: #ffffff;
@@ -1384,7 +1396,9 @@
 
 .quotation-modal-done {
   min-height: 38px;
+  min-width: 100px;
   padding: 9px 20px;
+  margin: 0;
   border: 1px solid #5267d8;
   border-radius: 7px;
   background: #5267d8;

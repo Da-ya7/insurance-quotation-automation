@@ -22,6 +22,10 @@ import jakarta.validation.constraints.Size;
  */
 public class QuotationFormRequest {
 
+    private static final int MAX_DYNAMIC_FIELDS = 50;
+    private static final int MAX_FIELD_NAME_LENGTH = 100;
+    private static final int MAX_FIELD_VALUE_LENGTH = 2000;
+
     @Valid
     @NotNull(message = "Applicant details are required")
     private TravellerForm applicant;
@@ -76,6 +80,51 @@ public class QuotationFormRequest {
         this.fields = fields == null
                 ? new LinkedHashMap<>()
                 : new LinkedHashMap<>(fields);
+    }
+
+    /**
+     * Validates the number and lengths of dynamic fields.
+     * Call this from the controller before processing the form.
+     */
+    public void validateDynamicFields() {
+
+        if (fields == null) {
+            return;
+        }
+
+        if (fields.size() > MAX_DYNAMIC_FIELDS) {
+            throw new IllegalArgumentException(
+                    "Maximum " + MAX_DYNAMIC_FIELDS
+                            + " dynamic fields are allowed.");
+        }
+
+        for (Map.Entry<String, String> entry : fields.entrySet()) {
+
+            String fieldName = entry.getKey();
+            String fieldValue = entry.getValue();
+
+            if (fieldName == null || fieldName.isBlank()) {
+                throw new IllegalArgumentException(
+                        "Dynamic field names cannot be empty.");
+            }
+
+            if (fieldName.length() > MAX_FIELD_NAME_LENGTH) {
+                throw new IllegalArgumentException(
+                        "Dynamic field names cannot exceed "
+                                + MAX_FIELD_NAME_LENGTH + " characters.");
+            }
+
+            if (fieldValue == null) {
+                throw new IllegalArgumentException(
+                        "Dynamic field values cannot be null.");
+            }
+
+            if (fieldValue.length() > MAX_FIELD_VALUE_LENGTH) {
+                throw new IllegalArgumentException(
+                        "Dynamic field values cannot exceed "
+                                + MAX_FIELD_VALUE_LENGTH + " characters.");
+            }
+        }
     }
 
     public List<TravellerForm> getAdditionalTravellers() {
