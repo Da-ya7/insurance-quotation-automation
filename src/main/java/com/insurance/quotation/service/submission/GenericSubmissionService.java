@@ -1,4 +1,3 @@
-
 package com.insurance.quotation.service.submission;
 
 import java.time.LocalDate;
@@ -39,6 +38,10 @@ import com.insurance.quotation.service.validation.ValidationService;
 
 @Service
 public class GenericSubmissionService {
+
+    private static final int MAX_DYNAMIC_FIELDS = 50;
+    private static final int MAX_FIELD_NAME_LENGTH = 100;
+    private static final int MAX_FIELD_VALUE_LENGTH = 2000;
 
     public record Applicant(
             String name,
@@ -147,6 +150,9 @@ public class GenericSubmissionService {
                     "Applicant details are required.");
         }
 
+        // Validate dynamic fields before performing any business operations.
+        validateDynamicFields(body.fields());
+
         FormLinkService.FormLink link = null;
 
         if (token != null && !token.isBlank()) {
@@ -159,16 +165,23 @@ public class GenericSubmissionService {
                 throw new IllegalArgumentException(
                         "This link has expired. Please reply to our email to get a new one.");
             }
+
+            // Reject a previously consumed form link.
+            if (link.usedAt() != null) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "This form link has already been used. Please reply to our email if you need to make changes.");
+            }
         }
 
         Applicant a = body.applicant();
 
         /*
          * Existing customer:
-         * Preserve saved PERSONAL details when submitted fields are blank.
+         * Preserve saved PERSONAL details when the submitted fields are blank.
          *
          * Identity document details are deliberately NOT copied here.
-         * They remain separate from personal-details autofill.
+         * They must remain separate from personal-details autofill.
          */
         if (link != null && link.clientId() != null) {
 
@@ -193,6 +206,7 @@ public class GenericSubmissionService {
                                 a.countryOfResidence(),
                                 known.getCountryOfResidence()),
 
+                        // Do not autofill identity details.
                         a.identityCountry(),
                         a.identityType(),
                         a.identityNumber()
@@ -225,16 +239,13 @@ public class GenericSubmissionService {
                     "Travel insurance uses the travel quotation form.");
         }
 
-        /*
-         * Public submission:
-         * Retrieve the phone associated with the verified OTP token.
-         *
-         * Personal form-link submission:
-         * Continue using the existing form-link verification workflow.
-         */
         String originalVerifiedPhone = link == null
                 ? otp.getVerifiedPhone(body.verificationToken())
                 : null;
+
+        // ============================================================
+        // 1. OTP VERIFICATION
+        // ============================================================
 
         if (link != null) {
 
@@ -257,414 +268,424 @@ public class GenericSubmissionService {
             }
         }
 
-        /*
-         * Profile-edit OTP is separate from customer identity verification.
-         * Identity verification does not grant permission to modify saved
-         * personal details.
-         */
-        boolean profileEditOtpOk;
+        // ============================================================
+        // 2. ATOMIC FORM-LINK PROCESSING CLAIM
+        // ============================================================
+
+        boolean linkClaimed = false;
 
         if (link != null) {
 
-            profileEditOtpOk = otp.isVerified(link.token());
+            boolean claimed =
+                    formLinks.claimForProcessing(link.id());
 
-        } else {
+            if (!claimed) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "This form link is already being processed or has already been used. Please try again later.");
+            }
 
-            profileEditOtpOk =
-                    originalVerifiedPhone != null
-                    && otp.isPhoneVerified(
-                            body.profileEditVerificationToken(),
-                            originalVerifiedPhone);
+            linkClaimed = true;
         }
 
-        ClientMasterService.ClientDetails details =
-                new ClientMasterService.ClientDetails(
-                        a.name(),
-                        a.email().trim().toLowerCase(Locale.ROOT),
-                        digits(a.phone()),
-                        a.dateOfBirth(),
-                        a.gender(),
-                        a.nationality(),
-                        a.countryOfResidence(),
-                        a.identityCountry(),
-                        a.identityType(),
-                        a.identityNumber()
-                );
+        /*
+         * All operations after acquiring the claim are protected.
+         *
+         * The finally block releases the claim on every exit unless
+         * markUsed() has already consumed the link.
+         */
 
-        ClientMasterService.ApplyResult applied;
+        try {
 
-        if (link != null && link.clientId() != null) {
+            // ========================================================
+            // 3. PROFILE EDIT OTP
+            // ========================================================
 
-            // Preserve the existing personal form-link workflow.
-            Client linked = clientRepository.findById(link.clientId())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "This link is not valid."));
+            boolean profileEditOtpOk;
 
-            applied = clientMaster.apply(
-                    linked,
-                    details,
-                    "FORM",
-                    "CUSTOMER_FORM",
-                    profileEditOtpOk
-            );
+            if (link != null) {
 
-        } else if (link == null) {
-
-            /*
-             * Public submission:
-             * Match the verified phone against existing customer records.
-             */
-            List<Client> phoneMatches =
-                    findClientsByPhone(originalVerifiedPhone);
-
-            Long authorizedClientId =
-                    otp.getIdentityVerifiedClientId(
-                            body.verificationToken());
-
-            if (!phoneMatches.isEmpty()) {
-
-                boolean authorizedRecordBelongsToPhone =
-                        authorizedClientId != null
-                        && phoneMatches.stream()
-                                .anyMatch(c -> authorizedClientId.equals(
-                                        c.getId()));
-
-                if (!authorizedRecordBelongsToPhone) {
-                    throw new ResponseStatusException(
-                            HttpStatus.FORBIDDEN,
-                            "Please complete customer identity verification before submitting this form.");
-                }
-
-                Client authorizedClient = clientRepository
-                        .findById(authorizedClientId)
-                        .orElseThrow(() -> new ResponseStatusException(
-                                HttpStatus.FORBIDDEN,
-                                "Customer verification is no longer valid. Please verify again."));
-
-                /*
-                 * First perform a non-mutating check.
-                 * No existing profile changes are allowed at this stage.
-                 */
-                ClientMasterService.ApplyResult preview =
-                        clientMaster.apply(
-                                authorizedClient,
-                                details,
-                                "FORM",
-                                "CUSTOMER_FORM",
-                                false
-                        );
-
-                if (preview.hasBlockedChanges()) {
-
-                    if (!profileEditOtpOk) {
-                        applied = preview;
-
-                    } else {
-
-                        /*
-                         * Both tokens must be consumed successfully
-                         * before applying any existing profile changes.
-                         */
-                        if (!otp.consumePhoneVerification(
-                                body.profileEditVerificationToken(),
-                                originalVerifiedPhone)) {
-                            throw new ResponseStatusException(
-                                    HttpStatus.FORBIDDEN,
-                                    "Profile verification has expired or was already used. Please verify again.");
-                        }
-
-                        if (!otp.consumePhoneVerification(
-                                body.verificationToken(),
-                                originalVerifiedPhone)) {
-                            throw new ResponseStatusException(
-                                    HttpStatus.FORBIDDEN,
-                                    "Phone verification has expired or was already used. Please verify again.");
-                        }
-
-                        applied = clientMaster.apply(
-                                authorizedClient,
-                                details,
-                                "FORM",
-                                "CUSTOMER_FORM",
-                                true
-                        );
-                    }
-
-                } else {
-
-                    /*
-                     * No profile changes are required.
-                     * Consume the public phone token before continuing.
-                     */
-                    if (!otp.consumePhoneVerification(
-                            body.verificationToken(),
-                            originalVerifiedPhone)) {
-                        throw new ResponseStatusException(
-                                HttpStatus.FORBIDDEN,
-                                "Phone verification has expired or was already used. Please verify again.");
-                    }
-
-                    applied = preview;
-                }
+                profileEditOtpOk = otp.isVerified(link.token());
 
             } else {
 
-                /*
-                 * Existing-customer authorization cannot be reused
-                 * for a new-customer submission.
-                 */
-                if (authorizedClientId != null) {
-                    throw new ResponseStatusException(
-                            HttpStatus.FORBIDDEN,
-                            "Customer verification is no longer valid. Please verify again.");
-                }
+                profileEditOtpOk =
+                        originalVerifiedPhone != null
+                        && otp.isPhoneVerified(
+                                body.profileEditVerificationToken(),
+                                originalVerifiedPhone);
+            }
 
-                /*
-                 * Prevent an existing customer from bypassing
-                 * phone-based identity verification.
-                 */
-                if (clientMaster.find(details).isPresent()) {
+            // ========================================================
+            // 4. CLIENT DETAILS
+            // ========================================================
+
+            ClientMasterService.ClientDetails details =
+                    new ClientMasterService.ClientDetails(
+                            a.name(),
+                            a.email().trim().toLowerCase(Locale.ROOT),
+                            digits(a.phone()),
+                            a.dateOfBirth(),
+                            a.gender(),
+                            a.nationality(),
+                            a.countryOfResidence(),
+                            a.identityCountry(),
+                            a.identityType(),
+                            a.identityNumber()
+                    );
+
+            ClientMasterService.ApplyResult applied;
+
+            if (link != null && link.clientId() != null) {
+
+                Client linked = clientRepository.findById(link.clientId())
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "This link is not valid."));
+
+                applied = clientMaster.apply(
+                        linked,
+                        details,
+                        "FORM",
+                        "CUSTOMER_FORM",
+                        profileEditOtpOk
+                );
+
+            } else if (link == null) {
+
+                List<Client> phoneMatches =
+                        findClientsByPhone(originalVerifiedPhone);
+
+                if (phoneMatches.size() > 1) {
+
                     throw new ResponseStatusException(
                             HttpStatus.CONFLICT,
-                            "An existing customer record requires identity verification. Please verify your registered phone number.");
+                            "Multiple customer records use this verified phone number. Please contact our team.");
                 }
 
-                /*
-                 * Consume public OTP before creating a new customer.
-                 */
-                if (!otp.consumePhoneVerification(
-                        body.verificationToken(),
-                        originalVerifiedPhone)) {
-                    throw new ResponseStatusException(
-                            HttpStatus.FORBIDDEN,
-                            "Phone verification has expired or was already used. Please verify again.");
+                if (phoneMatches.size() == 1) {
+
+                    applied = clientMaster.apply(
+                            phoneMatches.get(0),
+                            details,
+                            "FORM",
+                            "CUSTOMER_FORM",
+                            profileEditOtpOk
+                    );
+
+                } else {
+
+                    applied = clientMaster.findOrCreateAndApply(
+                            details,
+                            "FORM",
+                            "CUSTOMER_FORM",
+                            false
+                    );
                 }
+
+            } else {
 
                 applied = clientMaster.findOrCreateAndApply(
                         details,
                         "FORM",
                         "CUSTOMER_FORM",
-                        false
+                        profileEditOtpOk
                 );
             }
 
-        } else {
+            Client client = applied.client();
 
-            // Preserve the existing personal form-link workflow
-            // when the link does not contain a client ID.
-            applied = clientMaster.findOrCreateAndApply(
-                    details,
-                    "FORM",
-                    "CUSTOMER_FORM",
-                    profileEditOtpOk
-            );
-        }
-        Client client = applied.client();
+            if (applied.hasBlockedChanges()) {
 
-        if (applied.hasBlockedChanges()) {
-
-            return new Result(
-                    null,
-                    "OTP_REQUIRED",
-                    "Additional verification required",
-                    null,
-                    "Some saved customer details have changed. Please verify the OTP sent to your registered phone number to authorize these changes.",
-                    List.of(),
-                    applied.blocked()
-            );
-        }
-
-        QuotationRequest request =
-                link != null && link.requestId() != null
-                        ? requestRepository.findById(link.requestId()).orElse(null)
-                        : null;
-
-        boolean isNewRequest = request == null;
-
-        if (isNewRequest) {
-
-            request = new QuotationRequest();
-            request.setClient(client);
-            request.setCreatedAt(LocalDateTime.now());
-            request.setStatus(RequestStatus.EMAIL_RECEIVED);
-
-            // Assign only newly created requests to the least-loaded Viewer.
-            viewerAssignmentService.assignViewer(request);
-        }
-
-        request.setPolicyType(def.code());
-        request.setUpdatedAt(LocalDateTime.now());
-        request = requestRepository.save(request);
-
-        if (link != null && link.requestId() == null) {
-            formLinks.attachRequest(link.id(), request.getId());
-        }
-
-        boolean hadQuotation = quotationRepository
-                .findFirstByQuotationRequestIdOrderByVersionNoDesc(
-                        request.getId())
-                .isPresent();
-
-        List<RequiredField> forType = requiredFieldRepository
-                .findByIsActiveTrueOrderBySortOrderAscIdAsc()
-                .stream()
-                .filter(f -> ValidationService.appliesTo(f, def.code()))
-                .toList();
-
-        Map<String, String> saved = new HashMap<>();
-
-        for (RequestFieldValue v :
-                fieldValueRepository.findByQuotationRequestId(request.getId())) {
-
-            if (v.getRequiredField() != null) {
-
-                saved.put(
-                        v.getRequiredField().getFieldName(),
-                        v.getFieldValue()
-                );
-            }
-        }
-
-        Map<String, String> given =
-                body.fields() == null ? Map.of() : body.fields();
-
-        List<ExtractedFieldData> fields = new ArrayList<>();
-
-        for (RequiredField rf : forType) {
-
-            String n = rf.getFieldName();
-
-            String value = switch (n) {
-
-                case "name" -> client.getName();
-                case "email" -> client.getEmail();
-                case "phone" -> client.getPhone();
-
-                case "dateOfBirth" ->
-                        client.getDateOfBirth() == null
-                                ? null
-                                : client.getDateOfBirth().toString();
-
-                case "gender" -> client.getGender();
-                case "nationality" -> client.getNationality();
-                case "countryOfResidence" ->
-                        client.getCountryOfResidence();
-
-                case "policyType" -> def.code();
-
-                // Identity details are not copied into quotation fields.
-                case "identityType",
-                     "identityNumber",
-                     "identityCountry" -> null;
-
-                default -> firstNonBlank(
-                        given.get(n),
-                        saved.get(n)
-                );
-            };
-
-            fields.add(new ExtractedFieldData(
-                    n,
-                    value == null
-                            ? null
-                            : ValueNormalizer.normalize(
-                                    value,
-                                    rf.getDataType()),
-                    rf.getDataType(),
-                    FieldSource.MANUAL_ENTRY,
-                    1.0,
-                    isBlank(value)
-            ));
-        }
-
-        // Preserve the existing generic quotation workflow.
-        QuotationWorkflowService.Outcome outcome =
-                workflow.process(request, client, fields, hadQuotation);
-
-        if (link != null
-                && outcome.result()
-                == QuotationWorkflowService.Result.QUOTATION_SENT) {
-
-            formLinks.markUsed(link.id());
-        }
-
-        Long id = request.getId();
-        String label = RequestStatusInfo.label(request.getStatus());
-
-        return switch (outcome.result()) {
-
-            case QUOTATION_SENT ->
-                    new Result(
-                            id,
-                            "QUOTATION_SENT",
-                            label,
-                            outcome.quotation() == null
-                                    ? null
-                                    : outcome.quotation().getQuotationNumber(),
-                            "Your quotation "
-                                    + outcome.quotation().getQuotationNumber()
-                                    + " has been emailed to "
-                                    + client.getEmail() + ".",
-                            List.of(),
-                            List.of()
-                    );
-
-            case QUOTATION_GENERATED ->
-                    new Result(
-                            id,
-                            "QUOTATION_GENERATED",
-                            label,
-                            outcome.quotation() == null
-                                    ? null
-                                    : outcome.quotation().getQuotationNumber(),
-                            "Your quotation has been generated.",
-                            List.of(),
-                            List.of()
-                    );
-
-            case MISSING_INFORMATION -> {
-
-                List<String> all =
-                        new ArrayList<>(outcome.missingFields());
-
-                all.addAll(outcome.invalidFields());
-
-                yield new Result(
-                        id,
-                        "MISSING_INFORMATION",
-                        label,
+                return new Result(
                         null,
-                        "We still need a few details: "
-                                + String.join(", ", all) + ".",
-                        all,
-                        List.of()
+                        "OTP_REQUIRED",
+                        "Additional verification required",
+                        null,
+                        "Some saved customer details have changed. Please verify the OTP sent to your registered phone number to authorize these changes.",
+                        List.of(),
+                        applied.blocked()
                 );
             }
 
-            case EMAIL_SEND_FAILED ->
-                    new Result(
-                            id,
-                            "EMAIL_SEND_FAILED",
-                            label,
-                            outcome.quotation() == null
-                                    ? null
-                                    : outcome.quotation().getQuotationNumber(),
-                            "Your quotation was created but the email could not be sent. Our team will send it to you.",
-                            List.of(),
-                            List.of()
-                    );
+            // Consume the separate edit token only after the changes are accepted.
+            if (link == null
+                    && body.profileEditVerificationToken() != null
+                    && !body.profileEditVerificationToken().isBlank()) {
 
-            case QUOTATION_GENERATION_FAILED ->
-                    new Result(
+                otp.consumePhoneVerification(
+                        body.profileEditVerificationToken(),
+                        originalVerifiedPhone
+                );
+            }
+
+            // ========================================================
+            // 5. QUOTATION REQUEST
+            // ========================================================
+
+            QuotationRequest request =
+                    link != null && link.requestId() != null
+                            ? requestRepository.findById(link.requestId()).orElse(null)
+                            : null;
+
+            boolean isNewRequest = request == null;
+
+            if (isNewRequest) {
+
+                request = new QuotationRequest();
+                request.setClient(client);
+                request.setCreatedAt(LocalDateTime.now());
+                request.setStatus(RequestStatus.EMAIL_RECEIVED);
+
+                // Assign only newly created requests to the least-loaded Viewer.
+                viewerAssignmentService.assignViewer(request);
+            }
+
+            request.setPolicyType(def.code());
+            request.setUpdatedAt(LocalDateTime.now());
+            request = requestRepository.save(request);
+
+            if (link != null && link.requestId() == null) {
+                formLinks.attachRequest(link.id(), request.getId());
+            }
+
+            boolean hadQuotation = quotationRepository
+                    .findFirstByQuotationRequestIdOrderByVersionNoDesc(
+                            request.getId())
+                    .isPresent();
+
+            // ========================================================
+            // 6. REQUIRED FIELDS
+            // ========================================================
+
+            List<RequiredField> forType = requiredFieldRepository
+                    .findByIsActiveTrueOrderBySortOrderAscIdAsc()
+                    .stream()
+                    .filter(f -> ValidationService.appliesTo(f, def.code()))
+                    .toList();
+
+            Map<String, String> saved = new HashMap<>();
+
+            for (RequestFieldValue v :
+                    fieldValueRepository.findByQuotationRequestId(request.getId())) {
+
+                if (v.getRequiredField() != null) {
+
+                    saved.put(
+                            v.getRequiredField().getFieldName(),
+                            v.getFieldValue()
+                    );
+                }
+            }
+
+            Map<String, String> given =
+                    body.fields() == null ? Map.of() : body.fields();
+
+            List<ExtractedFieldData> fields = new ArrayList<>();
+
+            for (RequiredField rf : forType) {
+
+                String n = rf.getFieldName();
+
+                String value = switch (n) {
+
+                    case "name" -> client.getName();
+                    case "email" -> client.getEmail();
+                    case "phone" -> client.getPhone();
+
+                    case "dateOfBirth" ->
+                            client.getDateOfBirth() == null
+                                    ? null
+                                    : client.getDateOfBirth().toString();
+
+                    case "gender" -> client.getGender();
+                    case "nationality" -> client.getNationality();
+                    case "countryOfResidence" ->
+                            client.getCountryOfResidence();
+
+                    case "policyType" -> def.code();
+
+                    // Identity details are not copied into quotation fields.
+                    case "identityType",
+                         "identityNumber",
+                         "identityCountry" -> null;
+
+                    default -> firstNonBlank(
+                            given.get(n),
+                            saved.get(n)
+                    );
+                };
+
+                fields.add(new ExtractedFieldData(
+                        n,
+                        value == null
+                                ? null
+                                : ValueNormalizer.normalize(
+                                        value,
+                                        rf.getDataType()),
+                        rf.getDataType(),
+                        FieldSource.MANUAL_ENTRY,
+                        1.0,
+                        isBlank(value)
+                ));
+            }
+
+            // ========================================================
+            // 7. QUOTATION WORKFLOW
+            // ========================================================
+
+            // Keep the existing workflow call: generic submissions send
+            // the quotation email as they did before.
+            QuotationWorkflowService.Outcome outcome =
+                    workflow.process(request, client, fields, hadQuotation);
+
+            if (link == null) {
+
+                otp.consumePhoneVerification(
+                        body.verificationToken(),
+                        originalVerifiedPhone
+                );
+            }
+
+            // Consume the form link only after the quotation email is sent.
+            if (link != null
+                    && outcome.result()
+                    == QuotationWorkflowService.Result.QUOTATION_SENT) {
+
+                formLinks.markUsed(link.id());
+            }
+
+            Long id = request.getId();
+            String label = RequestStatusInfo.label(request.getStatus());
+
+            return switch (outcome.result()) {
+
+                case QUOTATION_SENT ->
+                        new Result(
+                                id,
+                                "QUOTATION_SENT",
+                                label,
+                                outcome.quotation() == null
+                                        ? null
+                                        : outcome.quotation().getQuotationNumber(),
+                                "Your quotation "
+                                        + outcome.quotation().getQuotationNumber()
+                                        + " has been emailed to "
+                                        + client.getEmail() + ".",
+                                List.of(),
+                                List.of()
+                        );
+
+                case QUOTATION_GENERATED ->
+                        new Result(
+                                id,
+                                "QUOTATION_GENERATED",
+                                label,
+                                outcome.quotation() == null
+                                        ? null
+                                        : outcome.quotation().getQuotationNumber(),
+                                "Your quotation has been generated.",
+                                List.of(),
+                                List.of()
+                        );
+
+                case MISSING_INFORMATION -> {
+
+                    List<String> all =
+                            new ArrayList<>(outcome.missingFields());
+
+                    all.addAll(outcome.invalidFields());
+
+                    yield new Result(
                             id,
-                            "QUOTATION_GENERATION_FAILED",
+                            "MISSING_INFORMATION",
                             label,
                             null,
-                            "We received your request but could not create the quotation yet. Our team will contact you.",
-                            List.of(),
+                            "We still need a few details: "
+                                    + String.join(", ", all) + ".",
+                            all,
                             List.of()
                     );
-        };
+                }
+
+                case EMAIL_SEND_FAILED ->
+                        new Result(
+                                id,
+                                "EMAIL_SEND_FAILED",
+                                label,
+                                outcome.quotation() == null
+                                        ? null
+                                        : outcome.quotation().getQuotationNumber(),
+                                "Your quotation was created but the email could not be sent. Our team will send it to you.",
+                                List.of(),
+                                List.of()
+                        );
+
+                case QUOTATION_GENERATION_FAILED ->
+                        new Result(
+                                id,
+                                "QUOTATION_GENERATION_FAILED",
+                                label,
+                                null,
+                                "We received your request but could not create the quotation yet. Our team will contact you.",
+                                List.of(),
+                                List.of()
+                        );
+            };
+
+        } finally {
+
+            // If markUsed() succeeded, processing_at is already NULL.
+            // Otherwise release the claim so the customer can retry.
+            if (linkClaimed && link != null) {
+                formLinks.releaseProcessingClaim(link.id());
+            }
+        }
+    }
+
+    private void validateDynamicFields(Map<String, String> fields) {
+
+        if (fields == null) {
+            return;
+        }
+
+        if (fields.size() > MAX_DYNAMIC_FIELDS) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Maximum " + MAX_DYNAMIC_FIELDS
+                            + " dynamic fields are allowed.");
+        }
+
+        for (Map.Entry<String, String> entry : fields.entrySet()) {
+
+            String fieldName = entry.getKey();
+            String fieldValue = entry.getValue();
+
+            if (fieldName == null || fieldName.isBlank()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Dynamic field names cannot be empty.");
+            }
+
+            if (fieldName.length() > MAX_FIELD_NAME_LENGTH) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Dynamic field names cannot exceed "
+                                + MAX_FIELD_NAME_LENGTH + " characters.");
+            }
+
+            if (fieldValue == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Dynamic field values cannot be null.");
+            }
+
+            if (fieldValue.length() > MAX_FIELD_VALUE_LENGTH) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Dynamic field values cannot exceed "
+                                + MAX_FIELD_VALUE_LENGTH + " characters.");
+            }
+        }
     }
 
     private List<Client> findClientsByPhone(String verifiedPhone) {
@@ -673,8 +694,13 @@ public class GenericSubmissionService {
             return List.of();
         }
 
-        // Reuse ClientMasterService phone normalization and repository query.
-        return clientMaster.findClientsByMobile(verifiedPhone);
+        String normalizedVerifiedPhone = digits(verifiedPhone);
+
+        return clientRepository.findAll().stream()
+                .filter(c -> c.getPhone() != null)
+                .filter(c ->
+                        digits(c.getPhone()).equals(normalizedVerifiedPhone))
+                .toList();
     }
 
     public Optional<Client> clientOf(FormLinkService.FormLink link) {

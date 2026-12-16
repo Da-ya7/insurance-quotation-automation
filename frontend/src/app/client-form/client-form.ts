@@ -1,5 +1,4 @@
-
-import {
+﻿import {
   Component,
   computed,
   inject,
@@ -12,13 +11,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   ApiService,
   ApplicantPayload,
-  ExistingCustomerProfile,
+  ClientChoice,
   FormLink,
   FormLinkClient,
   PublicCountry,
   PublicForm,
   PublicIdentityType,
   PublicInsuranceType,
+  SelectExistingClientResult,
   SubmissionResult
 } from '../core/api.service';
 
@@ -106,10 +106,7 @@ export class ClientForm {
     }
   }
 
-  // Existing-customer identity verification state.
-  identityCheckRequired = signal(false);
-  identityDateOfBirth = '';
-  identityLast4 = '';
+  matchingClients = signal<ClientChoice[]>([]);
 
   form = signal<PublicForm | null>(null);
   link = signal<FormLink | null>(null);
@@ -942,10 +939,7 @@ export class ClientForm {
       this.values['travellers'] = '1';
     }
 
-    this.identityCheckRequired.set(false);
-    this.identityDateOfBirth = '';
-    this.identityLast4 = '';
-
+    this.matchingClients.set([]);
     this.loadedExistingClient = false;
     this.idTypes.set([]);
 
@@ -980,9 +974,7 @@ export class ClientForm {
     this.verificationToken.set(null);
 
     this.unlocked.set(false);
-    this.identityCheckRequired.set(false);
-    this.identityDateOfBirth = '';
-    this.identityLast4 = '';
+    this.matchingClients.set([]);
 
     if (this.loadedExistingClient) {
       this.a.name = null;
@@ -1021,10 +1013,7 @@ export class ClientForm {
 
     this.challengeId.set(null);
     this.verificationToken.set(null);
-
-    this.identityCheckRequired.set(false);
-    this.identityDateOfBirth = '';
-    this.identityLast4 = '';
+    this.matchingClients.set([]);
 
     this.loadedExistingClient = false;
 
@@ -1689,7 +1678,6 @@ export class ClientForm {
     this.busy.set(true);
     this.otpMsg.set('');
 
-    // Personal form-link OTP flow remains unchanged.
     if (this.token) {
       this.api.verifyOtp(this.token, code).subscribe({
         next: response => {
@@ -1737,23 +1725,37 @@ export class ClientForm {
 
         this.verificationToken.set(response.verificationToken);
 
-        // Existing customer: require additional identity verification.
-        if (response.requiresIdentityCheck) {
-          this.identityCheckRequired.set(true);
-          this.identityDateOfBirth = '';
-          this.identityLast4 = '';
+        if (
+          response.ambiguousPhone &&
+          response.clients &&
+          response.clients.length > 1
+        ) {
+          this.matchingClients.set(response.clients);
           this.unlocked.set(false);
 
           this.otpMsg.set(
-            'Phone verified successfully. Please confirm your identity to continue.'
+            'Phone verified successfully. Please select your name.'
           );
 
           return;
         }
 
-        // New customer: allow entry of personal details.
-        if (response.newCustomerAllowed) {
+        if (response.client) {
+          this.matchingClients.set([]);
+
+          this.loadExistingClient(response.client);
+          this.unlocked.set(true);
+
+          this.otpMsg.set(
+            'Phone verified successfully. Your personal details have been loaded.'
+          );
+
+          return;
+        }
+
+        if (response.newCustomerAllowed && !response.client) {
           this.resetForNewCustomer();
+
           this.unlocked.set(true);
 
           this.otpMsg.set(
@@ -1767,7 +1769,7 @@ export class ClientForm {
 
         this.otpMsg.set(
           response.message ||
-          'Unable to verify the customer. Please try again.'
+          'Unable to identify the customer. Please try again.'
         );
       },
       error: e => {
@@ -1778,28 +1780,11 @@ export class ClientForm {
   }
 
   // ------------------------------------------------------------
-  // EXISTING CUSTOMER IDENTITY INPUT
+  // SELECT AN EXISTING CUSTOMER
   // ------------------------------------------------------------
 
-  onIdentityLast4Change(value: string): void {
-    this.identityLast4 = String(value ?? '')
-      .replace(/\D/g, '')
-      .slice(0, 4);
-  }
-
-  // ------------------------------------------------------------
-  // VERIFY EXISTING CUSTOMER IDENTITY
-  // ------------------------------------------------------------
-
-  verifyExistingCustomerIdentity(): void {
+  selectExistingClient(client: ClientChoice) {
     const verificationToken = this.verificationToken();
-    const dateOfBirth = String(
-      this.identityDateOfBirth ?? ''
-    ).trim();
-
-    const identityLast4 = String(
-      this.identityLast4 ?? ''
-    ).replace(/\D/g, '');
 
     if (!verificationToken) {
       this.otpMsg.set(
@@ -1808,32 +1793,19 @@ export class ClientForm {
       return;
     }
 
-    if (!dateOfBirth || !this.isValidDateValue(dateOfBirth)) {
-      this.otpMsg.set('Please enter a valid date of birth.');
-      return;
-    }
-
-    if (dateOfBirth > this.maxDateOfBirth()) {
-      this.otpMsg.set('Date of birth cannot be a future date.');
-      return;
-    }
-
-    if (!/^\d{4}$/.test(identityLast4)) {
-      this.otpMsg.set(
-        'Please enter the last four digits of your identity number.'
-      );
+    if (!client.clientCode) {
+      this.otpMsg.set('Invalid customer selection. Please try again.');
       return;
     }
 
     this.busy.set(true);
     this.otpMsg.set('');
 
-    this.api.verifyExistingCustomerIdentity(
+    this.api.selectExistingClient(
       verificationToken,
-      dateOfBirth,
-      identityLast4
+      client.clientCode
     ).subscribe({
-      next: response => {
+      next: (response: SelectExistingClientResult) => {
         this.busy.set(false);
 
         if (!response.verified || !response.client) {
@@ -1841,19 +1813,18 @@ export class ClientForm {
 
           this.otpMsg.set(
             response.message ||
-            'Identity verification failed. Please check your details and try again.'
+            'Unable to load the selected customer. Please try again.'
           );
-
           return;
         }
 
         this.loadExistingClient(response.client);
 
-        this.identityCheckRequired.set(false);
+        this.matchingClients.set([]);
         this.unlocked.set(true);
 
         this.otpMsg.set(
-          'Identity verified successfully. Your personal details have been loaded.'
+          `Welcome back, ${response.client.name || 'customer'}. Your personal details have been loaded.`
         );
       },
       error: e => {
@@ -1868,9 +1839,7 @@ export class ClientForm {
   // LOAD SELECTED CUSTOMER'S PERSONAL DETAILS
   // ------------------------------------------------------------
 
-  private loadExistingClient(
-    client: FormLinkClient | ExistingCustomerProfile
-  ) {
+  private loadExistingClient(client: FormLinkClient) {
     this.a.name = this.sanitizeInput('name', client.name ?? null);
     this.a.email = this.sanitizeInput('email', client.email ?? null);
     this.a.dateOfBirth = client.dateOfBirth ?? null;

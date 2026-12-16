@@ -1,5 +1,4 @@
-
-<div class="cf-page">
+﻿<div class="cf-page">
 
   <!-- HERO -->
   <section class="cf-hero">
@@ -251,7 +250,7 @@
     }
 
     <!-- STEP 1: PHONE VERIFICATION -->
-    @if (form() && !result() && !unlocked() && !identityCheckRequired()) {
+    @if (form() && !result() && !unlocked() && matchingClients().length === 0) {
       <section class="cf-card cf-verification-card">
         <div class="cf-card-heading">
           <span class="cf-heading-icon">01</span>
@@ -385,74 +384,51 @@
       </section>
     }
 
-    <!-- STEP 2: EXISTING CUSTOMER IDENTITY VERIFICATION -->
-    @if (form() && !result() && !unlocked() && identityCheckRequired()) {
+    <!-- STEP 2: SELECT EXISTING CUSTOMER -->
+    @if (form() && !result() && !unlocked() && matchingClients().length > 1) {
       <section class="cf-card cf-verification-card">
         <div class="cf-card-heading">
           <span class="cf-heading-icon">02</span>
           <div>
-            <span class="cf-section-kicker">STEP 2</span>
-            <h2>Confirm your identity</h2>
+            <span class="cf-section-kicker">SELECT CUSTOMER</span>
+            <h2>Select your name</h2>
             <p>
-              Enter your date of birth and the last four digits of
-              your registered identity number.
+              Your mobile number is registered with multiple customers.
+              Please select your own name to continue.
             </p>
           </div>
         </div>
 
-        <div class="cf-alert cf-alert-info">
-          <strong>Phone number verified successfully.</strong>
-          <p>
-            For your security, we need to confirm your identity
-            before displaying your saved customer details.
-          </p>
+        <div class="cf-alert cf-alert-ok">
+          <strong>✓ Mobile number verified successfully</strong>
+          <p>Select the correct customer record below.</p>
         </div>
 
-        <div class="cf-grid">
-          <label>
-            Date of birth
-            <span class="cf-required-label">Required</span>
-            <input
-              class="cf-input"
-              type="date"
-              [(ngModel)]="identityDateOfBirth"
-              name="identityDateOfBirth"
-              [max]="maxDateOfBirth()"
-              [disabled]="busy()"
-              required />
-          </label>
-
-          <label>
-            Last four digits of identity number
-            <span class="cf-required-label">Required</span>
-            <input
-              class="cf-input"
-              type="password"
-              inputmode="numeric"
-              maxlength="4"
-              minlength="4"
-              pattern="[0-9]{4}"
-              autocomplete="off"
-              [(ngModel)]="identityLast4"
-              (ngModelChange)="onIdentityLast4Change($event)"
-              name="identityLast4"
-              placeholder="Enter last 4 digits"
-              [disabled]="busy()"
-              required />
-          </label>
+        <div class="cf-types">
+          @for (client of matchingClients(); track client.clientCode) {
+            <button
+              type="button"
+              class="cf-type"
+              (click)="selectExistingClient(client)"
+              [disabled]="busy()">
+              <span class="cf-type-content">
+                <span class="cf-type-name">
+                  {{ client.name || 'Customer' }}
+                </span>
+                <span class="cf-type-description">
+                  Client ID: {{ client.clientCode }}
+                </span>
+              </span>
+              <span class="cf-type-go">→</span>
+            </button>
+          }
         </div>
 
-        <button
-          type="button"
-          class="cf-btn cf-btn-primary cf-btn-full"
-          (click)="verifyExistingCustomerIdentity()"
-          [disabled]="
-            busy() ||
-            !identityDateOfBirth ||
-            identityLast4.length !== 4
-          ">
-          {{ busy() ? 'Verifying identity...' : 'Verify identity →' }}
-        </button>
+        @if (busy()) {
+          <div class="cf-otp-msg">
+            Loading selected customer details...
+          </div>
+        }
 
         @if (otpMsg()) {
           <div class="cf-otp-msg">{{ otpMsg() }}</div>
@@ -460,8 +436,7 @@
 
         <div class="cf-security-note">
           <span>🔒</span>
-          Your identity details are checked securely.
-          Your full identity number is never displayed here.
+          Your selected customer details will be loaded securely.
         </div>
       </section>
     }
