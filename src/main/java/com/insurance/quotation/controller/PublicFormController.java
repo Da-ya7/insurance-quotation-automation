@@ -38,6 +38,11 @@ import com.insurance.quotation.service.otp.OtpService;
 import com.insurance.quotation.service.submission.GenericSubmissionService;
 import com.insurance.quotation.service.validation.ValidationService;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
 /** Everything the public (no login) forms need. */
 @RestController
 @RequestMapping("/api/public")
@@ -86,10 +91,20 @@ public class PublicFormController {
     public record IdentityOption(String code, String label, String example) {
     }
 
-    public record NewCustomerOtpSendRequest(String phone) {
+    public record NewCustomerOtpSendRequest(
+            @NotBlank
+            @Size(max = 25)
+            String phone) {
     }
 
-    public record NewCustomerOtpVerifyRequest(String challengeId, String code) {
+    public record NewCustomerOtpVerifyRequest(
+            @NotBlank
+            @Pattern(regexp = "[0-9a-fA-F]{64}")
+            String challengeId,
+
+            @NotBlank
+            @Pattern(regexp = "\\d{6}")
+            String code) {
     }
 
     /** Customer name and Client ID displayed after OTP verification. */
@@ -273,7 +288,7 @@ public class PublicFormController {
 
     @PostMapping("/phone-otp/send")
     public ResponseEntity<?> sendNewCustomerOtp(
-            @RequestBody NewCustomerOtpSendRequest body) {
+            @Valid @RequestBody NewCustomerOtpSendRequest body) {
 
         if (body == null || isBlank(body.phone())) {
             return ResponseEntity.badRequest().body(Map.of(
@@ -309,7 +324,7 @@ public class PublicFormController {
     @Transactional(readOnly = true)
     @PostMapping("/phone-otp/verify")
     public ResponseEntity<?> verifyNewCustomerOtp(
-            @RequestBody NewCustomerOtpVerifyRequest body) {
+            @Valid @RequestBody NewCustomerOtpVerifyRequest body) {
 
         if (body == null
                 || isBlank(body.challengeId())
@@ -657,8 +672,8 @@ public class PublicFormController {
                 missing.add(m.getRequiredField().getFieldName());
             }
 
-            for (RequestFieldValue v : fieldValueRepository
-                    .findByQuotationRequestId(link.requestId())) {
+            for (RequestFieldValue v :
+                    fieldValueRepository.findByQuotationRequestId(link.requestId())) {
 
                 RequiredField rf = v.getRequiredField();
 
@@ -717,13 +732,16 @@ public class PublicFormController {
         }
     }
 
-    public record OtpVerifyRequest(String code) {
+    public record OtpVerifyRequest(
+            @NotBlank
+            @Pattern(regexp = "\\d{6}")
+            String code) {
     }
 
     @PostMapping("/form-links/{token}/otp/verify")
     public ResponseEntity<?> verifyOtp(
             @PathVariable String token,
-            @RequestBody OtpVerifyRequest body) {
+            @Valid @RequestBody OtpVerifyRequest body) {
 
         requireLink(token);
 
@@ -774,6 +792,14 @@ public class PublicFormController {
                     "This link has expired.");
         }
 
+        // Reject a form link that has already been successfully used.
+        if (link.usedAt() != null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This form link has already been used. Please reply to our email if you need to make changes.");
+        }
+
         return link;
     }
 }
+

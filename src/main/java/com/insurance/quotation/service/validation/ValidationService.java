@@ -424,9 +424,8 @@ public class ValidationService {
 
         } catch (PatternSyntaxException e) {
 
-            // An invalid admin-configured regex should not silently
-            // reject customer submissions.
-            return true;
+            // Invalid stored admin configuration must not bypass validation.
+            return false;
         }
     }
 

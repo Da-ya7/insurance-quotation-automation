@@ -197,6 +197,10 @@ public class QuotationReminderService {
             quotation.setClosedAt(now);
             quotation.setClosureReason("NO_RESPONSE");
 
+            // Revoke the customer response token.
+            quotation.setResponseToken(null);
+            quotation.setResponseTokenExpiresAt(null);
+
             // Keep responseStatus as PENDING.
             quotationRepository.save(quotation);
 
@@ -204,6 +208,7 @@ public class QuotationReminderService {
 
             log.info(
                     "Quotation {} closed due to no response. "
+                            + "Response token revoked. "
                             + "Sent at: {}, deadline: {}, closed at: {}",
                     quotation.getQuotationNumber(),
                     sentAt,

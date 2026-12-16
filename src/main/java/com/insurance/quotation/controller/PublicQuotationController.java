@@ -28,6 +28,8 @@ public class PublicQuotationController {
             @Valid @RequestBody QuotationFormRequest form,
             @RequestParam(required = false) String token) {
 
+        form.validateDynamicFields();
+
         return ResponseEntity.ok(submissionService.submit(form, token));
     }
 }

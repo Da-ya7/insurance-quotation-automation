@@ -59,7 +59,6 @@ public class FormLinkService {
 
     /**
      * Returns the general Angular quotation form URL.
-     * Example: http://localhost:4200/form
      */
     public String publicUrl() {
         return publicFormUrl;
@@ -67,7 +66,6 @@ public class FormLinkService {
 
     /**
      * Returns a secure token-based form URL.
-     * Example: http://localhost:4200/form?token=...
      */
     public String url(FormLink link) {
 
@@ -81,7 +79,6 @@ public class FormLinkService {
 
     /**
      * Returns the direct form URL for a recognised insurance type.
-     * Example: http://localhost:4200/form/TRAVEL
      */
     public String urlForInsuranceType(String insuranceType) {
 
@@ -91,7 +88,6 @@ public class FormLinkService {
 
         String type = insuranceType.trim().toUpperCase(Locale.ROOT);
 
-        // Allow only safe URL path characters.
         if (!type.matches("[A-Z0-9_-]+")) {
             return publicFormUrl;
         }
@@ -101,6 +97,7 @@ public class FormLinkService {
 
     /**
      * Creates or reuses a valid database-backed form link.
+     * A link currently being processed cannot be reused.
      */
     @Transactional
     public FormLink create(
@@ -114,6 +111,7 @@ public class FormLinkService {
                         + "AND quotation_request_id <=> ? "
                         + "AND insurance_type <=> ? "
                         + "AND used_at IS NULL "
+                        + "AND processing_at IS NULL "
                         + "AND expires_at > ? "
                         + "ORDER BY id DESC LIMIT 1",
                 FormLinkService::map,
@@ -163,12 +161,66 @@ public class FormLinkService {
                 .findFirst();
     }
 
+    /**
+     * Atomically claims a form link for submission.
+     *
+     * Only one simultaneous request can successfully claim it.
+     *
+     * Returns true if this request acquired the claim.
+     * Returns false if the link is expired, already used,
+     * or currently being processed.
+     */
+    @Transactional
+    public boolean claimForProcessing(long id) {
+
+        int updated = jdbc.update(
+                "UPDATE form_links "
+                        + "SET processing_at = NOW() "
+                        + "WHERE id = ? "
+                        + "AND used_at IS NULL "
+                        + "AND processing_at IS NULL "
+                        + "AND expires_at > NOW()",
+                id);
+
+        return updated == 1;
+    }
+
+    /**
+     * Consumes a successfully processed form link.
+     *
+     * The link must have an active processing claim.
+     */
     @Transactional
     public void markUsed(long id) {
 
+        int updated = jdbc.update(
+                "UPDATE form_links "
+                        + "SET used_at = NOW(), processing_at = NULL "
+                        + "WHERE id = ? "
+                        + "AND used_at IS NULL "
+                        + "AND processing_at IS NOT NULL",
+                id);
+
+        if (updated != 1) {
+            throw new IllegalStateException(
+                    "Unable to consume form link. "
+                            + "The processing claim is missing or the link was already used.");
+        }
+    }
+
+    /**
+     * Releases a processing claim after an unsuccessful submission.
+     * Does not release a link that has already been consumed.
+     */
+    @Transactional
+    public void releaseProcessingClaim(long id) {
+
         jdbc.update(
-                "UPDATE form_links SET used_at = ? WHERE id = ?",
-                LocalDateTime.now(),
+                "UPDATE form_links "
+                        + "SET processing_at = NULL "
+                        + "WHERE id = ? "
+                        + "AND used_at IS NULL "
+                        + "AND processing_at IS NOT NULL",
                 id);
     }
 
@@ -176,7 +228,9 @@ public class FormLinkService {
     public void attachRequest(long id, long requestId) {
 
         jdbc.update(
-                "UPDATE form_links SET quotation_request_id = ? WHERE id = ?",
+                "UPDATE form_links "
+                        + "SET quotation_request_id = ? "
+                        + "WHERE id = ?",
                 requestId,
                 id);
     }

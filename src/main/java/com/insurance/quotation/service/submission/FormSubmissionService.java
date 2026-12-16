@@ -1,4 +1,3 @@
-
 package com.insurance.quotation.service.submission;
 
 import java.io.IOException;
@@ -83,6 +82,7 @@ public class FormSubmissionService {
     private final ValidationService validationService;
     private final ViewerAssignmentService viewerAssignmentService;
 
+    // CORRECTED CONSTRUCTOR: travellerRepository appears only once.
     public FormSubmissionService(
             ClientMasterService clientMasterService,
             ClientRepository clientRepository,
@@ -236,6 +236,13 @@ public class FormSubmissionService {
                 throw new IllegalArgumentException(
                         "This link has expired. Please reply to our email to get a new one.");
             }
+
+            // Reject a previously consumed form link.
+            if (link.usedAt() != null) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "This form link has already been used. Please request a new link if you need to submit again.");
+            }
         }
 
         TravellerForm applicant = form.getApplicant();
@@ -256,8 +263,6 @@ public class FormSubmissionService {
         if (link != null) {
             otpOk = otp.isVerified(link.token());
         } else if (chatbotRequest) {
-            // Chatbot server authentication is handled separately
-            // by the integration controller API key.
             otpOk = false;
         } else {
             otpOk = otp.isPhoneVerified(
@@ -285,404 +290,406 @@ public class FormSubmissionService {
         String phone = digitsOnly(submittedPhone);
 
         // ============================================================
-        // 2. CLIENT MASTER
+        // 2. ATOMIC FORM-LINK PROCESSING CLAIM
         // ============================================================
+
+        boolean linkClaimed = false;
+
+        if (link != null) {
+
+            boolean claimed =
+                    formLinks.claimForProcessing(link.id());
+
+            if (!claimed) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "This form link is already being processed or has already been used. Please try again later.");
+            }
+
+            linkClaimed = true;
+        }
 
         /*
-         * Government identity and passport details are different.
-         *
-         * ClientMasterService stores the Government ID:
-         * identityCountry, identityType, identityNumber.
-         *
-         * Passport details are kept separately for the quotation request.
+         * All processing after this point is protected by the claim.
+         * The finally block releases it on every exit unless markUsed()
+         * has already consumed the link and cleared processing_at.
          */
-
-        ClientMasterService.ClientDetails details =
-                new ClientMasterService.ClientDetails(
-                        applicant.getName(),
-                        email,
-                        phone,
-                        applicant.getDateOfBirth(),
-                        applicant.getGender(),
-                        applicant.getNationality(),
-                        applicant.getCountryOfResidence(),
-                        applicant.getIdentityCountry(),
-                        applicant.getIdentityType(),
-                        applicant.getIdentityNumber()
-                );
-
-        /*
-         * Normal IQAS form:
-         * Personal-detail changes require verified OTP.
-         *
-         * Chatbot:
-         * Personal-detail changes are allowed because the chatbot
-         * integration is authenticated by the backend API key.
-         */
-        boolean allowPersonalDetailChanges =
-                otpOk || chatbotRequest;
-
-        ClientMasterService.ApplyResult applied;
-
-        if (link != null && link.clientId() != null) {
-
-            Client linked = clientRepository.findById(link.clientId())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "This link is not valid."));
-
-            applied = clientMasterService.apply(
-                    linked,
-                    details,
-                    "FORM",
-                    "CUSTOMER_FORM",
-                    allowPersonalDetailChanges);
-
-        } else {
-
-            applied = clientMasterService.findOrCreateAndApply(
-                    details,
-                    chatbotRequest ? "CHATBOT" : "FORM",
-                    chatbotRequest ? "CHATBOT_API" : "CUSTOMER_FORM",
-                    allowPersonalDetailChanges);
-        }
-
-        Client client = applied.client();
-
-        // Retain the existing blocked-change protection for normal IQAS.
-        if (applied.hasBlockedChanges()) {
-
-            return new SubmissionResult(
-                    null,
-                    "OTP_REQUIRED",
-                    null,
-                    link == null
-                            ? "Your details are already saved. Use the personal link from our email to change them."
-                            : "To change saved personal details please verify the code sent to your registered phone.",
-                    applied.blocked());
-        }
-
-        // ============================================================
-        // 3. QUOTATION REQUEST AND VIEWER ASSIGNMENT
-        // ============================================================
-
-        QuotationRequest request =
-                link != null && link.requestId() != null
-                        ? requestRepository.findById(link.requestId()).orElse(null)
-                        : null;
-
-        boolean reused = request != null;
-
-        if (request == null) {
-
-            request = new QuotationRequest();
-            request.setClient(client);
-            request.setCreatedAt(LocalDateTime.now());
-
-            // Assign only newly created requests to the least-loaded Viewer.
-            viewerAssignmentService.assignViewer(request);
-        }
-
-        // Existing requests retain their original Viewer assignment.
-        request.setPolicyType("TRAVEL");
-
-        request.setPurposeOfTravel(
-                trimToNull(form.getPurposeOfTravel()));
-
-        request.setStatus(RequestStatus.EMAIL_RECEIVED);
-        request.setUpdatedAt(LocalDateTime.now());
-
-        request = requestRepository.save(request);
-
-        if (link != null && link.requestId() == null) {
-            formLinks.attachRequest(link.id(), request.getId());
-        }
-
-        boolean hadQuotation = quotationRepository
-                .findFirstByQuotationRequestIdOrderByVersionNoDesc(
-                        request.getId())
-                .isPresent();
-
-        // ============================================================
-        // 4. TRAVELLERS
-        // ============================================================
-
-        if (reused) {
-            travellerRepository.deleteByQuotationRequestId(
-                    request.getId());
-        }
-
-        List<TravellerForm> all = new ArrayList<>();
-        all.add(applicant);
-
-        if (form.getAdditionalTravellers() != null) {
-            all.addAll(form.getAdditionalTravellers());
-        }
-
-        int number = 1;
-
-        for (TravellerForm t : all) {
-
-            if (t == null) {
-                throw new IllegalArgumentException(
-                        "Traveller details cannot be empty.");
-            }
-
-            QuotationRequestTraveller row =
-                    new QuotationRequestTraveller();
-
-            row.setQuotationRequest(request);
-            row.setTravellerNumber(number++);
-
-            String travellerName = trimToNull(t.getName());
-
-            if (travellerName == null) {
-                throw new IllegalArgumentException(
-                        "Traveller name is required.");
-            }
-
-            row.setName(travellerName);
-
-            row.setDateOfBirth(t.getDateOfBirth());
-            row.setAgeAtSubmission(null);
-
-            if (t.getDateOfBirth() != null) {
-                row.setAgeAtSubmission(
-                        Period.between(
-                                t.getDateOfBirth(),
-                                LocalDate.now()).getYears());
-            }
-
-            row.setPassportNumber(
-                    trimToNull(t.getPassportNumber()));
-
-            row.setGender(
-                    trimToNull(t.getGender()));
-
-            row.setNationality(
-                    trimToNull(t.getNationality()));
-
-            row.setCountryOfResidence(
-                    trimToNull(t.getCountryOfResidence()));
-
-            String travellerEmail = trimToNull(t.getEmail());
-
-            if (travellerEmail == null) {
-                throw new IllegalArgumentException(
-                        "Traveller email is required.");
-            }
-
-            row.setEmail(
-                    travellerEmail.toLowerCase(Locale.ROOT));
-
-            String travellerPhone = trimToNull(t.getPhone());
-
-            if (travellerPhone == null) {
-                throw new IllegalArgumentException(
-                        "Traveller phone is required.");
-            }
-
-            String cleanedPhone = digitsOnly(travellerPhone);
-
-            if (cleanedPhone.isBlank()) {
-                throw new IllegalArgumentException(
-                        "A valid traveller phone number is required.");
-            }
-
-            row.setPhone(cleanedPhone);
-
-            row.setPreExistingMedicalConditions(
-                    trimToNull(t.getPreExistingMedicalConditions()));
-
-            row.setCreatedAt(LocalDateTime.now());
-
-            travellerRepository.save(row);
-        }
-
-        // ============================================================
-        // 5. DYNAMIC MASTER DATA FIELD MAPPING
-        // ============================================================
-
-        List<RequiredField> configuredFields =
-                validationService.getApplicableFields("TRAVEL");
-
-        Map<String, String> submittedFields =
-                form.getFields() == null
-                        ? Map.of()
-                        : form.getFields();
-
-        List<ExtractedFieldData> fields = new ArrayList<>();
-
-        for (RequiredField requiredField : configuredFields) {
-
-            String fieldName = requiredField.getFieldName();
-
-            String value = getConfiguredFieldValue(
-                    fieldName,
-                    form,
-                    applicant,
-                    client,
-                    submittedFields);
-
-            String normalizedValue = isBlank(value)
-                    ? null
-                    : ValueNormalizer.normalize(
-                            value,
-                            requiredField.getDataType());
-
-            fields.add(new ExtractedFieldData(
-                    fieldName,
-                    normalizedValue,
-                    requiredField.getDataType(),
-                    FieldSource.MANUAL_ENTRY,
-                    1.0,
-                    isBlank(value)));
-        }
-
-        // ============================================================
-        // 6. WORKFLOW
-        // ============================================================
-
         try {
 
-            /*
-             * Normal IQAS submission:
-             * sendQuotationEmail = true.
-             *
-             * Chatbot submission:
-             * sendQuotationEmail = false.
-             *
-             * Both use the same quotation and PDF generation logic.
-             */
-            QuotationWorkflowService.Outcome outcome =
-                    workflow.process(
-                            request,
-                            client,
-                            fields,
-                            hadQuotation,
-                            !chatbotRequest);
+            // ========================================================
+            // 3. CLIENT MASTER
+            // ========================================================
 
-            consumeNewCustomerOtpIfRequired(
-                    link,
-                    form,
-                    applicant,
-                    chatbotRequest);
+            ClientMasterService.ClientDetails details =
+                    new ClientMasterService.ClientDetails(
+                            applicant.getName(),
+                            email,
+                            phone,
+                            applicant.getDateOfBirth(),
+                            applicant.getGender(),
+                            applicant.getNationality(),
+                            applicant.getCountryOfResidence(),
+                            applicant.getIdentityCountry(),
+                            applicant.getIdentityType(),
+                            applicant.getIdentityNumber()
+                    );
 
-            Long id = request.getId();
+            boolean allowPersonalDetailChanges =
+                    otpOk || chatbotRequest;
 
-            if (link != null
-                    && outcome.result()
-                    == QuotationWorkflowService.Result.QUOTATION_SENT) {
+            ClientMasterService.ApplyResult applied;
 
-                formLinks.markUsed(link.id());
+            if (link != null && link.clientId() != null) {
+
+                Client linked = clientRepository.findById(link.clientId())
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "This link is not valid."));
+
+                applied = clientMasterService.apply(
+                        linked,
+                        details,
+                        "FORM",
+                        "CUSTOMER_FORM",
+                        allowPersonalDetailChanges);
+
+            } else {
+
+                applied = clientMasterService.findOrCreateAndApply(
+                        details,
+                        chatbotRequest ? "CHATBOT" : "FORM",
+                        chatbotRequest ? "CHATBOT_API" : "CUSTOMER_FORM",
+                        allowPersonalDetailChanges);
             }
 
-            // --------------------------------------------------------
-            // HANDLE WORKFLOW RESULTS WITHOUT AN ENUM SWITCH
-            // --------------------------------------------------------
+            Client client = applied.client();
 
-            QuotationWorkflowService.Result workflowResult =
-                    outcome.result();
-
-            if (workflowResult
-                    == QuotationWorkflowService.Result.QUOTATION_SENT) {
-
-                String quotationNumber =
-                        outcome.quotation() == null
-                                ? null
-                                : outcome.quotation().getQuotationNumber();
+            if (applied.hasBlockedChanges()) {
 
                 return new SubmissionResult(
-                        id,
-                        "QUOTATION_SENT",
-                        quotationNumber,
-                        "Your quotation "
-                                + quotationNumber
-                                + " has been emailed to "
-                                + client.getEmail() + ".");
-
-            } else if (workflowResult
-                    == QuotationWorkflowService.Result.QUOTATION_GENERATED) {
-
-                String quotationNumber =
-                        outcome.quotation() == null
-                                ? null
-                                : outcome.quotation().getQuotationNumber();
-
-                return new SubmissionResult(
-                        id,
-                        "QUOTATION_GENERATED",
-                        quotationNumber,
-                        "Your quotation "
-                                + quotationNumber
-                                + " has been generated and is available through the chatbot API.");
-
-            } else if (workflowResult
-                    == QuotationWorkflowService.Result.MISSING_INFORMATION) {
-
-                List<String> allMissing =
-                        new ArrayList<>(outcome.missingFields());
-
-                allMissing.addAll(outcome.invalidFields());
-
-                return new SubmissionResult(
-                        id,
-                        "MISSING_INFORMATION",
                         null,
-                        "We still need a few details: "
-                                + String.join(", ", allMissing) + ".");
-
-            } else if (workflowResult
-                    == QuotationWorkflowService.Result.EMAIL_SEND_FAILED) {
-
-                String quotationNumber =
-                        outcome.quotation() == null
-                                ? null
-                                : outcome.quotation().getQuotationNumber();
-
-                return new SubmissionResult(
-                        id,
-                        "EMAIL_SEND_FAILED",
-                        quotationNumber,
-                        "Your quotation was created but the email could not be sent. Our team will send it to you.");
-
-            } else if (workflowResult
-                    == QuotationWorkflowService.Result.QUOTATION_GENERATION_FAILED) {
-
-                return new SubmissionResult(
-                        id,
-                        "QUOTATION_GENERATION_FAILED",
+                        "OTP_REQUIRED",
                         null,
-                        "We received your request but could not create the quotation yet. Our team will contact you.");
+                        link == null
+                                ? "Your details are already saved. Use the personal link from our email to change them."
+                                : "To change saved personal details please verify the code sent to your registered phone.",
+                        applied.blocked());
             }
 
-            // Handles any future or unexpected workflow result.
-            throw new IllegalStateException(
-                    "Unexpected quotation workflow result: "
-                            + workflowResult);
+            // ========================================================
+            // 4. QUOTATION REQUEST AND VIEWER ASSIGNMENT
+            // ========================================================
 
-        } catch (Exception e) {
+            QuotationRequest request =
+                    link != null && link.requestId() != null
+                            ? requestRepository.findById(link.requestId()).orElse(null)
+                            : null;
 
-            log.error(
-                    "Quotation processing failed for request {}",
-                    request.getId(),
-                    e);
+            boolean reused = request != null;
 
-            request.setStatus(RequestStatus.MANUAL_REVIEW_REQUIRED);
+            if (request == null) {
+
+                request = new QuotationRequest();
+                request.setClient(client);
+                request.setCreatedAt(LocalDateTime.now());
+
+                viewerAssignmentService.assignViewer(request);
+            }
+
+            request.setPolicyType("TRAVEL");
+
+            request.setPurposeOfTravel(
+                    trimToNull(form.getPurposeOfTravel()));
+
+            request.setStatus(RequestStatus.EMAIL_RECEIVED);
             request.setUpdatedAt(LocalDateTime.now());
-            requestRepository.save(request);
 
-            consumeNewCustomerOtpIfRequired(
-                    link,
-                    form,
-                    applicant,
-                    chatbotRequest);
+            request = requestRepository.save(request);
 
-            return new SubmissionResult(
-                    request.getId(),
-                    request.getStatus().name(),
-                    null,
-                    "We received your request and our team will review it. Status: "
-                            + RequestStatusInfo.label(request.getStatus()) + ".");
+            if (link != null && link.requestId() == null) {
+                formLinks.attachRequest(link.id(), request.getId());
+            }
+
+            boolean hadQuotation = quotationRepository
+                    .findFirstByQuotationRequestIdOrderByVersionNoDesc(
+                            request.getId())
+                    .isPresent();
+
+            // ========================================================
+            // 5. TRAVELLERS
+            // ========================================================
+
+            if (reused) {
+                travellerRepository.deleteByQuotationRequestId(
+                        request.getId());
+            }
+
+            List<TravellerForm> all = new ArrayList<>();
+            all.add(applicant);
+
+            if (form.getAdditionalTravellers() != null) {
+                all.addAll(form.getAdditionalTravellers());
+            }
+
+            int number = 1;
+
+            for (TravellerForm t : all) {
+
+                if (t == null) {
+                    throw new IllegalArgumentException(
+                            "Traveller details cannot be empty.");
+                }
+
+                QuotationRequestTraveller row =
+                        new QuotationRequestTraveller();
+
+                row.setQuotationRequest(request);
+                row.setTravellerNumber(number++);
+
+                String travellerName = trimToNull(t.getName());
+
+                if (travellerName == null) {
+                    throw new IllegalArgumentException(
+                            "Traveller name is required.");
+                }
+
+                row.setName(travellerName);
+
+                row.setDateOfBirth(t.getDateOfBirth());
+                row.setAgeAtSubmission(null);
+
+                if (t.getDateOfBirth() != null) {
+                    row.setAgeAtSubmission(
+                            Period.between(
+                                    t.getDateOfBirth(),
+                                    LocalDate.now()).getYears());
+                }
+
+                row.setPassportNumber(
+                        trimToNull(t.getPassportNumber()));
+
+                row.setGender(
+                        trimToNull(t.getGender()));
+
+                row.setNationality(
+                        trimToNull(t.getNationality()));
+
+                row.setCountryOfResidence(
+                        trimToNull(t.getCountryOfResidence()));
+
+                String travellerEmail = trimToNull(t.getEmail());
+
+                if (travellerEmail == null) {
+                    throw new IllegalArgumentException(
+                            "Traveller email is required.");
+                }
+
+                row.setEmail(
+                        travellerEmail.toLowerCase(Locale.ROOT));
+
+                String travellerPhone = trimToNull(t.getPhone());
+
+                if (travellerPhone == null) {
+                    throw new IllegalArgumentException(
+                            "Traveller phone is required.");
+                }
+
+                String cleanedPhone = digitsOnly(travellerPhone);
+
+                if (cleanedPhone.isBlank()) {
+                    throw new IllegalArgumentException(
+                            "A valid traveller phone number is required.");
+                }
+
+                row.setPhone(cleanedPhone);
+
+                row.setPreExistingMedicalConditions(
+                        trimToNull(t.getPreExistingMedicalConditions()));
+
+                row.setCreatedAt(LocalDateTime.now());
+
+                travellerRepository.save(row);
+            }
+
+            // ========================================================
+            // 6. DYNAMIC MASTER DATA FIELD MAPPING
+            // ========================================================
+
+            List<RequiredField> configuredFields =
+                    validationService.getApplicableFields("TRAVEL");
+
+            Map<String, String> submittedFields =
+                    form.getFields() == null
+                            ? Map.of()
+                            : form.getFields();
+
+            List<ExtractedFieldData> fields = new ArrayList<>();
+
+            for (RequiredField requiredField : configuredFields) {
+
+                String fieldName = requiredField.getFieldName();
+
+                String value = getConfiguredFieldValue(
+                        fieldName,
+                        form,
+                        applicant,
+                        client,
+                        submittedFields);
+
+                String normalizedValue = isBlank(value)
+                        ? null
+                        : ValueNormalizer.normalize(
+                                value,
+                                requiredField.getDataType());
+
+                fields.add(new ExtractedFieldData(
+                        fieldName,
+                        normalizedValue,
+                        requiredField.getDataType(),
+                        FieldSource.MANUAL_ENTRY,
+                        1.0,
+                        isBlank(value)));
+            }
+
+            // ========================================================
+            // 7. WORKFLOW
+            // ========================================================
+
+            try {
+
+                QuotationWorkflowService.Outcome outcome =
+                        workflow.process(
+                                request,
+                                client,
+                                fields,
+                                hadQuotation,
+                                !chatbotRequest);
+
+                consumeNewCustomerOtpIfRequired(
+                        link,
+                        form,
+                        applicant,
+                        chatbotRequest);
+
+                Long id = request.getId();
+
+                if (link != null
+                        && outcome.result()
+                        == QuotationWorkflowService.Result.QUOTATION_SENT) {
+
+                    formLinks.markUsed(link.id());
+                }
+
+                QuotationWorkflowService.Result workflowResult =
+                        outcome.result();
+
+                if (workflowResult
+                        == QuotationWorkflowService.Result.QUOTATION_SENT) {
+
+                    String quotationNumber =
+                            outcome.quotation() == null
+                                    ? null
+                                    : outcome.quotation().getQuotationNumber();
+
+                    return new SubmissionResult(
+                            id,
+                            "QUOTATION_SENT",
+                            quotationNumber,
+                            "Your quotation "
+                                    + quotationNumber
+                                    + " has been emailed to "
+                                    + client.getEmail() + ".");
+
+                } else if (workflowResult
+                        == QuotationWorkflowService.Result.QUOTATION_GENERATED) {
+
+                    String quotationNumber =
+                            outcome.quotation() == null
+                                    ? null
+                                    : outcome.quotation().getQuotationNumber();
+
+                    return new SubmissionResult(
+                            id,
+                            "QUOTATION_GENERATED",
+                            quotationNumber,
+                            "Your quotation "
+                                    + quotationNumber
+                                    + " has been generated and is available through the chatbot API.");
+
+                } else if (workflowResult
+                        == QuotationWorkflowService.Result.MISSING_INFORMATION) {
+
+                    List<String> allMissing =
+                            new ArrayList<>(outcome.missingFields());
+
+                    allMissing.addAll(outcome.invalidFields());
+
+                    return new SubmissionResult(
+                            id,
+                            "MISSING_INFORMATION",
+                            null,
+                            "We still need a few details: "
+                                    + String.join(", ", allMissing) + ".");
+
+                } else if (workflowResult
+                        == QuotationWorkflowService.Result.EMAIL_SEND_FAILED) {
+
+                    String quotationNumber =
+                            outcome.quotation() == null
+                                    ? null
+                                    : outcome.quotation().getQuotationNumber();
+
+                    return new SubmissionResult(
+                            id,
+                            "EMAIL_SEND_FAILED",
+                            quotationNumber,
+                            "Your quotation was created but the email could not be sent. Our team will send it to you.");
+
+                } else if (workflowResult
+                        == QuotationWorkflowService.Result.QUOTATION_GENERATION_FAILED) {
+
+                    return new SubmissionResult(
+                            id,
+                            "QUOTATION_GENERATION_FAILED",
+                            null,
+                            "We received your request but could not create the quotation yet. Our team will contact you.");
+                }
+
+                throw new IllegalStateException(
+                        "Unexpected quotation workflow result: "
+                                + workflowResult);
+
+            } catch (Exception e) {
+
+                log.error(
+                        "Quotation processing failed for request {}",
+                        request.getId(),
+                        e);
+
+                request.setStatus(RequestStatus.MANUAL_REVIEW_REQUIRED);
+                request.setUpdatedAt(LocalDateTime.now());
+                requestRepository.save(request);
+
+                consumeNewCustomerOtpIfRequired(
+                        link,
+                        form,
+                        applicant,
+                        chatbotRequest);
+
+                return new SubmissionResult(
+                        request.getId(),
+                        request.getStatus().name(),
+                        null,
+                        "We received your request and our team will review it. Status: "
+                                + RequestStatusInfo.label(request.getStatus()) + ".");
+            }
+
+        } finally {
+
+            // If markUsed() succeeded, processing_at is already NULL.
+            // Otherwise release the claim so the customer can retry.
+            if (linkClaimed && link != null) {
+                formLinks.releaseProcessingClaim(link.id());
+            }
         }
     }
 

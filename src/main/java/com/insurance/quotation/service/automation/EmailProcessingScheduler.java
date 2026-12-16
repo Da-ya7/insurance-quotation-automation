@@ -1,3 +1,4 @@
+
 package com.insurance.quotation.service.automation;
 
 import org.slf4j.Logger;
@@ -8,7 +9,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class EmailProcessingScheduler {
 
-    private static final Logger log = LoggerFactory.getLogger(EmailProcessingScheduler.class);
+    private static final Logger log =
+            LoggerFactory.getLogger(EmailProcessingScheduler.class);
 
     private final AutomationService automationService;
 
@@ -16,13 +18,16 @@ public class EmailProcessingScheduler {
         this.automationService = automationService;
     }
 
-    @Scheduled(fixedDelayString = "${mailbox.poll-ms:60000}", initialDelayString = "${mailbox.initial-delay-ms:15000}")
+    @Scheduled(
+        fixedDelayString = "${mailbox.poll-ms:60000}",
+        initialDelayString = "${mailbox.initial-delay-ms:15000}"
+    )
     public void processEmailsAutomatically() {
         try {
             automationService.processIncomingEmails();
         } catch (Exception e) {
-            // a mailbox outage must not stop the scheduler
-            log.error("Email check failed: {}", e.getMessage());
+            // Log the complete exception without stopping the scheduler.
+            log.error("Email check failed while fetching emails from Gmail.", e);
         }
     }
 }

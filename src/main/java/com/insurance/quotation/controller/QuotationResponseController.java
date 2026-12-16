@@ -61,6 +61,11 @@ public class QuotationResponseController {
                     .body("This quotation is already closed and "
                     + "cannot accept any further responses.");
 
+            case EXPIRED -> ResponseEntity
+                    .status(HttpStatus.GONE)
+                    .body("This quotation response link has expired. "
+                    + "Please contact our team for assistance.");
+
             case INVALID_TOKEN -> ResponseEntity
                     .status(HttpStatus.NOT_FOUND)
                     .body("This quotation response link is invalid.");
