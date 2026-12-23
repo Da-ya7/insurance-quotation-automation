@@ -115,6 +115,7 @@ export class ClientForm {
   otpSent = signal(false);
   otpMsg = signal('');
   otpCode = '';
+  demoOtp = '';
 
   unlocked = signal(false);
 
@@ -969,6 +970,7 @@ export class ClientForm {
     this.otpSent.set(false);
     this.otpMsg.set('');
     this.otpCode = '';
+    this.demoOtp = '';
 
     this.challengeId.set(null);
     this.verificationToken.set(null);
@@ -1645,8 +1647,9 @@ export class ClientForm {
 
     this.api.sendNewCustomerOtp(phone).subscribe({
       next: response => {
-        this.challengeId.set(response.challengeId);
-        this.otpSent.set(true);
+         this.challengeId.set(response.challengeId);
+         this.demoOtp = response.demoOtp ?? '';
+         this.otpSent.set(true);
 
         this.otpMsg.set(
           'Verification code sent to ' +

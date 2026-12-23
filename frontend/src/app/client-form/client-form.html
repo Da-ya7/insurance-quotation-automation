@@ -1,4 +1,5 @@
-﻿<div class="cf-page">
+﻿
+<div class="cf-page">
 
   <!-- HERO -->
   <section class="cf-hero">
@@ -26,6 +27,42 @@
   </section>
 
   <main class="cf-main">
+
+    <!-- ACTUAL OTP DISPLAY - PHONE VERIFICATION ONLY -->
+    @if (
+      !token &&
+      !result() &&
+      !loading() &&
+      !unlocked() &&
+      otpSent() &&
+      demoOtp
+    ) {
+      <section
+        style="
+          background:linear-gradient(135deg,#eff6ff,#dbeafe);
+          border:3px solid #2563eb;
+          border-radius:16px;
+          padding:25px;
+          margin-bottom:22px;
+          text-align:center;
+          box-shadow:0 5px 18px rgba(37,99,235,0.15);
+        "
+        role="status"
+        aria-live="polite">
+
+        <span
+          style="
+            display:block;
+            color:#1e3a8a;
+            font-size:42px;
+            font-weight:900;
+            letter-spacing:12px;
+            margin:12px 0;
+          ">
+          {{ demoOtp }}
+        </span>
+      </section>
+    }
 
     <!-- LOADING -->
     @if (loading()) {
@@ -559,7 +596,7 @@
                 <small class="cf-field-note">✓ Mobile number verified</small>
               </label>
 
-              <!-- DATE OF BIRTH: TODAY OR EARLIER -->
+              <!-- DATE OF BIRTH -->
               <label>
                 Date of birth
                 <input
@@ -1042,7 +1079,7 @@
                 <small class="cf-field-note">✓ Mobile number verified</small>
               </label>
 
-              <!-- DATE OF BIRTH: TODAY OR EARLIER -->
+              <!-- DATE OF BIRTH -->
               <label>
                 Date of birth
                 <input

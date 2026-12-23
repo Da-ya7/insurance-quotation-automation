@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -34,10 +35,12 @@ public class OtpService {
             int attemptsLeft,
             String message) {}
 
+    // demoOtp is returned only when demo display is enabled.
     public record NewCustomerSendResult(
             String challengeId,
             String phoneMasked,
-            int expiresInSeconds) {}
+            int expiresInSeconds,
+            String demoOtp) {}
 
     public record NewCustomerVerifyResult(
             boolean verified,
@@ -88,6 +91,10 @@ public class OtpService {
     private final SmsSender sms;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
+
+    // Demo OTP display is disabled by default.
+    @Value("${app.otp.demo-display-enabled:false}")
+    private boolean demoOtpDisplayEnabled;
 
     private final Map<String, Challenge> challenges =
             new ConcurrentHashMap<>();
@@ -292,10 +299,13 @@ public class OtpService {
         newChallenges.put(challengeId, challenge);
         recent.addLast(now);
 
+        // Return the same backend-generated OTP only in demo mode.
+        // OTP hashing and verification remain unchanged.
         return new NewCustomerSendResult(
                 challengeId,
                 maskPhone(phone),
-                (int) OTP_TTL.toSeconds());
+                (int) OTP_TTL.toSeconds(),
+                demoOtpDisplayEnabled ? code : null);
     }
 
     public synchronized NewCustomerVerifyResult verifyNewCustomerOtp(

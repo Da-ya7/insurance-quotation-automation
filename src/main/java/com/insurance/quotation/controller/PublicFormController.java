@@ -1,4 +1,5 @@
-﻿package com.insurance.quotation.controller;
+
+package com.insurance.quotation.controller;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -300,11 +301,19 @@ public class PublicFormController {
             OtpService.NewCustomerSendResult result =
                     otp.sendNewCustomerOtp(body.phone());
 
-            return ResponseEntity.ok(Map.of(
-                    "sent", true,
-                    "challengeId", result.challengeId(),
-                    "phoneMasked", result.phoneMasked(),
-                    "expiresInSeconds", result.expiresInSeconds()));
+            Map<String, Object> response = new LinkedHashMap<>();
+
+            response.put("sent", true);
+            response.put("challengeId", result.challengeId());
+            response.put("phoneMasked", result.phoneMasked());
+            response.put("expiresInSeconds", result.expiresInSeconds());
+
+            // Include the actual backend-generated OTP only in demo mode.
+            if (result.demoOtp() != null) {
+                response.put("demoOtp", result.demoOtp());
+            }
+
+            return ResponseEntity.ok(response);
 
         } catch (OtpService.OtpException e) {
 
@@ -412,10 +421,7 @@ public class PublicFormController {
 
                 response.put("existingClient", true);
                 response.put("ambiguousPhone", true);
-
-                // No additional identity verification is required.
                 response.put("requiresIdentityCheck", false);
-
                 response.put("newCustomerAllowed", false);
                 response.put("client", null);
                 response.put("clients", choices);
